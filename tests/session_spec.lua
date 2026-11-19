@@ -24,6 +24,14 @@ local function wait(s, fake, at, seconds)
   end
 end
 
+-- Stop in the start cylinder, press Start, then sit there for `seconds` in
+-- all (so 3.5 with a 3 s countdown leaves the clock running 0.4 s or so).
+local function begin(s, fake, seconds)
+  wait(s, fake, { 0, 0 }, 0.1)
+  assert.is_true(s:start())
+  wait(s, fake, { 0, 0 }, seconds - 0.1)
+end
+
 local function events(s)
   local names = {}
   for _, e in ipairs(s:popEvents()) do names[#names + 1] = e.event end
@@ -51,8 +59,11 @@ describe('sprint', function()
     s = sessionMod.new(route, fake, { countdown = 3 })
   end)
 
-  it('stages, counts down and times the run', function()
+  it('waits for Start, counts down and times the run', function()
     wait(s, fake, { 0, 0 }, 0.5)
+    assert.equal('approach', s.state)
+    assert.is_true(s.canStart)
+    assert.is_true(s:start())
     assert.equal('staged', s.state)
     wait(s, fake, { 0, 0 }, 3.1)
     assert.equal('running', s.state)
@@ -67,28 +78,56 @@ describe('sprint', function()
     assert.near(t0 + (200 - R) / 20, s.result.total, 1e-6)
   end)
 
-  it('does not stage just outside the start cylinder', function()
-    wait(s, fake, { 0, -(R + 0.2) }, 1)
+  it('never starts on its own', function()
+    wait(s, fake, { 0, 0 }, 10)
     assert.equal('approach', s.state)
-    wait(s, fake, { R - 0.2, 0 }, 0.5)
+  end)
+
+  it('only allows Start just inside the start cylinder', function()
+    wait(s, fake, { 0, -(R + 0.2) }, 0.1)
+    assert.is_false(s.canStart)
+    assert.is_false(s:start())
+    assert.equal('approach', s.state)
+    wait(s, fake, { R - 0.2, 0 }, 0.1)
+    assert.is_true(s.canStart)
+    assert.is_true(s:start())
     assert.equal('staged', s.state)
   end)
 
-  it('does not stage while moving', function()
-    drive(s, fake, { 0, -20 }, { 0, -4 }, 10)
-    assert.equal('approach', s.state)
+  it('does not allow Start while moving', function()
+    drive(s, fake, { 0, -2 }, { 0, 2 }, 10)
+    assert.is_false(s.canStart)
+    assert.is_false(s:start())
+  end)
+
+  it('does not allow Start before the world is ready', function()
+    wait(s, fake, { 0, 0 }, 0.1)
+    fake.isReady = false
+    wait(s, fake, { 0, 0 }, 0.1)
+    assert.is_false(s.canStart)
+    assert.is_false(s:start())
   end)
 
   it('treats leaving the start cylinder during the countdown as a false start', function()
-    wait(s, fake, { 0, 0 }, 1)
+    begin(s, fake, 1)
     assert.equal('staged', s.state)
     drive(s, fake, { 0, 0 }, { 0, 5 }, 5)
     assert.equal('approach', s.state)
     assert.truthy(events(s):find('falseStart'))
+    -- and it needs Start again
+    wait(s, fake, { 0, 0 }, 5)
+    assert.equal('approach', s.state)
+  end)
+
+  it('needs Start again after a restart', function()
+    begin(s, fake, 3.5)
+    s:restart()
+    wait(s, fake, { 0, 0 }, 5)
+    assert.equal('approach', s.state)
   end)
 
   it('does not count a checkpoint passed out of order', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     -- go round the first checkpoint and into the finish: it is not the next
     -- checkpoint, so nothing counts
     drive(s, fake, { 0, 0 }, { 30, 0 }, 20)
@@ -99,7 +138,7 @@ describe('sprint', function()
   end)
 
   it('stops the clock while paused', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     local t = s.clock
     for _ = 1, 60 do s:update({ pos = fake.carPos(0, -5), speed = 0, dt = 0, dtReal = DT }) end
     assert.near(t, s.clock, 1e-12)
@@ -107,7 +146,7 @@ describe('sprint', function()
 
   it('compares splits with the best run', function()
     s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 6, 11 } } })
-    wait(s, fake, { 0, 0 }, 0.1)
+    begin(s, fake, 0.1)
     assert.equal('running', s.state)
     s:popEvents()
     drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
@@ -120,7 +159,7 @@ describe('sprint', function()
   end)
 
   it('cancels on teleport and returns to the approach', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     s:onTeleported()
     assert.equal('cancelled', s.state)
     assert.equal('teleport', s.cancelReason)
@@ -129,7 +168,7 @@ describe('sprint', function()
   end)
 
   it('cancels on a big jump with no rebase', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     s:update({ pos = fake.carPos(0, 400), speed = 0, dt = DT, dtReal = DT })
     assert.equal('cancelled', s.state)
     assert.equal('jump', s.cancelReason)
@@ -141,7 +180,7 @@ describe('sprint', function()
   end)
 
   it('counts a checkpoint passed while the world was not ready', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     s:popEvents()
     local t0 = s.clock
     drive(s, fake, { 0, 0 }, { 0, 95 }, 20)
@@ -155,7 +194,7 @@ describe('sprint', function()
   end)
 
   it('keeps timing through a rebase', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     local t0 = s.clock
     -- the origin jumps 1 km east and 500 m north halfway to the checkpoint
     drive(s, fake, { 0, 0 }, { 0, 210 }, 20, function(f, frame)
@@ -169,7 +208,7 @@ describe('sprint', function()
   end)
 
   it('cancels when a rebase is really a teleport', function()
-    wait(s, fake, { 0, 0 }, 3.5)
+    begin(s, fake, 3.5)
     s:onRebased('teleport')
     assert.equal('cancelled', s.state)
   end)
@@ -181,7 +220,7 @@ describe('circuit', function()
     -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back
     route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
     s = sessionMod.new(route, fake, { countdown = 0 })
-    wait(s, fake, { 0, 0 }, 0.1)
+    begin(s, fake, 0.1)
     assert.equal('running', s.state)
     local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
     for _ = 1, 2 do

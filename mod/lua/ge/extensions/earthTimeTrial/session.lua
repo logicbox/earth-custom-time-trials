@@ -3,13 +3,18 @@
 -- pass a flat fake.
 --
 --            load route
---   IDLE ───────────────▶ APPROACH ──(in start cylinder, slow)──▶ STAGED
---                            ▲                                     │ │
---                            └──(left it early)────────────────────┘ │ countdown done
---                                                                    ▼
---   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)──────── RUNNING
---                                                                    │
+--   IDLE ───────────────▶ APPROACH ──(Start pressed: in start cylinder, slow)──▶ STAGED
+--                            ▲                                                   │ │
+--                            └──(left it early)──────────────────────────────────┘ │ countdown done
+--                                                                                  ▼
+--   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)────────────────────── RUNNING
+--                                                                                  │
 --   APPROACH ◀──(after a moment)── CANCELLED ◀──(reset, teleport, switch, abort)
+--
+-- Nothing starts on its own: the player presses Start (`start()`), which only
+-- works while the car is stopped inside the start cylinder (`canStart`, so
+-- the UI can enable the button). After a cancel, false start or restart the
+-- player presses Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
@@ -93,6 +98,7 @@ function Session:_resetRun()
   self.countdownLeft = nil
   self.result = nil
   self.cancelReason = nil
+  self.canStart = false
 end
 
 function Session:_toApproach()
@@ -173,6 +179,7 @@ function Session:update(input)
   -- conversions are still in the old one: remember p0 in route coordinates
   -- now and bring it back in onRebased.
   if self.geo.rebasing() then
+    self.canStart = false
     if self.p0 and not self.p0Geo then
       local lat, lon, alt = self.geo.toGeo(self.p0)
       if lat then self.p0Geo = { lat, lon, alt } end
@@ -180,6 +187,7 @@ function Session:update(input)
     return
   end
   if not self.geo.ready() then
+    self.canStart = false
     -- While running, keep p0: the segment from it is tested once the world
     -- is back, so a checkpoint passed during a streaming hiccup still counts (the
     -- jump backstop catches a real teleport). Elsewhere just start afresh.
@@ -190,6 +198,13 @@ function Session:update(input)
   local p1 = copy(input.pos)
   local p0, t0 = self.p0, self.p0Time
   self.p0, self.p0Time = p1, self.clock
+
+  if st == S.APPROACH then
+    local start = self:checkpointFrame(1)
+    self.canStart = start ~= nil and speed < self.opts.stageSpeed
+      and checkpointDetector.inside(start, p1)
+    return
+  end
   if not p0 then return end
 
   if st == S.STAGED or st == S.RUNNING then
@@ -201,16 +216,7 @@ function Session:update(input)
     end
   end
 
-  if st == S.APPROACH then
-    local start = self:checkpointFrame(1)
-    if start and speed < self.opts.stageSpeed and checkpointDetector.inside(start, p1) then
-      self.state = S.STAGED
-      self.countdownLeft = self.opts.countdown
-      self:_emit('staged', { countdown = self.countdownLeft })
-      if self.countdownLeft <= 0 then self:_go(0) end
-    end
-
-  elseif st == S.STAGED then
+  if st == S.STAGED then
     local start = self:checkpointFrame(1)
     if not start or not checkpointDetector.inside(start, p1) then
       self.state = S.APPROACH
@@ -284,6 +290,18 @@ function Session:cancel(reason)
   return true
 end
 
+-- The Start button: begin the countdown. Only works while the car is
+-- stopped inside the start cylinder (as of the last update). Returns ok.
+function Session:start()
+  if self.state ~= S.APPROACH or not self.canStart then return false end
+  self.canStart = false
+  self.state = S.STAGED
+  self.countdownLeft = self.opts.countdown
+  self:_emit('staged', { countdown = self.countdownLeft })
+  if self.countdownLeft <= 0 then self:_go(0) end
+  return true
+end
+
 -- Back to the start of the same route (restart key, result screen).
 function Session:restart()
   self:_toApproach()
@@ -314,6 +332,7 @@ function Session:snapshot()
     state = self.state,
     time = self.clock,
     countdown = self.countdownLeft,
+    canStart = self.canStart,
     step = self.step,
     steps = #self.seq,
     lap = self:lap(),

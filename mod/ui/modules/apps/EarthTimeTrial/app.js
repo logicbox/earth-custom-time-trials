@@ -47,6 +47,7 @@ angular.module('beamng.apps')
       scope.close = function () { call('closeRoute') }
       scope.navigate = function () { call('navigateToStart') }
       scope.teleport = function () { call('teleportToStart') }
+      scope.start = function () { call('start') }
       scope.restart = function () { call('restart') }
       scope.abort = function () { call('abort') }
       scope.refresh = function () { call('requestRoutes') }

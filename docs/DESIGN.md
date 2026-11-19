@@ -88,6 +88,10 @@ route on the GPS, `speedLimit()` and `weather()` for run conditions, and
 
 ## 4. Player experience
 
+Players only ever see the word "checkpoint" (the start and finish are
+checkpoints too). That a checkpoint is a cylinder is an implementation
+detail (section 6.3) and never appears in the UI.
+
 ### 4.1 HUD
 
 A UI app with:
@@ -100,7 +104,7 @@ A UI app with:
 - create new route button
 - load route button / list of recent routes
 
-In-world: the next checkpoint drawn as a tall translucent cylinder, plus a
+In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
@@ -136,9 +140,12 @@ comes near.
 2. If you're far from the start, the app says how far and in which direction,
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
    **Teleport to start** (BeamNG.Earth's own teleport).
-3. Drive into the start cylinder and stop. The car is held in **staged**
-   state: a 3-2-1-GO countdown starts once the car is inside it and nearly
-   stopped. Leaving the cylinder early cancels the countdown (false start).
+3. Drive into the start checkpoint and stop. Nothing starts on its own: after
+   a teleport the world can take a while to stream in, so the player decides
+   when to go. The app's **Start** button is enabled only while the car is
+   inside the start checkpoint and nearly stopped. Pressing it holds the car in
+   **staged** state for a 3-2-1-GO countdown. Leaving the checkpoint during the
+   countdown is a false start, and the player presses **Start** again.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen.
 5. Each checkpoint passed shows the split and the delta to your best (green for
@@ -275,7 +282,7 @@ useful. History is capped (last 50 runs) so the file stays small.
 
 ```
             load route
-  IDLE ───────────────────▶ APPROACH ──(in start)───────▶ STAGED
+  IDLE ───────────────────▶ APPROACH ──(Start pressed)──▶ STAGED
    ▲                            ▲                         │ │
    │                            └──(left it early)────────┘ │
    │                                                        │ countdown done
@@ -285,11 +292,15 @@ useful. History is capped (last 50 runs) so the file stays small.
    └──────────────(reset, teleport, vehicle change)─── CANCELLED
 ```
 
-- **APPROACH**: start drawn; HUD shows distance and direction to it.
-- **STAGED**: car inside the start cylinder and speed under 1 m/s. Countdown runs.
+- **APPROACH**: start drawn; HUD shows distance and direction to it. The
+  **Start** button is enabled while the car is inside the start cylinder with
+  speed under 1 m/s.
+- **STAGED**: Start was pressed. Countdown runs while the car stays inside
+  the start cylinder.
 - **RUNNING**: clock runs; we test the next checkpoint every frame.
 - **FINISHED**: write results if valid; show summary; offer restart.
-- **CANCELLED**: show why; go back to APPROACH for the same route.
+- **CANCELLED**: show why; go back to APPROACH for the same route, where the
+  player presses **Start** again.
 
 ### 6.2 Timing
 
@@ -407,8 +418,9 @@ game's `mods` folder for quick testing.
   per-checkpoint width, and **Save** with **Make a circuit**
 - route list sorted by distance, with load, rename and delete
 - **Navigate to start** and **Teleport to start**
-- running sprints and circuits: start cylinder, countdown, checkpoints drawn,
-  checkpoint detection, timer and lap count in the HUD
+- running sprints and circuits: start checkpoint and **Start** button,
+  countdown, checkpoints drawn, checkpoint detection, timer and lap count in
+  the HUD
 - splits, result screen, and personal bests per vehicle saved to disk
 - cancel rules (reset, recovery, vehicle switch, teleport) and rebase handling
 

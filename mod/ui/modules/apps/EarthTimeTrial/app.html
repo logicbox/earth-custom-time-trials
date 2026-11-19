@@ -10,6 +10,8 @@
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
+    .ett button:disabled, .ett button:disabled:hover { background: #2d3440; border-color: #455;
+                  color: #778; cursor: default; }
     .ett input[type=text], .ett input[type=number] { background: #11141a; color: #eee; border: 1px solid #455;
                   border-radius: 3px; padding: 3px 5px; font-size: 12px; }
     .ett ul { list-style: none; padding: 0; margin: 4px 0; }
@@ -126,12 +128,16 @@
           <button ng-click="teleport()">Teleport to start</button>
         </div>
       </div>
-      <div class="muted">Stop inside the green start cylinder.</div>
+      <div style="margin-top: 6px">
+        <button class="primary" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
+      </div>
+      <div class="muted" ng-if="!s.run.canStart">Drive into the green start checkpoint and stop, then press Start.</div>
+      <div ng-if="s.run.canStart">In the start checkpoint. Press Start when you're ready.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged'">
       <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
-      <div class="muted" style="text-align: center">Leaving the cylinder now is a false start</div>
+      <div class="muted" style="text-align: center">Leaving the start checkpoint now is a false start</div>
     </div>
 
     <div ng-if="s.run.state === 'running'">

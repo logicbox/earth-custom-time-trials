@@ -333,6 +333,10 @@ function M.teleportToStart()
   pushState()
 end
 
+function M.start()
+  if st.session and st.session:start() then pushState() end
+end
+
 function M.restart()
   if st.session then
     st.lastResult = nil
@@ -382,7 +386,7 @@ local function handleEvents()
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
     elseif e.event == 'falseStart' then
-      notify('False start', 2)
+      notify('False start: press Start to try again', 3)
     elseif e.event == 'go' then
       st.message = nil
     end
@@ -485,7 +489,7 @@ end
 function M.onBeamNGEarthWorldReady(_info)
   if st.pendingTeleport then
     st.pendingTeleport = false
-    notify('Stop inside the start cylinder', 4)
+    notify('Drive into the start checkpoint, stop and press Start', 4)
     pushState()
   end
 end
