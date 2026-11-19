@@ -19,7 +19,7 @@ The core loop:
    and keep a personal-best table per route and per vehicle.
 
 Anything beyond that loop (ghosts, online leaderboards, sharing) is later work
-and is listed in section 10 so it does not shape v1 more than it should.
+and is listed in section 9 so it does not shape v1 more than it should.
 
 ## 2. Goals and non-goals
 
@@ -398,8 +398,6 @@ game's `mods` folder for quick testing.
 
 
 ## 9. Milestones
-
-**M0: Spikes.** Check S1 to S5 in game, update this doc.
 
 **M1: First working version.** The whole core loop, playable end to end:
 - route creation overlay with **Add from car** and **Add from GPS**, undo,

@@ -1,7 +1,7 @@
 -- renderer: draws gates with the GE debugDrawer, every frame. Redrawing each
 -- frame means origin shifts and streaming never leave stale objects behind.
 --
--- TODO(M0 spike): check these debugDrawer calls and colours in 0.40.x and how
+-- TODO(check in game): check these debugDrawer calls and colours in 0.40.x and how
 -- they look at night and in fog.
 
 local gateDetector = require('earthTimeTrial/gateDetector')

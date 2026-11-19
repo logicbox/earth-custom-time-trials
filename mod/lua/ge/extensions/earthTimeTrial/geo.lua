@@ -178,7 +178,7 @@ end
 
 -- Ground altitude (m over the ellipsoid) at a point, once the terrain there
 -- has streamed in, else nil. `hintZ` is a game z to cast down from.
--- TODO(M0 spike): confirm be:getSurfaceHeightBelow finds BeamNG.Earth's
+-- TODO(check in game): confirm be:getSurfaceHeightBelow finds BeamNG.Earth's
 -- terrain and road meshes; fall back to a static ray cast if not.
 function M.groundAlt(lat, lon, hintZ)
   local p = M.toGame(lat, lon, 0)

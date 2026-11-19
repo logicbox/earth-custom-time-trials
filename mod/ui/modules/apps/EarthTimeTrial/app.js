@@ -2,7 +2,7 @@
 // and shows the state it is told on the EarthTimeTrialState and
 // EarthTimeTrialRoutes events.
 //
-// TODO(M0 spike): confirm Angular directive apps still load in 0.40.x.
+// TODO(check in game): confirm Angular directive apps still load in 0.40.x.
 angular.module('beamng.apps')
 .directive('earthTimeTrial', [function () {
   return {
