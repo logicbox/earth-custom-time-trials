@@ -36,10 +36,10 @@ angular.module('beamng.apps')
         call('newRoute')
       }
       scope.cancelRecording = function () { call('cancelRecording') }
-      scope.addFromCar = function () { call('addGateFromCar') }
-      scope.addFromGps = function () { call('addGateFromGps') }
-      scope.undo = function () { call('undoGate') }
-      scope.setWidth = function (i, w) { call('setGateWidth', i + 1, Number(w)) }
+      scope.addFromCar = function () { call('addCheckpointFromCar') }
+      scope.addFromGps = function () { call('addCheckpointFromGps') }
+      scope.undo = function () { call('undoCheckpoint') }
+      scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {
         call('saveRoute', scope.form.name, !!scope.form.circuit, Number(scope.form.laps) || 1)
       }

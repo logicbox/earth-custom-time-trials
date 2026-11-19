@@ -2,6 +2,7 @@ local sessionMod = require('earthTimeTrial/session')
 local fakeGeo = require('fakeGeo')
 
 local DT = 1 / 60
+local R = 7.3 / 2   -- checkpoint radius: a split is timed where the car enters it
 
 -- Drive the car from world point a to b at `speed` m/s, one update per frame.
 -- `hook(fake, frame)` may run before each frame (to start a rebase, say).
@@ -32,12 +33,12 @@ end
 local fake, route, s
 
 describe('sequence', function()
-  it('runs a sprint through gates 2..N', function()
-    local r = { type = 'sprint', gates = { {}, {}, {} } }
+  it('runs a sprint through checkpoints 2..N', function()
+    local r = { type = 'sprint', checkpoints = { {}, {}, {} } }
     assert.equal('2,3', table.concat(sessionMod.sequence(r), ','))
   end)
   it('runs a circuit through 2..N then 1, once per lap', function()
-    local r = { type = 'circuit', laps = 2, gates = { {}, {}, {} } }
+    local r = { type = 'circuit', laps = 2, checkpoints = { {}, {}, {} } }
     assert.equal('2,3,1,2,3,1', table.concat(sessionMod.sequence(r), ','))
   end)
 end)
@@ -46,24 +47,31 @@ describe('sprint', function()
   before_each(function()
     fake = fakeGeo.new(43.97, 7.39)
     -- straight road north: start at 0, checkpoint at 100 m, finish at 200 m
-    route = fakeGeo.route(fake, { { 0, 0, 0 }, { 0, 100, 0 }, { 0, 200, 0 } })
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
     s = sessionMod.new(route, fake, { countdown = 3 })
   end)
 
   it('stages, counts down and times the run', function()
-    wait(s, fake, { 0, -5 }, 0.5)
+    wait(s, fake, { 0, 0 }, 0.5)
     assert.equal('staged', s.state)
-    wait(s, fake, { 0, -5 }, 3.1)
+    wait(s, fake, { 0, 0 }, 3.1)
     assert.equal('running', s.state)
     s:popEvents()
     -- clock already shows the time since GO; start driving now
     local t0 = s.clock
-    drive(s, fake, { 0, -5 }, { 0, 210 }, 20)
+    drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
     assert.equal('finished', s.state)
     assert.equal('split,split,finished', events(s))
-    -- 105 m and 205 m at 20 m/s, interpolated inside the frame
-    assert.near(t0 + 105 / 20, s.result.splits[1], 1e-6)
-    assert.near(t0 + 205 / 20, s.result.total, 1e-6)
+    -- the cylinders' edges at 100 - R and 200 - R m, at 20 m/s, interpolated inside the frame
+    assert.near(t0 + (100 - R) / 20, s.result.splits[1], 1e-6)
+    assert.near(t0 + (200 - R) / 20, s.result.total, 1e-6)
+  end)
+
+  it('does not stage just outside the start cylinder', function()
+    wait(s, fake, { 0, -(R + 0.2) }, 1)
+    assert.equal('approach', s.state)
+    wait(s, fake, { R - 0.2, 0 }, 0.5)
+    assert.equal('staged', s.state)
   end)
 
   it('does not stage while moving', function()
@@ -71,26 +79,27 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
-  it('treats leaving the box during the countdown as a false start', function()
-    wait(s, fake, { 0, -5 }, 1)
+  it('treats leaving the start cylinder during the countdown as a false start', function()
+    wait(s, fake, { 0, 0 }, 1)
     assert.equal('staged', s.state)
-    drive(s, fake, { 0, -5 }, { 0, 5 }, 5)
+    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)
     assert.equal('approach', s.state)
     assert.truthy(events(s):find('falseStart'))
   end)
 
-  it('does not count a gate passed out of order', function()
-    wait(s, fake, { 0, -5 }, 3.5)
-    -- pass the finish line backwards, then forwards from the far side: it is
-    -- not the next gate, so nothing counts
-    drive(s, fake, { 0, -5 }, { 30, -5 }, 20)
-    drive(s, fake, { 30, -5 }, { 30, 210 }, 20)
+  it('does not count a checkpoint passed out of order', function()
+    wait(s, fake, { 0, 0 }, 3.5)
+    -- go round the first checkpoint and into the finish: it is not the next
+    -- checkpoint, so nothing counts
+    drive(s, fake, { 0, 0 }, { 30, 0 }, 20)
+    drive(s, fake, { 30, 0 }, { 30, 200 }, 20)
+    drive(s, fake, { 30, 200 }, { 0, 200 }, 20)
     assert.equal(1, s.step)
     assert.equal('running', s.state)
   end)
 
   it('stops the clock while paused', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+    wait(s, fake, { 0, 0 }, 3.5)
     local t = s.clock
     for _ = 1, 60 do s:update({ pos = fake.carPos(0, -5), speed = 0, dt = 0, dtReal = DT }) end
     assert.near(t, s.clock, 1e-12)
@@ -98,10 +107,10 @@ describe('sprint', function()
 
   it('compares splits with the best run', function()
     s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 6, 11 } } })
-    wait(s, fake, { 0, -5 }, 0.1)
+    wait(s, fake, { 0, 0 }, 0.1)
     assert.equal('running', s.state)
     s:popEvents()
-    drive(s, fake, { 0, -5 }, { 0, 210 }, 20)
+    drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
     local deltas = {}
     for _, e in ipairs(s:popEvents()) do
       if e.event == 'split' then deltas[#deltas + 1] = e.delta end
@@ -111,7 +120,7 @@ describe('sprint', function()
   end)
 
   it('cancels on teleport and returns to the approach', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+    wait(s, fake, { 0, 0 }, 3.5)
     s:onTeleported()
     assert.equal('cancelled', s.state)
     assert.equal('teleport', s.cancelReason)
@@ -120,7 +129,7 @@ describe('sprint', function()
   end)
 
   it('cancels on a big jump with no rebase', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+    wait(s, fake, { 0, 0 }, 3.5)
     s:update({ pos = fake.carPos(0, 400), speed = 0, dt = DT, dtReal = DT })
     assert.equal('cancelled', s.state)
     assert.equal('jump', s.cancelReason)
@@ -131,36 +140,36 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
-  it('counts a gate passed while the world was not ready', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+  it('counts a checkpoint passed while the world was not ready', function()
+    wait(s, fake, { 0, 0 }, 3.5)
     s:popEvents()
     local t0 = s.clock
-    drive(s, fake, { 0, -5 }, { 0, 95 }, 20)
+    drive(s, fake, { 0, 0 }, { 0, 95 }, 20)
     fake.isReady = false
     drive(s, fake, { 0, 95 }, { 0, 105 }, 20)
     fake.isReady = true
     drive(s, fake, { 0, 105 }, { 0, 110 }, 20)
     assert.equal('split', events(s))
-    -- interpolated over the whole gap: 105 m at 20 m/s
-    assert.near(t0 + 105 / 20, s.splits[1], 1e-6)
+    -- interpolated over the whole gap
+    assert.near(t0 + (100 - R) / 20, s.splits[1], 1e-6)
   end)
 
   it('keeps timing through a rebase', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+    wait(s, fake, { 0, 0 }, 3.5)
     local t0 = s.clock
     -- the origin jumps 1 km east and 500 m north halfway to the checkpoint
-    drive(s, fake, { 0, -5 }, { 0, 210 }, 20, function(f, frame)
+    drive(s, fake, { 0, 0 }, { 0, 210 }, 20, function(f, frame)
       if frame == 150 then f.beginRebase(1000, 500)
       elseif frame == 151 then f.endRebase(); s:onRebased('rebase') end
     end)
     assert.equal('finished', s.state)
     -- one frame happens during the rebase; the crossing test resumes after it
-    assert.near(t0 + 105 / 20, s.result.splits[1], 1e-6)
-    assert.near(t0 + 205 / 20, s.result.total, 1e-6)
+    assert.near(t0 + (100 - R) / 20, s.result.splits[1], 1e-6)
+    assert.near(t0 + (200 - R) / 20, s.result.total, 1e-6)
   end)
 
   it('cancels when a rebase is really a teleport', function()
-    wait(s, fake, { 0, -5 }, 3.5)
+    wait(s, fake, { 0, 0 }, 3.5)
     s:onRebased('teleport')
     assert.equal('cancelled', s.state)
   end)
@@ -170,15 +179,15 @@ describe('circuit', function()
   it('counts laps and lap times', function()
     fake = fakeGeo.new(43.97, 7.39)
     -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back
-    route = fakeGeo.route(fake, { { 0, 0, 0 }, { 0, 150, 0 }, { 100, 100, 180 } }, { type = 'circuit', laps = 2 })
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
     s = sessionMod.new(route, fake, { countdown = 0 })
-    wait(s, fake, { 0, -5 }, 0.1)
+    wait(s, fake, { 0, 0 }, 0.1)
     assert.equal('running', s.state)
-    local lap = { { 0, -5 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, -5 } }
+    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
     for _ = 1, 2 do
       for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 25) end
     end
-    drive(s, fake, { 0, -5 }, { 0, 10 }, 25)
+    drive(s, fake, { 0, 0 }, { 0, 10 }, 25)
     assert.equal('finished', s.state)
     assert.equal(6, #s.result.splits)
     assert.equal(2, #s.result.lapTimes)

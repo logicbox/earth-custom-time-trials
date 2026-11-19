@@ -20,7 +20,7 @@ local version = require('earthTimeTrial/version')
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
-local ALT_FILL_RADIUS = 300    -- m, gates nearer than this get their missing altitude
+local ALT_FILL_RADIUS = 300    -- m, checkpoints nearer than this get their missing altitude
 
 -- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
 local st = {
@@ -85,7 +85,7 @@ end
 -- UI state
 -- ---------------------------------------------------------------------------
 
-local function gateDistanceInfo(lat, lon)
+local function checkpointDistanceInfo(lat, lon)
   local pose = geo.pose()
   if not pose or not pose.lat then return nil end
   local d = geo.distance(pose.lat, pose.lon, lat, lon)
@@ -96,18 +96,18 @@ end
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod }
   if st.mode == 'recording' and st.recorder then
-    s.recorder = { gates = st.recorder.gates }
+    s.recorder = { checkpoints = st.recorder.checkpoints }
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type, laps = st.route.laps,
-                gates = #st.route.gates }
+                checkpoints = #st.route.checkpoints }
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicle
     s.run.isPB = st.lastResult and st.lastResult.isPB
     s.run.best = st.lastResult and st.lastResult.prevBest
-    local gi = st.session:nextGateIndex()
+    local ci = st.session:nextCheckpointIndex()
     local veh = playerVehicle()
-    if gi and veh then
-      local f = st.session:gateFrame(gi)
+    if ci and veh then
+      local f = st.session:checkpointFrame(ci)
       if f then
         local pos = carState(veh)
         local dx, dy = f.pos.x - pos.x, f.pos.y - pos.y
@@ -115,8 +115,8 @@ local function buildState()
       end
     end
     if s.run.state == 'approach' or s.run.state == 'cancelled' then
-      local g = st.route.gates[1]
-      s.run.toStart = gateDistanceInfo(g.lat, g.lon)
+      local g = st.route.checkpoints[1]
+      s.run.toStart = checkpointDistanceInfo(g.lat, g.lon)
     end
   end
   return s
@@ -131,8 +131,8 @@ local function pushRoutes()
   local pose = geo.pose()
   local list = {}
   for _, r in ipairs(routeStore.listRoutes()) do
-    local g = r.gates[1]
-    local item = { id = r.id, name = r.name, type = r.type, laps = r.laps, gates = #r.gates }
+    local g = r.checkpoints[1]
+    local item = { id = r.id, name = r.name, type = r.type, laps = r.laps, checkpoints = #r.checkpoints }
     if pose and pose.lat then item.distance = geo.distance(pose.lat, pose.lon, g.lat, g.lon) end
     list[#list + 1] = item
   end
@@ -206,7 +206,7 @@ function M.cancelRecording()
   pushState()
 end
 
-function M.addGateFromCar()
+function M.addCheckpointFromCar()
   if st.mode ~= 'recording' then return end
   local g, err = st.recorder:addFromCar(geo.pose())
   st.message = err
@@ -214,26 +214,25 @@ function M.addGateFromCar()
   return g
 end
 
-function M.addGateFromGps()
+function M.addCheckpointFromGps()
   if st.mode ~= 'recording' then return end
   local gps = geo.gps()
   local alt
   if gps and gps.lat then alt = geo.groundAlt(gps.lat, gps.lon) end
-  local pose = geo.pose()
-  local g, err = st.recorder:addFromGps(gps, geo.gpsRoute(), alt, pose and pose.heading)
+  local g, err = st.recorder:addFromGps(gps, alt)
   st.message = err
   pushState()
   return g
 end
 
-function M.undoGate()
+function M.undoCheckpoint()
   if st.mode ~= 'recording' then return end
   st.recorder:undo()
   st.message = nil
   pushState()
 end
 
-function M.setGateWidth(i, w)
+function M.setCheckpointWidth(i, w)
   if st.mode ~= 'recording' then return end
   st.recorder:setWidth(i, w)
   pushState()
@@ -315,7 +314,7 @@ end
 
 function M.navigateToStart()
   if not st.route then return end
-  local g = st.route.gates[1]
+  local g = st.route.checkpoints[1]
   local ok, why = geo.gpsSet(g.lat, g.lon, st.route.name .. ' (start)')
   notify(ok and 'GPS set to the start' or ('Could not set the GPS: ' .. tostring(why)))
   pushState()
@@ -323,7 +322,7 @@ end
 
 function M.teleportToStart()
   if not st.route then return end
-  local g = st.route.gates[1]
+  local g = st.route.checkpoints[1]
   local ok, why = geo.teleport(g.lat, g.lon, st.route.name .. ' (start)')
   if ok then
     st.pendingTeleport = true
@@ -391,13 +390,13 @@ local function handleEvents()
   end
 end
 
--- Gates saved from GPS have no altitude until the car comes near: fill it in
+-- Checkpoints saved from GPS have no altitude until the car comes near: fill it in
 -- once the terrain there has streamed, and save the route.
 local function fillAltitudes(carPos)
   local pose = geo.pose()
   if not pose or not pose.lat or not st.route then return end
   local changed = false
-  for _, g in ipairs(st.route.gates) do
+  for _, g in ipairs(st.route.checkpoints) do
     if g.needsAlt and geo.distance(pose.lat, pose.lon, g.lat, g.lon) < ALT_FILL_RADIUS then
       local alt = geo.groundAlt(g.lat, g.lon, carPos.z)
       if alt then
@@ -437,10 +436,9 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
   if st.mode == 'recording' then
     if geo.ready() then
       local frames = {}
-      for i, g in ipairs(st.recorder.gates) do
+      for i, g in ipairs(st.recorder.checkpoints) do
         local pos = geo.toGame(g.lat, g.lon, g.alt or 0)
-        local dir = pos and geo.headingToGame(g.lat, g.lon, g.alt or 0, g.heading)
-        if pos and dir then frames[#frames + 1] = { pos = pos, dir = dir, width = g.width } end
+        if pos then frames[#frames + 1] = { pos = pos, width = g.width, needsAlt = g.needsAlt } end
       end
       local carPos = carState(veh)
       renderer.drawRecorder(frames, carPos)
@@ -487,7 +485,7 @@ end
 function M.onBeamNGEarthWorldReady(_info)
   if st.pendingTeleport then
     st.pendingTeleport = false
-    notify('Drive into the start box and stop', 4)
+    notify('Stop inside the start cylinder', 4)
     pushState()
   end
 end

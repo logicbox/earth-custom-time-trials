@@ -3,18 +3,18 @@
 -- pass a flat fake.
 --
 --            load route
---   IDLE ───────────────▶ APPROACH ──(in start box, slow)──▶ STAGED
---                            ▲                               │ │
---                            └──(left box early)─────────────┘ │ countdown done
---                                                              ▼
---   IDLE ◀──(close)──── FINISHED ◀──────(last gate)─────── RUNNING
---                                                              │
+--   IDLE ───────────────▶ APPROACH ──(in start cylinder, slow)──▶ STAGED
+--                            ▲                                     │ │
+--                            └──(left it early)────────────────────┘ │ countdown done
+--                                                                    ▼
+--   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)──────── RUNNING
+--                                                                    │
 --   APPROACH ◀──(after a moment)── CANCELLED ◀──(reset, teleport, switch, abort)
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
 
-local gateDetector = require('earthTimeTrial/gateDetector')
+local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 
 local M = {}
 
@@ -31,8 +31,6 @@ M.states = S
 M.defaults = {
   countdown = 3,     -- s; 0 starts the clock as soon as the car is staged
   stageSpeed = 1.0,  -- m/s, below this the car counts as stopped
-  boxBack = 12,      -- m before the start line that count as in the box
-  boxFront = 2,      -- m past it
   cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
   jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels
 }
@@ -42,10 +40,10 @@ Session.__index = Session
 
 local function copy(p) return { x = p.x, y = p.y, z = p.z } end
 
--- The order gates are passed in after GO, as 1-based gate indices.
+-- The order checkpoints are passed in after GO, as 1-based checkpoint indices.
 -- Sprint: 2..N. Circuit: (2..N, 1) once per lap.
 function M.sequence(route)
-  local n = #route.gates
+  local n = #route.checkpoints
   local seq = {}
   local laps = (route.type == 'circuit') and math.max(1, route.laps or 1) or 1
   for _ = 1, laps do
@@ -56,7 +54,7 @@ function M.sequence(route)
 end
 
 -- route: a route table (see routeStore). geo: the geo adapter, or a fake with
--- toGame, toGeo, headingToGame, originEpoch, ready, rebasing.
+-- toGame, toGeo, originEpoch, ready, rebasing.
 -- opts: overrides for M.defaults, plus `best` (a times entry with `splits`)
 -- to compute deltas against.
 function M.new(route, geo, opts)
@@ -68,7 +66,7 @@ function M.new(route, geo, opts)
   for k, v in pairs(opts or {}) do self.opts[k] = v end
   self.best = self.opts.best
   self.seq = M.sequence(route)
-  self.perLap = (route.type == 'circuit') and #route.gates or #self.seq
+  self.perLap = (route.type == 'circuit') and #route.checkpoints or #self.seq
   self.events = {}
   self.cache, self.cacheEpoch = {}, nil
   self:_toApproach()
@@ -103,41 +101,40 @@ function Session:_toApproach()
   self.p0, self.p0Geo, self.p0Time = nil, nil, nil
 end
 
--- Game-space frame of gate i ({pos, dir, width, heightTol}), cached per
+-- Game-space frame of checkpoint i ({pos, width, heightTol, needsAlt}), cached per
 -- origin epoch. nil while the world isn't there.
-function Session:gateFrame(i)
+function Session:checkpointFrame(i)
   local epoch = self.geo.originEpoch()
   if epoch ~= self.cacheEpoch then
     self.cache, self.cacheEpoch = {}, epoch
   end
   local f = self.cache[i]
   if f then return f end
-  local g = self.route.gates[i]
+  local g = self.route.checkpoints[i]
   if not g then return nil end
   local pos = self.geo.toGame(g.lat, g.lon, g.alt or 0)
-  local dir = pos and self.geo.headingToGame(g.lat, g.lon, g.alt or 0, g.heading)
-  if not pos or not dir then return nil end
+  if not pos then return nil end
   f = {
     pos = pos,
-    dir = dir,
-    width = g.width or 12,
-    -- a gate still waiting for its altitude matches any height
+    width = g.width or checkpointDetector.DEFAULT_WIDTH,
+    -- a checkpoint still waiting for its altitude matches any height
     heightTol = g.needsAlt and math.huge or nil,
+    needsAlt = g.needsAlt or nil,
   }
   self.cache[i] = f
   return f
 end
 
--- Forget cached game positions (a gate's altitude was filled in, say).
+-- Forget cached game positions (a checkpoint's altitude was filled in, say).
 function Session:invalidate() self.cache = {} end
 
--- Index of the next gate the car must pass (APPROACH/STAGED: the start).
-function Session:nextGateIndex()
+-- Index of the next checkpoint the car must pass (APPROACH/STAGED: the start).
+function Session:nextCheckpointIndex()
   if self.state == S.RUNNING then return self.seq[self.step] end
   if self.state == S.APPROACH or self.state == S.STAGED then return 1 end
 end
 
--- The next `n` gate indices ahead, for drawing.
+-- The next `n` checkpoint indices ahead, for drawing.
 function Session:upcoming(n)
   local out = {}
   if self.state == S.APPROACH or self.state == S.STAGED then
@@ -184,7 +181,7 @@ function Session:update(input)
   end
   if not self.geo.ready() then
     -- While running, keep p0: the segment from it is tested once the world
-    -- is back, so a gate passed during a streaming hiccup still counts (the
+    -- is back, so a checkpoint passed during a streaming hiccup still counts (the
     -- jump backstop catches a real teleport). Elsewhere just start afresh.
     if st ~= S.RUNNING then self.p0 = nil end
     return
@@ -198,16 +195,15 @@ function Session:update(input)
   if st == S.STAGED or st == S.RUNNING then
     local span = (st == S.RUNNING and t0) and (self.clock - t0) or dt
     local limit = math.max(self.opts.jumpMin, speed * math.max(dt, span) * 3)
-    if gateDetector.distance(p0, p1) > limit then
+    if checkpointDetector.distance(p0, p1) > limit then
       self:cancel('jump')
       return
     end
   end
 
   if st == S.APPROACH then
-    local start = self:gateFrame(1)
-    if start and speed < self.opts.stageSpeed
-        and gateDetector.inBox(start, p1, self.opts.boxBack, self.opts.boxFront) then
+    local start = self:checkpointFrame(1)
+    if start and speed < self.opts.stageSpeed and checkpointDetector.inside(start, p1) then
       self.state = S.STAGED
       self.countdownLeft = self.opts.countdown
       self:_emit('staged', { countdown = self.countdownLeft })
@@ -215,8 +211,8 @@ function Session:update(input)
     end
 
   elseif st == S.STAGED then
-    local start = self:gateFrame(1)
-    if not start or not gateDetector.inBox(start, p1, self.opts.boxBack, self.opts.boxFront) then
+    local start = self:checkpointFrame(1)
+    if not start or not checkpointDetector.inside(start, p1) then
       self.state = S.APPROACH
       self.countdownLeft = nil
       self:_emit('falseStart')
@@ -226,13 +222,13 @@ function Session:update(input)
     if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
 
   elseif st == S.RUNNING then
-    local gi = self.seq[self.step]
-    local gate = self:gateFrame(gi)
-    if gate then
-      local f = gateDetector.crossing(gate, p0, p1)
+    local ci = self.seq[self.step]
+    local checkpoint = self:checkpointFrame(ci)
+    if checkpoint then
+      local f = checkpointDetector.crossing(checkpoint, p0, p1)
       if f then
         t0 = t0 or (self.clock - dt)
-        self:_passGate(t0 + f * (self.clock - t0))
+        self:_passCheckpoint(t0 + f * (self.clock - t0))
       end
     end
   end
@@ -246,14 +242,14 @@ function Session:_go(leftover)
   self:_emit('go')
 end
 
-function Session:_passGate(t)
+function Session:_passCheckpoint(t)
   local k = self.step
   self.splits[k] = t
   self.lastSplit = t
   local b = self.best and self.best.splits and self.best.splits[k]
   self.lastDelta = b and (t - b) or nil
   self.step = k + 1
-  self:_emit('split', { index = k, time = t, delta = self.lastDelta, gate = self.seq[k] })
+  self:_emit('split', { index = k, time = t, delta = self.lastDelta, checkpoint = self.seq[k] })
   if self.step > #self.seq then self:_finish(t) end
 end
 

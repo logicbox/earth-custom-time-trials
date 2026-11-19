@@ -26,10 +26,6 @@ function M.new(lat0, lon0)
   function f.toGeo(p)
     return flat.toGeo(p.x + f.convOrigin.x, p.y + f.convOrigin.y, p.z)
   end
-  function f.headingToGame(lat, lon, alt, h)
-    local r = math.rad(h or 0)
-    return { x = math.sin(r), y = math.cos(r), z = 0 }
-  end
   function f.originEpoch() return f.epoch end
   function f.ready() return f.isReady and not f.isRebasing end
   function f.rebasing() return f.isRebasing end
@@ -58,17 +54,17 @@ function M.new(lat0, lon0)
   return f
 end
 
--- A route whose gates sit at world points {x, y, heading}.
+-- A route whose checkpoints sit at world points {x, y}.
 function M.route(fake, points, opts)
   opts = opts or {}
-  local gates = {}
+  local checkpoints = {}
   for i, p in ipairs(points) do
     local lat, lon, alt = fake.geoAt(p[1], p[2], 0)
-    gates[i] = { lat = lat, lon = lon, alt = alt, heading = p[3] or 0, width = opts.width or 12 }
+    checkpoints[i] = { lat = lat, lon = lon, alt = alt, width = opts.width or 7.3 }
   end
   return {
     format = 1, id = 'test0001', name = 'Test', type = opts.type or 'sprint',
-    laps = opts.laps or 1, gates = gates,
+    laps = opts.laps or 1, checkpoints = checkpoints,
   }
 end
 

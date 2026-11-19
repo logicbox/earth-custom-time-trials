@@ -21,8 +21,8 @@ end
 local function route(id, name)
   return {
     format = 1, id = id, name = name, type = 'sprint', laps = 1,
-    gates = { { lat = 1, lon = 2, alt = 3, heading = 0, width = 12 },
-              { lat = 1.001, lon = 2, alt = 3, heading = 0, width = 12 } },
+    checkpoints = { { lat = 1, lon = 2, alt = 3, width = 7.3 },
+              { lat = 1.001, lon = 2, alt = 3, width = 7.3 } },
   }
 end
 
@@ -44,7 +44,7 @@ describe('routes', function()
 
   it('rejects bad routes and bad ids', function()
     local r = route('aaaa0003', 'Bad')
-    r.gates[2] = nil
+    r.checkpoints[2] = nil
     assert.is_false((store.saveRoute(r)))
     assert.is_false((store.saveRoute(route('../evil', 'x'))))
     assert.is_nil(store.loadRoute('../evil'))

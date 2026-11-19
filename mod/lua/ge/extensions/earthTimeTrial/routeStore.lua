@@ -64,10 +64,10 @@ function M.validateRoute(r)
   if not cleanId(r.id) then return false, 'bad id' end
   if type(r.name) ~= 'string' or r.name == '' then return false, 'no name' end
   if r.type ~= 'sprint' and r.type ~= 'circuit' then return false, 'bad type' end
-  if type(r.gates) ~= 'table' or #r.gates < 2 then return false, 'needs at least two gates' end
-  for i, g in ipairs(r.gates) do
-    if type(g.lat) ~= 'number' or type(g.lon) ~= 'number' or type(g.heading) ~= 'number' then
-      return false, 'gate ' .. i .. ' is missing lat, lon or heading'
+  if type(r.checkpoints) ~= 'table' or #r.checkpoints < 2 then return false, 'needs at least two checkpoints' end
+  for i, g in ipairs(r.checkpoints) do
+    if type(g.lat) ~= 'number' or type(g.lon) ~= 'number' then
+      return false, 'checkpoint ' .. i .. ' is missing lat or lon'
     end
   end
   return true

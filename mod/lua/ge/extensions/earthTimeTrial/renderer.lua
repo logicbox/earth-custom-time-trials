@@ -1,72 +1,72 @@
--- renderer: draws gates with the GE debugDrawer, every frame. Redrawing each
--- frame means origin shifts and streaming never leave stale objects behind.
+-- renderer: draws checkpoints as tall translucent cylinders with the GE
+-- debugDrawer, every frame. Redrawing each frame means origin shifts and
+-- streaming never leave stale objects behind.
 --
--- TODO(check in game): check these debugDrawer calls and colours in 0.40.x and how
--- they look at night and in fog.
+-- TODO(check in game): check drawCylinder with alpha in 0.40.x, and how the
+-- columns look at 1 km, at night and in fog.
 
-local gateDetector = require('earthTimeTrial/gateDetector')
+local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 
 local M = {}
 
 M.MAX_DRAW_DISTANCE = 2000 -- m; beyond this the HUD is enough
-M.POST_HEIGHT = 4
-M.POST_RADIUS = 0.25
-M.BANNER_HEIGHT = 0.8
+M.HEIGHT = 100             -- m; a column this tall clears trees and buildings from 1 km away
+M.SINK = 2                 -- m below the base, so it doesn't float on a slope
+M.LABEL_HEIGHT = 6         -- m; at eye level, not at the top
 
+-- Translucent, so the road stays visible through the next checkpoint.
 local STYLES = {
-  next     = { r = 1.0, g = 0.75, b = 0.1, a = 0.9 },
-  after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.25 },
-  start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.9 },
-  recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.6 },
+  next     = { r = 1.0, g = 0.55, b = 0.1, a = 0.35 },
+  after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
+  start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
+  recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
 }
 
-local function v3(p, dz) return vec3(p.x, p.y, p.z + (dz or 0)) end
+local function v3(x, y, z) return vec3(x, y, z) end
 
--- gate: a game-space frame from session:gateFrame. style: a key of STYLES.
-function M.drawGate(gate, style, label, carPos)
+-- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
+function M.drawCheckpoint(checkpoint, style, label, carPos)
   local dd = rawget(_G, 'debugDrawer')
-  if not dd or not gate then return end
-  if carPos and gateDetector.horizontalDistance(gate.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
+  if not dd or not checkpoint then return end
+  if carPos and checkpointDetector.horizontalDistance(checkpoint.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
   local c = STYLES[style] or STYLES.next
-  local col = ColorF(c.r, c.g, c.b, c.a)
-  local left, right = gateDetector.posts(gate)
-  dd:drawCylinder(v3(left), v3(left, M.POST_HEIGHT), M.POST_RADIUS, col)
-  dd:drawCylinder(v3(right), v3(right, M.POST_HEIGHT), M.POST_RADIUS, col)
-  if style ~= 'after' then
-    local top = M.POST_HEIGHT
-    local bh = M.BANNER_HEIGHT
-    dd:drawSquarePrism(v3(left, top - bh / 2), v3(right, top - bh / 2),
-      Point2F(bh, 0.05), Point2F(bh, 0.05), ColorF(c.r, c.g, c.b, c.a * 0.6))
-  end
-  if label then
-    dd:drawTextAdvanced(v3(gate.pos, M.POST_HEIGHT + 0.8), String(label),
-      ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
-  end
+  local p = checkpoint.pos
+  -- a checkpoint still waiting for its altitude sits at height 0: draw it
+  -- from the car's height instead, which is near enough to see
+  local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
+  pcall(function()
+    dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, base + M.HEIGHT),
+      checkpoint.width / 2, ColorF(c.r, c.g, c.b, c.a))
+    if label then
+      dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
+        ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
+    end
+  end)
 end
 
--- Draw the next gate and the faint outline of the one after.
+-- Draw the next checkpoint and a faint one for the checkpoint after.
 function M.drawSession(session, carPos, showAfter)
   local idx = session:upcoming(2)
-  local n = #session.route.gates
-  for k, gi in ipairs(idx) do
+  local n = #session.route.checkpoints
+  for k, ci in ipairs(idx) do
     if k == 1 or showAfter then
-      local style = (k == 1) and ((gi == 1 and session.state ~= 'running') and 'start' or 'next') or 'after'
+      local style = (k == 1) and ((ci == 1 and session.state ~= 'running') and 'start' or 'next') or 'after'
       local label
       if k == 1 then
-        if gi == 1 and session.state ~= 'running' then label = 'START'
+        if ci == 1 and session.state ~= 'running' then label = 'START'
         elseif session.step == #session.seq then label = 'FINISH'
-        elseif gi == 1 then label = string.format('LAP %d', session:lap() + 1)
-        else label = string.format('%d / %d', gi - 1, n - 1) end
+        elseif ci == 1 then label = string.format('LAP %d', session:lap() + 1)
+        else label = string.format('%d / %d', ci - 1, n - 1) end
       end
-      M.drawGate(session:gateFrame(gi), style, label, carPos)
+      M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos)
     end
   end
 end
 
--- Gates placed so far while making a route. frames: list of game-space frames.
+-- Checkpoints placed so far while making a route. frames: list of game-space frames.
 function M.drawRecorder(frames, carPos)
   for i, f in ipairs(frames) do
-    M.drawGate(f, i == 1 and 'start' or 'recorded', i == 1 and 'START' or tostring(i - 1), carPos)
+    M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', i == 1 and 'START' or tostring(i - 1), carPos)
   end
 end
 

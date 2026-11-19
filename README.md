@@ -2,7 +2,7 @@
 
 A BeamNG.drive mod for time trials on any real-world road streamed by
 [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth). Make a route by
-dropping gates in-game, drive it against the clock, and beat your best time.
+dropping checkpoints in-game, drive it against the clock, and beat your best time.
 
 Needs BeamNG.Earth with modding API 1.7 or later. See [docs/DESIGN.md](docs/DESIGN.md)
 for the design.

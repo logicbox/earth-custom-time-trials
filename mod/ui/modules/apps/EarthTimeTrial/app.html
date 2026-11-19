@@ -51,7 +51,7 @@
             <span class="muted">{{ fmtDist(r.distance) }}</span>
           </div>
           <div class="muted">
-            {{ r.type === 'circuit' ? ('Circuit, ' + r.laps + ' laps') : 'Sprint' }} · {{ r.gates - 1 }} gates
+            {{ r.type === 'circuit' ? ('Circuit, ' + r.laps + ' laps') : 'Sprint' }} · {{ r.checkpoints - 1 }} checkpoints
           </div>
           <button ng-click="load(r)">Load</button>
           <button ng-click="startRename(r)">Rename</button>
@@ -74,22 +74,21 @@
   <!-- Making a route: overlay centred on the screen -->
   <div ng-if="s.mode === 'recording'">
     <h3>Making a route</h3>
-    <div class="muted">{{ s.recorder.gates.length }} gates placed</div>
+    <div class="muted">{{ s.recorder.checkpoints.length }} checkpoints placed</div>
     <div class="ett-overlay">
       <h3>New route</h3>
-      <div class="muted">The first gate is the start. Each later gate is a checkpoint.</div>
+      <div class="muted">The first checkpoint is the start.</div>
       <div>
         <button class="primary" ng-click="addFromCar()">Add from car</button>
         <button class="primary" ng-click="addFromGps()">Add from GPS</button>
-        <button ng-click="undo()" ng-disabled="!s.recorder.gates.length">Undo</button>
+        <button ng-click="undo()" ng-disabled="!s.recorder.checkpoints.length">Undo</button>
       </div>
       <div class="msg" ng-if="s.message">{{ s.message }}</div>
-      <table ng-if="s.recorder.gates.length">
-        <tr ng-repeat="g in s.recorder.gates track by $index">
-          <td>{{ $index === 0 ? 'Start' : ('Gate ' + $index) }}</td>
+      <table ng-if="s.recorder.checkpoints.length">
+        <tr ng-repeat="g in s.recorder.checkpoints track by $index">
+          <td>{{ $index === 0 ? 'Start' : ('Checkpoint ' + $index) }}</td>
           <td>{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</td>
-          <td>{{ g.heading.toFixed(0) }}°</td>
-          <td><input type="number" min="3" max="60" step="1" ng-model="g.width"
+          <td><input type="number" min="3" max="60" step="0.1" ng-model="g.width" title="Diameter"
                      ng-change="setWidth($index, g.width)" style="width: 46px"> m</td>
           <td class="muted">{{ g.needsAlt ? 'no height yet' : '' }}</td>
         </tr>
@@ -103,8 +102,8 @@
           · <input type="number" min="1" max="99" ng-model="form.laps" style="width: 46px"> laps
         </span>
       </div>
-      <div class="muted" ng-if="!form.circuit">Sprint: the last gate is the finish.</div>
-      <div class="muted" ng-if="form.circuit">Circuit: the start gate is also the finish line.</div>
+      <div class="muted" ng-if="!form.circuit">Sprint: the last checkpoint is the finish.</div>
+      <div class="muted" ng-if="form.circuit">Circuit: the start is also the finish.</div>
       <div style="margin-top: 8px">
         <button class="primary" ng-click="save()">Save</button>
         <button ng-click="cancelRecording()">Cancel</button>
@@ -127,12 +126,12 @@
           <button ng-click="teleport()">Teleport to start</button>
         </div>
       </div>
-      <div class="muted">Drive into the start box and stop.</div>
+      <div class="muted">Stop inside the green start cylinder.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged'">
       <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
-      <div class="muted" style="text-align: center">Leaving the box now is a false start</div>
+      <div class="muted" style="text-align: center">Leaving the cylinder now is a false start</div>
     </div>
 
     <div ng-if="s.run.state === 'running'">
