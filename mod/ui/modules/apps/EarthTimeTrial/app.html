@@ -131,7 +131,7 @@
     </div>
 
     <div ng-if="s.run.state === 'staged'">
-      <div class="big">{{ s.run.countdown > 0 ? (s.run.countdown | number:0) : 'GO' }}</div>
+      <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
       <div class="muted" style="text-align: center">Leaving the box now is a false start</div>
     </div>
 

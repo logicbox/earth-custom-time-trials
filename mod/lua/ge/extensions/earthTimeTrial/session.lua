@@ -183,7 +183,10 @@ function Session:update(input)
     return
   end
   if not self.geo.ready() then
-    self.p0 = nil
+    -- While running, keep p0: the segment from it is tested once the world
+    -- is back, so a gate passed during a streaming hiccup still counts (the
+    -- jump backstop catches a real teleport). Elsewhere just start afresh.
+    if st ~= S.RUNNING then self.p0 = nil end
     return
   end
 

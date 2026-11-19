@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+
+      - name: Lua syntax check
+        run: find mod tests -name '*.lua' -print0 | xargs -0 -n1 luajit -bl > /dev/null
+
+      - name: Run specs
+        run: luajit tests/run.lua
+
+      - name: JS syntax check
+        run: node --check mod/ui/modules/apps/EarthTimeTrial/app.js
+
+      - name: Build zip
+        run: python3 tools/build.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: earthTimeTrial
+          path: dist/earthTimeTrial.zip

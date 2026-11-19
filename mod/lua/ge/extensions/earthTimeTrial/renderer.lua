@@ -54,7 +54,8 @@ function M.drawSession(session, carPos, showAfter)
       local label
       if k == 1 then
         if gi == 1 and session.state ~= 'running' then label = 'START'
-        elseif gi == 1 or (session.route.type == 'sprint' and gi == n) then label = 'FINISH'
+        elseif session.step == #session.seq then label = 'FINISH'
+        elseif gi == 1 then label = string.format('LAP %d', session:lap() + 1)
         else label = string.format('%d / %d', gi - 1, n - 1) end
       end
       M.drawGate(session:gateFrame(gi), style, label, carPos)

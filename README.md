@@ -34,3 +34,6 @@ luajit tests/run.lua session       # specs whose file name matches
 
 The specs use a busted-style subset, so `busted tests/` works too if you have
 it (run from the repo root with `mod/lua/ge/extensions/?.lua` on the path).
+
+CI (`.github/workflows/ci.yml`) runs the specs, syntax-checks the Lua and JS,
+and uploads the built zip on every push.

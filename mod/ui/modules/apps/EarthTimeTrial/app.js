@@ -68,13 +68,14 @@ angular.module('beamng.apps')
       scope.fmtTime = function (t) {
         if (t === undefined || t === null) return '--:--.---'
         var neg = t < 0
-        t = Math.abs(t)
-        var m = Math.floor(t / 60)
-        var s = t - m * 60
-        var ss = s.toFixed(3)
-        if (s < 10) ss = '0' + ss
+        // round to whole milliseconds first, so 59.9996 shows as 01:00.000
+        var ms = Math.round(Math.abs(t) * 1000)
+        var m = Math.floor(ms / 60000)
+        var ss = ((ms % 60000) / 1000).toFixed(3)
+        if (ss.length < 6) ss = '0' + ss
         return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
       }
+      scope.ceil = Math.ceil
       scope.fmtDelta = function (d) {
         if (d === undefined || d === null) return ''
         return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)

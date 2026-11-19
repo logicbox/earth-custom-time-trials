@@ -131,6 +131,20 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
+  it('counts a gate passed while the world was not ready', function()
+    wait(s, fake, { 0, -5 }, 3.5)
+    s:popEvents()
+    local t0 = s.clock
+    drive(s, fake, { 0, -5 }, { 0, 95 }, 20)
+    fake.isReady = false
+    drive(s, fake, { 0, 95 }, { 0, 105 }, 20)
+    fake.isReady = true
+    drive(s, fake, { 0, 105 }, { 0, 110 }, 20)
+    assert.equal('split', events(s))
+    -- interpolated over the whole gap: 105 m at 20 m/s
+    assert.near(t0 + 105 / 20, s.splits[1], 1e-6)
+  end)
+
   it('keeps timing through a rebase', function()
     wait(s, fake, { 0, -5 }, 3.5)
     local t0 = s.clock
