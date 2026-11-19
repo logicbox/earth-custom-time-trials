@@ -1,0 +1,156 @@
+-- routeStore: routes and best times as JSON under the user folder, so they
+-- survive mod updates.
+--
+--   settings/earthTimeTrial/routes/<routeId>.json
+--   settings/earthTimeTrial/times/<routeId>.json
+--
+-- File access goes through a small backend (BeamNG's jsonReadFile /
+-- jsonWriteFile / FS by default) so tests can swap in an in-memory one.
+
+local M = {}
+
+M.FORMAT = 1
+M.ROOT = 'settings/earthTimeTrial/'
+M.HISTORY_CAP = 50
+
+local function gameBackend()
+  return {
+    read = function(path) return jsonReadFile(path) end,
+    write = function(path, data) return jsonWriteFile(path, data, true) end,
+    list = function(dir)
+      local out = {}
+      for _, p in ipairs(FS:findFiles(dir, '*.json', 0, false, false) or {}) do out[#out + 1] = p end
+      return out
+    end,
+    remove = function(path) if FS:fileExists(path) then FS:removeFile(path) end end,
+  }
+end
+
+local backend
+
+function M.setBackend(b) backend = b end
+
+local function io_()
+  if not backend then backend = gameBackend() end
+  return backend
+end
+
+local function cleanId(id)
+  if type(id) ~= 'string' or not id:match('^[%w_%-]+$') then return nil end
+  return id
+end
+
+local function routePath(id) return M.ROOT .. 'routes/' .. id .. '.json' end
+local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
+
+local seeded = false
+-- A random 8-hex-digit id, so renaming a route doesn't break its best times.
+function M.newId()
+  if not seeded then
+    math.randomseed(os.time() + math.floor((os.clock() * 1e6) % 1e6))
+    seeded = true
+  end
+  return string.format('%04x%04x', math.random(0, 0xffff), math.random(0, 0xffff))
+end
+
+function M.isoNow()
+  return os.date('!%Y-%m-%dT%H:%M:%SZ')
+end
+
+-- ok, err
+function M.validateRoute(r)
+  if type(r) ~= 'table' then return false, 'not a table' end
+  if r.format ~= M.FORMAT then return false, 'unknown format ' .. tostring(r.format) end
+  if not cleanId(r.id) then return false, 'bad id' end
+  if type(r.name) ~= 'string' or r.name == '' then return false, 'no name' end
+  if r.type ~= 'sprint' and r.type ~= 'circuit' then return false, 'bad type' end
+  if type(r.gates) ~= 'table' or #r.gates < 2 then return false, 'needs at least two gates' end
+  for i, g in ipairs(r.gates) do
+    if type(g.lat) ~= 'number' or type(g.lon) ~= 'number' or type(g.heading) ~= 'number' then
+      return false, 'gate ' .. i .. ' is missing lat, lon or heading'
+    end
+  end
+  return true
+end
+
+-- All valid routes (bad files are skipped and logged).
+function M.listRoutes()
+  local out = {}
+  for _, path in ipairs(io_().list(M.ROOT .. 'routes/')) do
+    local r = io_().read(path)
+    local ok, err = M.validateRoute(r)
+    if ok then
+      out[#out + 1] = r
+    elseif rawget(_G, 'log') then
+      log('W', 'earthTimeTrial', 'Skipping route file ' .. tostring(path) .. ': ' .. tostring(err))
+    end
+  end
+  return out
+end
+
+function M.loadRoute(id)
+  id = cleanId(id)
+  if not id then return nil end
+  local r = io_().read(routePath(id))
+  if M.validateRoute(r) then return r end
+end
+
+function M.saveRoute(route)
+  local ok, err = M.validateRoute(route)
+  if not ok then return false, err end
+  io_().write(routePath(route.id), route)
+  return true
+end
+
+function M.renameRoute(id, name)
+  local r = M.loadRoute(id)
+  if not r or type(name) ~= 'string' or name == '' then return false end
+  r.name = name
+  return M.saveRoute(r)
+end
+
+function M.deleteRoute(id)
+  id = cleanId(id)
+  if not id then return false end
+  io_().remove(routePath(id))
+  io_().remove(timesPath(id))
+  return true
+end
+
+function M.loadTimes(id)
+  id = cleanId(id)
+  local t = id and io_().read(timesPath(id))
+  if type(t) ~= 'table' or t.format ~= M.FORMAT then
+    t = { format = M.FORMAT, routeId = id, best = {}, history = {} }
+  end
+  t.best = t.best or {}
+  t.history = t.history or {}
+  return t
+end
+
+function M.bestFor(routeId, vehicle)
+  return M.loadTimes(routeId).best[vehicle]
+end
+
+-- Pure: add a finished run to a times table.
+-- run: { vehicle, config, total, splits, date }. Returns isPB, previousBest.
+function M.applyRun(times, run)
+  local prev = times.best[run.vehicle]
+  local isPB = (prev == nil) or (run.total < prev.total)
+  if isPB then
+    times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config }
+  end
+  table.insert(times.history, 1, { vehicle = run.vehicle, total = run.total, date = run.date })
+  while #times.history > M.HISTORY_CAP do table.remove(times.history) end
+  return isPB, prev
+end
+
+function M.recordRun(routeId, run)
+  local times = M.loadTimes(routeId)
+  times.routeId = routeId
+  local isPB, prev = M.applyRun(times, run)
+  io_().write(timesPath(routeId), times)
+  return isPB, prev
+end
+
+return M

@@ -1,0 +1,97 @@
+// Earth Time Trial UI app: a thin view. It sends commands to the GE extension
+// and shows the state it is told on the EarthTimeTrialState and
+// EarthTimeTrialRoutes events.
+//
+// TODO(M0 spike): confirm Angular directive apps still load in 0.40.x.
+angular.module('beamng.apps')
+.directive('earthTimeTrial', [function () {
+  return {
+    templateUrl: '/ui/modules/apps/EarthTimeTrial/app.html',
+    replace: true,
+    restrict: 'EA',
+    scope: true,
+    link: function (scope) {
+      function call (fn) {
+        var args = Array.prototype.slice.call(arguments, 1).map(function (a) {
+          return bngApi.serializeToLua(a)
+        })
+        bngApi.engineLua('extensions.earthTimeTrial.' + fn + '(' + args.join(',') + ')')
+      }
+
+      scope.s = { mode: 'unavailable' }
+      scope.routes = []
+      scope.form = { name: '', circuit: false, laps: 3 }
+      scope.edit = { renameId: null, renameName: '', deleteId: null }
+
+      scope.$on('EarthTimeTrialState', function (event, data) {
+        scope.$evalAsync(function () { scope.s = data || { mode: 'unavailable' } })
+      })
+      scope.$on('EarthTimeTrialRoutes', function (event, data) {
+        scope.$evalAsync(function () { scope.routes = Array.isArray(data) ? data : [] })
+      })
+
+      // Commands
+      scope.newRoute = function () {
+        scope.form = { name: '', circuit: false, laps: 3 }
+        call('newRoute')
+      }
+      scope.cancelRecording = function () { call('cancelRecording') }
+      scope.addFromCar = function () { call('addGateFromCar') }
+      scope.addFromGps = function () { call('addGateFromGps') }
+      scope.undo = function () { call('undoGate') }
+      scope.setWidth = function (i, w) { call('setGateWidth', i + 1, Number(w)) }
+      scope.save = function () {
+        call('saveRoute', scope.form.name, !!scope.form.circuit, Number(scope.form.laps) || 1)
+      }
+      scope.load = function (r) { call('loadRoute', r.id) }
+      scope.close = function () { call('closeRoute') }
+      scope.navigate = function () { call('navigateToStart') }
+      scope.teleport = function () { call('teleportToStart') }
+      scope.restart = function () { call('restart') }
+      scope.abort = function () { call('abort') }
+      scope.refresh = function () { call('requestRoutes') }
+
+      scope.startRename = function (r) {
+        scope.edit.renameId = r.id
+        scope.edit.renameName = r.name
+        scope.edit.deleteId = null
+      }
+      scope.confirmRename = function () {
+        if (scope.edit.renameName) call('renameRoute', scope.edit.renameId, scope.edit.renameName)
+        scope.edit.renameId = null
+      }
+      scope.askDelete = function (r) { scope.edit.deleteId = r.id; scope.edit.renameId = null }
+      scope.confirmDelete = function (r) { call('deleteRoute', r.id); scope.edit.deleteId = null }
+      scope.cancelEdit = function () { scope.edit.renameId = null; scope.edit.deleteId = null }
+
+      // Formatting
+      scope.fmtTime = function (t) {
+        if (t === undefined || t === null) return '--:--.---'
+        var neg = t < 0
+        t = Math.abs(t)
+        var m = Math.floor(t / 60)
+        var s = t - m * 60
+        var ss = s.toFixed(3)
+        if (s < 10) ss = '0' + ss
+        return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
+      }
+      scope.fmtDelta = function (d) {
+        if (d === undefined || d === null) return ''
+        return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)
+      }
+      scope.fmtDist = function (m) {
+        if (m === undefined || m === null) return ''
+        return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'
+      }
+      scope.cancelText = {
+        reset: 'Vehicle reset',
+        vehicle: 'Vehicle changed',
+        teleport: 'Teleported',
+        abort: 'Aborted',
+        jump: 'The car jumped'
+      }
+
+      call('requestState')
+    }
+  }
+}])

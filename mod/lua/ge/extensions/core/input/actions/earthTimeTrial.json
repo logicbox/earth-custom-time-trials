@@ -1,0 +1,14 @@
+{
+  "earthTimeTrial_abort": {
+    "cat": "gameplay", "order": 1, "ctx": "tlua",
+    "onDown": "extensions.earthTimeTrial.abort()",
+    "title": "Time Trial: abort run",
+    "desc": "Cancel the time trial run in progress"
+  },
+  "earthTimeTrial_restart": {
+    "cat": "gameplay", "order": 2, "ctx": "tlua",
+    "onDown": "extensions.earthTimeTrial.restart()",
+    "title": "Time Trial: restart",
+    "desc": "Go back to the start of the loaded route"
+  }
+}

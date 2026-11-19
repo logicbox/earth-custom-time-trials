@@ -1,0 +1,516 @@
+-- Earth Time Trial: time trials on any road BeamNG.Earth streams.
+--
+-- The GE extension that owns all game logic. The UI app
+-- (ui/modules/apps/EarthTimeTrial) sends commands with
+-- bngApi.engineLua('extensions.earthTimeTrial.<command>(...)') and shows the
+-- state it gets back on the 'EarthTimeTrialState' and 'EarthTimeTrialRoutes'
+-- guihooks events.
+--
+-- Fails safe: without BeamNG.Earth API 1.7+ it shows a message and stays idle.
+
+local M = {}
+
+local geo = require('earthTimeTrial/geo')
+local routeStore = require('earthTimeTrial/routeStore')
+local recorderMod = require('earthTimeTrial/recorder')
+local sessionMod = require('earthTimeTrial/session')
+local renderer = require('earthTimeTrial/renderer')
+local version = require('earthTimeTrial/version')
+
+local TAG = 'earthTimeTrial'
+local UI_INTERVAL = 0.1        -- s between HUD updates while driving
+local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
+local ALT_FILL_RADIUS = 300    -- m, gates nearer than this get their missing altitude
+
+-- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
+local st = {
+  mode = 'unavailable',
+  reason = nil,
+  recorder = nil,
+  session = nil,
+  route = nil,
+  vehicle = nil,       -- model the current session's best times are for
+  pendingTeleport = false,
+  message = nil,
+  lastResult = nil,
+  uiTimer = 0,
+  checkTimer = 0,
+  altTimer = 0,
+  routeCache = nil,    -- list from routeStore, refreshed on demand
+}
+
+local function logm(level, msg)
+  if rawget(_G, 'log') then log(level, TAG, msg) else print('[' .. TAG .. '] ' .. msg) end
+end
+
+-- ---------------------------------------------------------------------------
+-- Game helpers
+-- ---------------------------------------------------------------------------
+
+local function playerVehicle()
+  local f = rawget(_G, 'getPlayerVehicle')
+  if f then return f(0) end
+  local be_ = rawget(_G, 'be')
+  return be_ and be_:getPlayerVehicle(0)
+end
+
+local function vehicleModel(veh)
+  if not veh then return nil end
+  local ok, model = pcall(function() return veh:getJBeamFilename() end)
+  return ok and model or nil
+end
+
+local function vehicleConfig(veh)
+  local ok, cfg = pcall(function() return veh.partConfig end)
+  return ok and cfg or nil
+end
+
+local function carState(veh)
+  local p = veh:getPosition()
+  local v = veh:getVelocity()
+  return { x = p.x, y = p.y, z = p.z }, math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+end
+
+local function createdWith()
+  local game = rawget(_G, 'beamng_versiond') or rawget(_G, 'beamng_version')
+  return { mod = version.mod, game = game, earth = geo.earthVersion() }
+end
+
+local function notify(text, seconds)
+  geo.notify(text, seconds)
+  st.message = text
+end
+
+-- ---------------------------------------------------------------------------
+-- UI state
+-- ---------------------------------------------------------------------------
+
+local function gateDistanceInfo(lat, lon)
+  local pose = geo.pose()
+  if not pose or not pose.lat then return nil end
+  local d = geo.distance(pose.lat, pose.lon, lat, lon)
+  local b = geo.bearing(pose.lat, pose.lon, lat, lon)
+  return { distance = d, bearing = b, compass = geo.compass(b) }
+end
+
+local function buildState()
+  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod }
+  if st.mode == 'recording' and st.recorder then
+    s.recorder = { gates = st.recorder.gates }
+  elseif st.mode == 'run' and st.session then
+    s.route = { id = st.route.id, name = st.route.name, type = st.route.type, laps = st.route.laps,
+                gates = #st.route.gates }
+    s.run = st.session:snapshot()
+    s.run.vehicle = st.vehicle
+    s.run.isPB = st.lastResult and st.lastResult.isPB
+    s.run.best = st.lastResult and st.lastResult.prevBest
+    local gi = st.session:nextGateIndex()
+    local veh = playerVehicle()
+    if gi and veh then
+      local f = st.session:gateFrame(gi)
+      if f then
+        local pos = carState(veh)
+        local dx, dy = f.pos.x - pos.x, f.pos.y - pos.y
+        s.run.nextDistance = math.sqrt(dx * dx + dy * dy)
+      end
+    end
+    if s.run.state == 'approach' or s.run.state == 'cancelled' then
+      local g = st.route.gates[1]
+      s.run.toStart = gateDistanceInfo(g.lat, g.lon)
+    end
+  end
+  return s
+end
+
+local function pushState()
+  st.uiTimer = 0
+  if rawget(_G, 'guihooks') then guihooks.trigger('EarthTimeTrialState', buildState()) end
+end
+
+local function pushRoutes()
+  local pose = geo.pose()
+  local list = {}
+  for _, r in ipairs(routeStore.listRoutes()) do
+    local g = r.gates[1]
+    local item = { id = r.id, name = r.name, type = r.type, laps = r.laps, gates = #r.gates }
+    if pose and pose.lat then item.distance = geo.distance(pose.lat, pose.lon, g.lat, g.lon) end
+    list[#list + 1] = item
+  end
+  table.sort(list, function(a, b)
+    if a.distance and b.distance then return a.distance < b.distance end
+    if a.distance or b.distance then return a.distance ~= nil end
+    return a.name:lower() < b.name:lower()
+  end)
+  if rawget(_G, 'guihooks') then guihooks.trigger('EarthTimeTrialRoutes', list) end
+end
+
+-- ---------------------------------------------------------------------------
+-- Availability
+-- ---------------------------------------------------------------------------
+
+local function checkAvailable()
+  local ok, why = geo.isAvailable()
+  if ok and st.mode == 'unavailable' then
+    st.mode, st.reason = 'idle', nil
+    logm('I', 'BeamNG.Earth API ' .. table.concat({ geo.apiVersion() }, '.') .. ' found')
+    pushState()
+  elseif not ok and st.mode ~= 'unavailable' then
+    st.mode, st.reason = 'unavailable', why
+    st.session, st.recorder, st.route = nil, nil, nil
+    pushState()
+  elseif not ok then
+    st.reason = why
+  end
+  return ok
+end
+
+local function guard()
+  if st.mode == 'unavailable' then
+    notify(st.reason or 'BeamNG.Earth is not available')
+    pushState()
+    return false
+  end
+  return true
+end
+
+-- ---------------------------------------------------------------------------
+-- Commands from the UI
+-- ---------------------------------------------------------------------------
+
+function M.requestState()
+  checkAvailable()
+  pushState()
+  if st.mode ~= 'unavailable' then pushRoutes() end
+end
+
+function M.requestRoutes()
+  if guard() then pushRoutes() end
+end
+
+-- Route creation -----------------------------------------------------------
+
+function M.newRoute()
+  if not guard() then return end
+  st.session, st.route = nil, nil
+  st.recorder = recorderMod.new()
+  st.mode = 'recording'
+  st.message = nil
+  pushState()
+end
+
+function M.cancelRecording()
+  if st.mode ~= 'recording' then return end
+  st.recorder = nil
+  st.mode = 'idle'
+  st.message = nil
+  pushState()
+end
+
+function M.addGateFromCar()
+  if st.mode ~= 'recording' then return end
+  local g, err = st.recorder:addFromCar(geo.pose())
+  st.message = err
+  pushState()
+  return g
+end
+
+function M.addGateFromGps()
+  if st.mode ~= 'recording' then return end
+  local gps = geo.gps()
+  local alt
+  if gps and gps.lat then alt = geo.groundAlt(gps.lat, gps.lon) end
+  local pose = geo.pose()
+  local g, err = st.recorder:addFromGps(gps, geo.gpsRoute(), alt, pose and pose.heading)
+  st.message = err
+  pushState()
+  return g
+end
+
+function M.undoGate()
+  if st.mode ~= 'recording' then return end
+  st.recorder:undo()
+  st.message = nil
+  pushState()
+end
+
+function M.setGateWidth(i, w)
+  if st.mode ~= 'recording' then return end
+  st.recorder:setWidth(i, w)
+  pushState()
+end
+
+function M.saveRoute(name, circuit, laps)
+  if st.mode ~= 'recording' then return end
+  local route, err = st.recorder:build({
+    name = name, circuit = circuit, laps = laps,
+    id = routeStore.newId(), createdAt = routeStore.isoNow(), createdWith = createdWith(),
+  })
+  if not route then
+    st.message = err
+    pushState()
+    return
+  end
+  local ok, serr = routeStore.saveRoute(route)
+  if not ok then
+    st.message = 'Could not save: ' .. tostring(serr)
+    pushState()
+    return
+  end
+  notify('Route saved: ' .. route.name)
+  st.recorder = nil
+  st.mode = 'idle'
+  pushState()
+  pushRoutes()
+end
+
+-- Route list ------------------------------------------------------------------
+
+function M.renameRoute(id, name)
+  if not guard() then return end
+  routeStore.renameRoute(id, name)
+  pushRoutes()
+end
+
+function M.deleteRoute(id)
+  if not guard() then return end
+  if st.route and st.route.id == id then M.closeRoute() end
+  routeStore.deleteRoute(id)
+  pushRoutes()
+end
+
+-- Running -------------------------------------------------------------------------
+
+local function startSession(route)
+  local veh = playerVehicle()
+  st.vehicle = vehicleModel(veh)
+  local best = st.vehicle and routeStore.bestFor(route.id, st.vehicle)
+  st.route = route
+  st.lastResult = nil
+  st.session = sessionMod.new(route, geo, { best = best })
+  st.mode = 'run'
+end
+
+function M.loadRoute(id)
+  if not guard() then return end
+  local route = routeStore.loadRoute(id)
+  if not route then
+    notify('That route could not be loaded')
+    pushRoutes()
+    return
+  end
+  st.recorder = nil
+  st.message = nil
+  startSession(route)
+  pushState()
+end
+
+function M.closeRoute()
+  st.session, st.route, st.lastResult = nil, nil, nil
+  st.pendingTeleport = false
+  if st.mode == 'run' then st.mode = 'idle' end
+  st.message = nil
+  pushState()
+  pushRoutes()
+end
+
+function M.navigateToStart()
+  if not st.route then return end
+  local g = st.route.gates[1]
+  local ok, why = geo.gpsSet(g.lat, g.lon, st.route.name .. ' (start)')
+  notify(ok and 'GPS set to the start' or ('Could not set the GPS: ' .. tostring(why)))
+  pushState()
+end
+
+function M.teleportToStart()
+  if not st.route then return end
+  local g = st.route.gates[1]
+  local ok, why = geo.teleport(g.lat, g.lon, st.route.name .. ' (start)')
+  if ok then
+    st.pendingTeleport = true
+    st.message = 'Teleporting to the start...'
+  else
+    notify('Could not teleport: ' .. tostring(why))
+  end
+  pushState()
+end
+
+function M.restart()
+  if st.session then
+    st.lastResult = nil
+    st.session:restart()
+    pushState()
+  end
+end
+
+function M.abort()
+  if st.session and st.session:cancel('abort') then pushState() end
+end
+
+-- ---------------------------------------------------------------------------
+-- Session events
+-- ---------------------------------------------------------------------------
+
+local CANCEL_TEXT = {
+  reset = 'Run cancelled: vehicle reset',
+  vehicle = 'Run cancelled: vehicle changed',
+  teleport = 'Run cancelled: teleported',
+  abort = 'Run aborted',
+  jump = 'Run cancelled: the car jumped',
+}
+
+local function onFinished()
+  local res = st.session.result
+  local veh = playerVehicle()
+  local model = vehicleModel(veh) or st.vehicle or 'unknown'
+  local isPB, prev = routeStore.recordRun(st.route.id, {
+    vehicle = model,
+    config = vehicleConfig(veh),
+    total = res.total,
+    splits = res.splits,
+    date = routeStore.isoNow(),
+  })
+  st.lastResult = { isPB = isPB, prevBest = prev }
+  if isPB then
+    -- later runs this session compare against the new best
+    st.session.best = { splits = res.splits, total = res.total }
+  end
+end
+
+local function handleEvents()
+  for _, e in ipairs(st.session:popEvents()) do
+    if e.event == 'finished' then
+      onFinished()
+    elseif e.event == 'cancelled' then
+      notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
+    elseif e.event == 'falseStart' then
+      notify('False start', 2)
+    elseif e.event == 'go' then
+      st.message = nil
+    end
+    pushState()
+  end
+end
+
+-- Gates saved from GPS have no altitude until the car comes near: fill it in
+-- once the terrain there has streamed, and save the route.
+local function fillAltitudes(carPos)
+  local pose = geo.pose()
+  if not pose or not pose.lat or not st.route then return end
+  local changed = false
+  for _, g in ipairs(st.route.gates) do
+    if g.needsAlt and geo.distance(pose.lat, pose.lon, g.lat, g.lon) < ALT_FILL_RADIUS then
+      local alt = geo.groundAlt(g.lat, g.lon, carPos.z)
+      if alt then
+        g.alt, g.needsAlt = math.floor(alt * 100 + 0.5) / 100, nil
+        changed = true
+      end
+    end
+  end
+  if changed then
+    routeStore.saveRoute(st.route)
+    st.session:invalidate()
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Game hooks
+-- ---------------------------------------------------------------------------
+
+function M.onExtensionLoaded()
+  logm('I', 'Earth Time Trial ' .. tostring(version.mod) .. ' loaded')
+  checkAvailable()
+end
+
+function M.onUpdate(dtReal, dtSim, _dtRaw)
+  if st.mode == 'unavailable' then
+    st.checkTimer = st.checkTimer + dtReal
+    if st.checkTimer >= CHECK_INTERVAL then
+      st.checkTimer = 0
+      checkAvailable()
+    end
+    return
+  end
+
+  local veh = playerVehicle()
+  if not veh then return end
+
+  if st.mode == 'recording' then
+    if geo.ready() then
+      local frames = {}
+      for i, g in ipairs(st.recorder.gates) do
+        local pos = geo.toGame(g.lat, g.lon, g.alt or 0)
+        local dir = pos and geo.headingToGame(g.lat, g.lon, g.alt or 0, g.heading)
+        if pos and dir then frames[#frames + 1] = { pos = pos, dir = dir, width = g.width } end
+      end
+      local carPos = carState(veh)
+      renderer.drawRecorder(frames, carPos)
+    end
+    return
+  end
+
+  if st.mode ~= 'run' or not st.session then return end
+
+  local pos, speed = carState(veh)
+  st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal })
+  handleEvents()
+
+  if geo.ready() then
+    renderer.drawSession(st.session, pos, true)
+    st.altTimer = st.altTimer + dtReal
+    if st.altTimer >= 1 then
+      st.altTimer = 0
+      fillAltitudes(pos)
+    end
+  end
+
+  st.uiTimer = st.uiTimer + dtReal
+  if st.uiTimer >= UI_INTERVAL then pushState() end
+end
+
+-- BeamNG.Earth hooks (API 1.7) ---------------------------------------------------
+
+function M.onBeamNGEarthRebased(info)
+  geo.onRebased(info)
+  if st.session then
+    st.session:onRebased(info and info.purpose or 'rebase')
+    handleEvents()
+  end
+end
+
+function M.onBeamNGEarthTeleported(_info)
+  if st.session then
+    st.session:onTeleported()
+    handleEvents()
+  end
+end
+
+function M.onBeamNGEarthWorldReady(_info)
+  if st.pendingTeleport then
+    st.pendingTeleport = false
+    notify('Drive into the start box and stop', 4)
+    pushState()
+  end
+end
+
+-- Game hooks for the cancel rules ------------------------------------------------
+
+function M.onVehicleResetted(vehId)
+  local veh = playerVehicle()
+  if st.session and veh and veh:getID() == vehId then
+    st.session:cancel('reset')
+    handleEvents()
+  end
+end
+
+function M.onVehicleSwitched(_oldId, _newId, _player)
+  if st.session then
+    st.session:cancel('vehicle')
+    handleEvents()
+    -- bests are per vehicle model: compare against the new car's from now on
+    local veh = playerVehicle()
+    st.vehicle = vehicleModel(veh)
+    st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle)
+  end
+end
+
+return M

@@ -1,0 +1,329 @@
+-- session: the run state machine and timing. Pure Lua, no game APIs: the
+-- coordinate conversions come in through a `geo`-shaped adapter, so tests can
+-- pass a flat fake.
+--
+--            load route
+--   IDLE ───────────────▶ APPROACH ──(in start box, slow)──▶ STAGED
+--                            ▲                               │ │
+--                            └──(left box early)─────────────┘ │ countdown done
+--                                                              ▼
+--   IDLE ◀──(close)──── FINISHED ◀──────(last gate)─────── RUNNING
+--                                                              │
+--   APPROACH ◀──(after a moment)── CANCELLED ◀──(reset, teleport, switch, abort)
+--
+-- Feed it one `update` per frame with the car's position and the simulation
+-- time step. Read what happened from `popEvents()` and `snapshot()`.
+
+local gateDetector = require('earthTimeTrial/gateDetector')
+
+local M = {}
+
+local S = {
+  IDLE = 'idle',
+  APPROACH = 'approach',
+  STAGED = 'staged',
+  RUNNING = 'running',
+  FINISHED = 'finished',
+  CANCELLED = 'cancelled',
+}
+M.states = S
+
+M.defaults = {
+  countdown = 3,     -- s; 0 starts the clock as soon as the car is staged
+  stageSpeed = 1.0,  -- m/s, below this the car counts as stopped
+  boxBack = 12,      -- m before the start line that count as in the box
+  boxFront = 2,      -- m past it
+  cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
+  jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels
+}
+
+local Session = {}
+Session.__index = Session
+
+local function copy(p) return { x = p.x, y = p.y, z = p.z } end
+
+-- The order gates are passed in after GO, as 1-based gate indices.
+-- Sprint: 2..N. Circuit: (2..N, 1) once per lap.
+function M.sequence(route)
+  local n = #route.gates
+  local seq = {}
+  local laps = (route.type == 'circuit') and math.max(1, route.laps or 1) or 1
+  for _ = 1, laps do
+    for i = 2, n do seq[#seq + 1] = i end
+    if route.type == 'circuit' then seq[#seq + 1] = 1 end
+  end
+  return seq
+end
+
+-- route: a route table (see routeStore). geo: the geo adapter, or a fake with
+-- toGame, toGeo, headingToGame, originEpoch, ready, rebasing.
+-- opts: overrides for M.defaults, plus `best` (a times entry with `splits`)
+-- to compute deltas against.
+function M.new(route, geo, opts)
+  local self = setmetatable({}, Session)
+  self.route = route
+  self.geo = geo
+  self.opts = {}
+  for k, v in pairs(M.defaults) do self.opts[k] = v end
+  for k, v in pairs(opts or {}) do self.opts[k] = v end
+  self.best = self.opts.best
+  self.seq = M.sequence(route)
+  self.perLap = (route.type == 'circuit') and #route.gates or #self.seq
+  self.events = {}
+  self.cache, self.cacheEpoch = {}, nil
+  self:_toApproach()
+  return self
+end
+
+function Session:_emit(name, data)
+  data = data or {}
+  data.event = name
+  self.events[#self.events + 1] = data
+end
+
+function Session:popEvents()
+  local e = self.events
+  self.events = {}
+  return e
+end
+
+function Session:_resetRun()
+  self.clock = 0
+  self.step = 1
+  self.splits = {}
+  self.lastSplit, self.lastDelta = nil, nil
+  self.countdownLeft = nil
+  self.result = nil
+  self.cancelReason = nil
+end
+
+function Session:_toApproach()
+  self:_resetRun()
+  self.state = S.APPROACH
+  self.p0, self.p0Geo, self.p0Time = nil, nil, nil
+end
+
+-- Game-space frame of gate i ({pos, dir, width, heightTol}), cached per
+-- origin epoch. nil while the world isn't there.
+function Session:gateFrame(i)
+  local epoch = self.geo.originEpoch()
+  if epoch ~= self.cacheEpoch then
+    self.cache, self.cacheEpoch = {}, epoch
+  end
+  local f = self.cache[i]
+  if f then return f end
+  local g = self.route.gates[i]
+  if not g then return nil end
+  local pos = self.geo.toGame(g.lat, g.lon, g.alt or 0)
+  local dir = pos and self.geo.headingToGame(g.lat, g.lon, g.alt or 0, g.heading)
+  if not pos or not dir then return nil end
+  f = {
+    pos = pos,
+    dir = dir,
+    width = g.width or 12,
+    -- a gate still waiting for its altitude matches any height
+    heightTol = g.needsAlt and math.huge or nil,
+  }
+  self.cache[i] = f
+  return f
+end
+
+-- Forget cached game positions (a gate's altitude was filled in, say).
+function Session:invalidate() self.cache = {} end
+
+-- Index of the next gate the car must pass (APPROACH/STAGED: the start).
+function Session:nextGateIndex()
+  if self.state == S.RUNNING then return self.seq[self.step] end
+  if self.state == S.APPROACH or self.state == S.STAGED then return 1 end
+end
+
+-- The next `n` gate indices ahead, for drawing.
+function Session:upcoming(n)
+  local out = {}
+  if self.state == S.APPROACH or self.state == S.STAGED then
+    out[1] = 1
+    if n > 1 and self.seq[1] then out[2] = self.seq[1] end
+  elseif self.state == S.RUNNING then
+    for k = self.step, math.min(#self.seq, self.step + n - 1) do out[#out + 1] = self.seq[k] end
+  end
+  return out
+end
+
+function Session:lap()
+  if self.route.type ~= 'circuit' then return 1 end
+  local done = math.min(self.step - 1, #self.seq - 1)
+  return math.floor(done / self.perLap) + 1
+end
+
+-- input: { pos = {x,y,z}, speed = m/s, dt = sim step s, dtReal = real step s }
+function Session:update(input)
+  local st = self.state
+  if st == S.IDLE or st == S.FINISHED then return end
+
+  if st == S.CANCELLED then
+    self.cancelHold = self.cancelHold - (input.dtReal or input.dt or 0)
+    if self.cancelHold <= 0 then self:_toApproach() end
+    return
+  end
+
+  local speed, dt = input.speed or 0, input.dt or 0
+
+  -- The clock runs on through rebases and streaming hiccups; crossings are
+  -- timed from the time of p0 (p0Time), so a skipped frame costs nothing.
+  if st == S.RUNNING then self.clock = self.clock + dt end
+
+  -- Between a rebase's two frames the car is in the new frame but the
+  -- conversions are still in the old one: remember p0 in route coordinates
+  -- now and bring it back in onRebased.
+  if self.geo.rebasing() then
+    if self.p0 and not self.p0Geo then
+      local lat, lon, alt = self.geo.toGeo(self.p0)
+      if lat then self.p0Geo = { lat, lon, alt } end
+    end
+    return
+  end
+  if not self.geo.ready() then
+    self.p0 = nil
+    return
+  end
+
+  local p1 = copy(input.pos)
+  local p0, t0 = self.p0, self.p0Time
+  self.p0, self.p0Time = p1, self.clock
+  if not p0 then return end
+
+  if st == S.STAGED or st == S.RUNNING then
+    local span = (st == S.RUNNING and t0) and (self.clock - t0) or dt
+    local limit = math.max(self.opts.jumpMin, speed * math.max(dt, span) * 3)
+    if gateDetector.distance(p0, p1) > limit then
+      self:cancel('jump')
+      return
+    end
+  end
+
+  if st == S.APPROACH then
+    local start = self:gateFrame(1)
+    if start and speed < self.opts.stageSpeed
+        and gateDetector.inBox(start, p1, self.opts.boxBack, self.opts.boxFront) then
+      self.state = S.STAGED
+      self.countdownLeft = self.opts.countdown
+      self:_emit('staged', { countdown = self.countdownLeft })
+      if self.countdownLeft <= 0 then self:_go(0) end
+    end
+
+  elseif st == S.STAGED then
+    local start = self:gateFrame(1)
+    if not start or not gateDetector.inBox(start, p1, self.opts.boxBack, self.opts.boxFront) then
+      self.state = S.APPROACH
+      self.countdownLeft = nil
+      self:_emit('falseStart')
+      return
+    end
+    self.countdownLeft = self.countdownLeft - dt
+    if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
+
+  elseif st == S.RUNNING then
+    local gi = self.seq[self.step]
+    local gate = self:gateFrame(gi)
+    if gate then
+      local f = gateDetector.crossing(gate, p0, p1)
+      if f then
+        t0 = t0 or (self.clock - dt)
+        self:_passGate(t0 + f * (self.clock - t0))
+      end
+    end
+  end
+end
+
+function Session:_go(leftover)
+  self.state = S.RUNNING
+  self.countdownLeft = nil
+  self.clock = leftover or 0
+  self.p0Time = self.clock
+  self:_emit('go')
+end
+
+function Session:_passGate(t)
+  local k = self.step
+  self.splits[k] = t
+  self.lastSplit = t
+  local b = self.best and self.best.splits and self.best.splits[k]
+  self.lastDelta = b and (t - b) or nil
+  self.step = k + 1
+  self:_emit('split', { index = k, time = t, delta = self.lastDelta, gate = self.seq[k] })
+  if self.step > #self.seq then self:_finish(t) end
+end
+
+function Session:_finish(total)
+  self.clock = total
+  self.state = S.FINISHED
+  local lapTimes
+  if self.route.type == 'circuit' then
+    lapTimes = {}
+    local prev = 0
+    for k = self.perLap, #self.seq, self.perLap do
+      lapTimes[#lapTimes + 1] = self.splits[k] - prev
+      prev = self.splits[k]
+    end
+  end
+  local splits = {}
+  for k = 1, #self.splits do splits[k] = self.splits[k] end
+  self.result = { total = total, splits = splits, lapTimes = lapTimes }
+  self:_emit('finished', { total = total })
+end
+
+-- Cancel a staged or running run. Reasons: 'reset', 'vehicle', 'teleport',
+-- 'abort', 'jump'. Elsewhere it does nothing.
+function Session:cancel(reason)
+  if self.state ~= S.STAGED and self.state ~= S.RUNNING then return false end
+  self.state = S.CANCELLED
+  self.cancelReason = reason
+  self.cancelHold = self.opts.cancelHold
+  self.countdownLeft = nil
+  self.p0, self.p0Geo = nil, nil
+  self:_emit('cancelled', { reason = reason })
+  return true
+end
+
+-- Back to the start of the same route (restart key, result screen).
+function Session:restart()
+  self:_toApproach()
+  self:_emit('restart')
+end
+
+-- onBeamNGEarthRebased. purpose 'rebase' = driving on: the run carries on.
+function Session:onRebased(purpose)
+  self.cache = {}
+  if purpose == 'rebase' then
+    if self.p0Geo then
+      self.p0 = self.geo.toGame(self.p0Geo[1], self.p0Geo[2], self.p0Geo[3])
+      self.p0Geo = nil
+    end
+  else
+    self.p0, self.p0Geo = nil, nil
+    self:cancel('teleport')
+  end
+end
+
+function Session:onTeleported()
+  self.p0, self.p0Geo = nil, nil
+  self:cancel('teleport')
+end
+
+function Session:snapshot()
+  return {
+    state = self.state,
+    time = self.clock,
+    countdown = self.countdownLeft,
+    step = self.step,
+    steps = #self.seq,
+    lap = self:lap(),
+    laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,
+    lastSplit = self.lastSplit,
+    lastDelta = self.lastDelta,
+    cancelReason = self.cancelReason,
+    result = self.result,
+  }
+end
+
+return M

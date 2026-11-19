@@ -1,0 +1,178 @@
+<div class="ett">
+  <style>
+    .ett { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 10px; overflow-y: auto;
+           background: rgba(20, 22, 26, 0.85); color: #eee; font-family: sans-serif; font-size: 13px;
+           border-radius: 4px; }
+    .ett h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+    .ett .muted { color: #9aa; }
+    .ett .msg { color: #ffcf6b; margin: 4px 0; }
+    .ett button { background: #2d3440; color: #eee; border: 1px solid #455; border-radius: 3px;
+                  padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
+    .ett button:hover { background: #3b4554; }
+    .ett button.primary { background: #c77d10; border-color: #e59a2a; }
+    .ett input[type=text], .ett input[type=number] { background: #11141a; color: #eee; border: 1px solid #455;
+                  border-radius: 3px; padding: 3px 5px; font-size: 12px; }
+    .ett ul { list-style: none; padding: 0; margin: 4px 0; }
+    .ett li { padding: 4px 0; border-bottom: 1px solid #2a2f38; }
+    .ett .big { font-size: 30px; font-family: monospace; text-align: center; margin: 4px 0; }
+    .ett .row { display: flex; justify-content: space-between; }
+    .ett .ahead { color: #4cd964; }
+    .ett .behind { color: #ff5a4f; }
+    .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
+    .ett td { padding: 1px 4px; }
+    .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
+                   max-height: 80vh; overflow-y: auto; background: rgba(20, 22, 26, 0.95); color: #eee;
+                   padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+                   z-index: 1000; font-family: sans-serif; font-size: 13px; }
+  </style>
+
+  <!-- BeamNG.Earth missing or too old -->
+  <div ng-if="s.mode === 'unavailable'">
+    <h3>Earth Time Trial</h3>
+    <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
+    <div class="muted">Needs BeamNG.Earth with modding API 1.7 or later.</div>
+  </div>
+
+  <!-- Route list -->
+  <div ng-if="s.mode === 'idle'">
+    <div class="row">
+      <h3>Earth Time Trial</h3>
+      <span class="muted">{{ s.version }}</span>
+    </div>
+    <button class="primary" ng-click="newRoute()">New route</button>
+    <button ng-click="refresh()">Refresh</button>
+    <div class="msg" ng-if="s.message">{{ s.message }}</div>
+    <div class="muted" ng-if="!routes.length">No routes yet. Press New route to make one.</div>
+    <ul>
+      <li ng-repeat="r in routes track by r.id">
+        <div ng-if="edit.renameId !== r.id && edit.deleteId !== r.id">
+          <div class="row">
+            <strong>{{ r.name }}</strong>
+            <span class="muted">{{ fmtDist(r.distance) }}</span>
+          </div>
+          <div class="muted">
+            {{ r.type === 'circuit' ? ('Circuit, ' + r.laps + ' laps') : 'Sprint' }} · {{ r.gates - 1 }} gates
+          </div>
+          <button ng-click="load(r)">Load</button>
+          <button ng-click="startRename(r)">Rename</button>
+          <button ng-click="askDelete(r)">Delete</button>
+        </div>
+        <div ng-if="edit.renameId === r.id">
+          <input type="text" ng-model="edit.renameName">
+          <button ng-click="confirmRename()">OK</button>
+          <button ng-click="cancelEdit()">Cancel</button>
+        </div>
+        <div ng-if="edit.deleteId === r.id">
+          Delete <strong>{{ r.name }}</strong> and its times?
+          <button ng-click="confirmDelete(r)">Delete</button>
+          <button ng-click="cancelEdit()">Keep</button>
+        </div>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Making a route: overlay centred on the screen -->
+  <div ng-if="s.mode === 'recording'">
+    <h3>Making a route</h3>
+    <div class="muted">{{ s.recorder.gates.length }} gates placed</div>
+    <div class="ett-overlay">
+      <h3>New route</h3>
+      <div class="muted">The first gate is the start. Each later gate is a checkpoint.</div>
+      <div>
+        <button class="primary" ng-click="addFromCar()">Add from car</button>
+        <button class="primary" ng-click="addFromGps()">Add from GPS</button>
+        <button ng-click="undo()" ng-disabled="!s.recorder.gates.length">Undo</button>
+      </div>
+      <div class="msg" ng-if="s.message">{{ s.message }}</div>
+      <table ng-if="s.recorder.gates.length">
+        <tr ng-repeat="g in s.recorder.gates track by $index">
+          <td>{{ $index === 0 ? 'Start' : ('Gate ' + $index) }}</td>
+          <td>{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</td>
+          <td>{{ g.heading.toFixed(0) }}°</td>
+          <td><input type="number" min="3" max="60" step="1" ng-model="g.width"
+                     ng-change="setWidth($index, g.width)" style="width: 46px"> m</td>
+          <td class="muted">{{ g.needsAlt ? 'no height yet' : '' }}</td>
+        </tr>
+      </table>
+      <div style="margin-top: 8px">
+        <input type="text" placeholder="Route name" ng-model="form.name" style="width: 60%">
+      </div>
+      <div style="margin-top: 4px">
+        <label><input type="checkbox" ng-model="form.circuit"> Make a circuit</label>
+        <span ng-if="form.circuit">
+          · <input type="number" min="1" max="99" ng-model="form.laps" style="width: 46px"> laps
+        </span>
+      </div>
+      <div class="muted" ng-if="!form.circuit">Sprint: the last gate is the finish.</div>
+      <div class="muted" ng-if="form.circuit">Circuit: the start gate is also the finish line.</div>
+      <div style="margin-top: 8px">
+        <button class="primary" ng-click="save()">Save</button>
+        <button ng-click="cancelRecording()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- A loaded route -->
+  <div ng-if="s.mode === 'run'">
+    <div class="row">
+      <h3>{{ s.route.name }}</h3>
+      <span class="muted">{{ s.route.type === 'circuit' ? ('Circuit, ' + s.route.laps + ' laps') : 'Sprint' }}</span>
+    </div>
+
+    <div ng-if="s.run.state === 'approach'">
+      <div ng-if="s.run.toStart && s.run.toStart.distance > 50">
+        Start is {{ fmtDist(s.run.toStart.distance) }} {{ s.run.toStart.compass }}
+        <div>
+          <button ng-click="navigate()">Navigate to start</button>
+          <button ng-click="teleport()">Teleport to start</button>
+        </div>
+      </div>
+      <div class="muted">Drive into the start box and stop.</div>
+    </div>
+
+    <div ng-if="s.run.state === 'staged'">
+      <div class="big">{{ s.run.countdown > 0 ? (s.run.countdown | number:0) : 'GO' }}</div>
+      <div class="muted" style="text-align: center">Leaving the box now is a false start</div>
+    </div>
+
+    <div ng-if="s.run.state === 'running'">
+      <div class="big">{{ fmtTime(s.run.time) }}</div>
+      <div class="row">
+        <span ng-if="s.route.type === 'circuit'">Lap {{ s.run.lap }} / {{ s.run.laps }}</span>
+        <span>Checkpoint {{ s.run.step }} / {{ s.run.steps }}</span>
+        <span>{{ fmtDist(s.run.nextDistance) }}</span>
+      </div>
+      <div class="row" ng-if="s.run.lastSplit !== undefined && s.run.lastSplit !== null">
+        <span>Split {{ fmtTime(s.run.lastSplit) }}</span>
+        <span ng-class="{ ahead: s.run.lastDelta < 0, behind: s.run.lastDelta > 0 }">{{ fmtDelta(s.run.lastDelta) }}</span>
+      </div>
+      <button ng-click="abort()">Abort</button>
+    </div>
+
+    <div ng-if="s.run.state === 'finished'">
+      <div class="big">{{ fmtTime(s.run.result.total) }}</div>
+      <div style="text-align: center" ng-class="{ ahead: s.run.isPB }">
+        {{ s.run.isPB ? 'Personal best!' : ('Best: ' + fmtTime(s.run.best.total)) }}
+      </div>
+      <table>
+        <tr ng-repeat="t in s.run.result.splits track by $index">
+          <td>{{ $last ? 'Finish' : ($index + 1) }}</td>
+          <td>{{ fmtTime(t) }}</td>
+        </tr>
+      </table>
+      <table ng-if="s.run.result.lapTimes">
+        <tr ng-repeat="t in s.run.result.lapTimes track by $index">
+          <td>Lap {{ $index + 1 }}</td><td>{{ fmtTime(t) }}</td>
+        </tr>
+      </table>
+      <button class="primary" ng-click="restart()">Restart</button>
+    </div>
+
+    <div ng-if="s.run.state === 'cancelled'">
+      <div class="msg">Run cancelled: {{ cancelText[s.run.cancelReason] || s.run.cancelReason }}</div>
+    </div>
+
+    <div class="msg" ng-if="s.message && s.run.state !== 'running'">{{ s.message }}</div>
+    <div style="margin-top: 6px"><button ng-click="close()">Close route</button></div>
+  </div>
+</div>
