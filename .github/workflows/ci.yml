@@ -8,7 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit
@@ -25,7 +25,7 @@ jobs:
       - name: Build zip
         run: python3 tools/build.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: earthTimeTrial
           path: dist/earthTimeTrial.zip
+          archive: false   # upload the zip as-is, not zipped again
