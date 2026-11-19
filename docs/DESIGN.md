@@ -373,7 +373,7 @@ earth-time-trial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  gateDetector.lua  renderer.lua
     ui/modules/apps/EarthTimeTrial/
-      app.html  app.js  app.css  app.json
+      app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
     lua/ge/extensions/core/input/actions/earthTimeTrial.json
   tests/                                # plain Lua, run outside the game
