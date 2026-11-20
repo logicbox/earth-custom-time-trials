@@ -112,8 +112,12 @@ A UI app with:
   to the finish. A circuit numbers the stretches of each lap, the run back to
   the start/finish line being the last: start/finish, 1, 2 shows Sector 1/3,
   2/3, 3/3, then 1/3 again on the next lap, with the lap count beside it
-- last split and delta to personal best
-- distance to next checkpoint
+- a running list with a row for each checkpoint passed, then a row for the
+  one being driven towards with the distance to it. Sprints: "Checkpoint 1 / 3",
+  the split (time since GO) and the delta on your best run at that checkpoint.
+  Circuits: "Lap 1 Sector 1 / 3", that sector's own time and, from lap 2, the
+  delta on the same sector last lap (not on any best). The list scrolls and
+  keeps the newest row in view
 - create new route button
 - load route button / list of recent routes
 
@@ -161,8 +165,9 @@ Until then it's drawn at the car's height and counts at any height.
    countdown is a false start, and the player presses **Start** again.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen.
-5. Each checkpoint passed shows the split and the delta to your best (green for
-   ahead, red for behind).
+5. Each checkpoint passed adds a row to the list: the split and the delta to
+   your best run for a sprint, or the sector time and the delta to the same
+   sector last lap for a circuit (green for ahead, red for behind).
 6. At the finish: total time, whether it's a personal best, and a splits
    table. Press a key to restart, or close.
 

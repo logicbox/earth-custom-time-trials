@@ -137,6 +137,29 @@ describe('sprint', function()
     assert.equal('2/2', count())
   end)
 
+  it('lists passed checkpoints with splits and deltas on the best run', function()
+    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 6, 11 } } })
+    begin(s, fake, 0.1)
+    assert.equal(0, #s:passedRows())
+    drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
+    local rows = s:passedRows()
+    assert.equal(1, #rows)
+    assert.equal(1, rows[1].n); assert.equal(2, rows[1].total)
+    assert.near(s.splits[1], rows[1].time, 1e-9)         -- time since GO
+    assert.near(s.splits[1] - 6, rows[1].delta, 1e-9)    -- on the best run
+    drive(s, fake, { 0, 150 }, { 0, 210 }, 20)
+    rows = s:passedRows()
+    assert.equal(2, #rows)
+    assert.near(s.result.total, rows[2].time, 1e-9)
+    assert.near(s.result.total - 11, rows[2].delta, 1e-9)
+  end)
+
+  it('lists passed checkpoints without deltas when there is no best run', function()
+    begin(s, fake, 3.5)
+    drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
+    assert.is_nil(s:passedRows()[1].delta)
+  end)
+
   it('does not count a checkpoint passed out of order', function()
     begin(s, fake, 3.5)
     -- go round the first checkpoint and into the finish: it is not the next
@@ -248,6 +271,34 @@ describe('circuit', function()
     assert.equal(table.concat({ 'lap 1 1/3', 'lap 1 2/3', 'lap 1 3/3', 'lap 2 1/3',
                                 'lap 2 2/3', 'lap 2 3/3', 'lap 2 3/3' }, ', '),
                  table.concat(seen, ', '))
+  end)
+
+  it('lists sector times, with deltas on the same sector last lap', function()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
+    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 1, 2, 3, 4, 5, 6 } } })
+    begin(s, fake, 0.1)
+    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
+    for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 25) end   -- lap 1 at 25 m/s
+    for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 20) end   -- lap 2 slower
+    assert.equal('finished', s.state)
+    local rows = s:passedRows()
+    assert.equal(6, #rows)
+    local labels = {}
+    for k, r in ipairs(rows) do labels[k] = r.lap .. ':' .. r.n .. '/' .. r.total end
+    assert.equal('1:1/3,1:2/3,1:3/3,2:1/3,2:2/3,2:3/3', table.concat(labels, ','))
+    -- sector times are each stretch on its own, and add up to the total
+    local sum = 0
+    for k, r in ipairs(rows) do
+      assert.near(s.splits[k] - (s.splits[k - 1] or 0), r.time, 1e-9)
+      sum = sum + r.time
+    end
+    assert.near(s.result.total, sum, 1e-9)
+    -- no delta on lap 1 (and never against the best run); lap 2 against lap 1
+    for k = 1, 3 do assert.is_nil(rows[k].delta) end
+    for k = 4, 6 do assert.near(rows[k].time - rows[k - 3].time, rows[k].delta, 1e-9) end
+    -- lap 2 was slower in the middle sector, which is driven at speed all the way
+    assert.truthy(rows[5].delta > 0)
   end)
 
   it('counts laps and lap times', function()

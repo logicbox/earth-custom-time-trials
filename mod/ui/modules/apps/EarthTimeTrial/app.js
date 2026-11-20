@@ -8,7 +8,7 @@ angular.module('beamng.apps')
     replace: true,
     restrict: 'EA',
     scope: true,
-    link: function (scope) {
+    link: function (scope, element) {
       function call (fn) {
         var args = Array.prototype.slice.call(arguments, 1).map(function (a) {
           return bngApi.serializeToLua(a)
@@ -75,6 +75,26 @@ angular.module('beamng.apps')
         return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
       }
       scope.ceil = Math.ceil
+
+      // "Checkpoint 1 / 3" for sprints, "Lap 1 Sector 1 / 3" for circuits
+      scope.rowLabel = function (lap, n, total) {
+        if (n === undefined || n === null) return ''
+        return scope.s.route && scope.s.route.type === 'circuit'
+          ? 'Lap ' + lap + ' Sector ' + n + ' / ' + total
+          : 'Checkpoint ' + n + ' / ' + total
+      }
+
+      // keep the newest row of the running list in view
+      scope.$watch(function () {
+        var rows = scope.s.run && scope.s.run.rows
+        return rows ? rows.length : 0
+      }, function () {
+        // after the new row is rendered
+        setTimeout(function () {
+          var el = element[0].querySelector('.ett-rows')
+          if (el) el.scrollTop = el.scrollHeight
+        }, 0)
+      })
       scope.fmtDelta = function (d) {
         if (d === undefined || d === null) return ''
         return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)

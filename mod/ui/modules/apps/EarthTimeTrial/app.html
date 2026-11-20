@@ -22,6 +22,10 @@
     .ett .behind { color: #ff5a4f; }
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
+    .ett td.num { text-align: right; white-space: nowrap; }
+    .ett .ett-rows { max-height: 170px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
+    .ett .ett-rows table { font-family: sans-serif; }
+    .ett .ett-rows tr.current td { color: #ffcf6b; border-top: 1px solid #2a2f38; }
     .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
                    max-height: 80vh; overflow-y: auto; background: rgba(20, 22, 26, 0.95); color: #eee;
                    padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
@@ -145,14 +149,22 @@
 
     <div ng-if="s.run.state === 'running'">
       <div class="big">{{ fmtTime(s.run.time) }}</div>
-      <div class="row">
-        <span ng-if="s.route.type === 'circuit'">Lap {{ s.run.lap }} / {{ s.run.laps }}</span>
-        <span>{{ s.route.type === 'circuit' ? 'Sector' : 'Checkpoint' }} {{ s.run.next }} / {{ s.run.total }}</span>
-        <span>{{ fmtDist(s.run.nextDistance) }}</span>
-      </div>
-      <div class="row" ng-if="s.run.lastSplit !== undefined && s.run.lastSplit !== null">
-        <span>Split {{ fmtTime(s.run.lastSplit) }}</span>
-        <span ng-class="{ ahead: s.run.lastDelta < 0, behind: s.run.lastDelta > 0 }">{{ fmtDelta(s.run.lastDelta) }}</span>
+      <!-- Passed checkpoints (sprint: split since GO, delta on the best run) or
+           sectors (circuit: sector time, delta on the same sector last lap),
+           then the one being driven towards. Scrolls, newest in view. -->
+      <div class="ett-rows">
+        <table>
+          <tr ng-repeat="r in s.run.rows track by $index">
+            <td>{{ rowLabel(r.lap, r.n, r.total) }}</td>
+            <td class="num">{{ fmtTime(r.time) }}</td>
+            <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
+          </tr>
+          <tr class="current">
+            <td>{{ rowLabel(s.run.lap, s.run.next, s.run.total) }}</td>
+            <td class="num">{{ fmtDist(s.run.nextDistance) }}</td>
+            <td></td>
+          </tr>
+        </table>
       </div>
       <button ng-click="abort()">Abort</button>
     </div>

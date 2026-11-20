@@ -341,6 +341,34 @@ function Session:progress()
   return math.min(done + 1, total), total
 end
 
+-- One row per checkpoint passed so far, for the HUD's list:
+-- { lap, n, total, time, delta }. n / total numbers it like progress().
+-- Sprint: time is the split (since GO), delta against the best run's split
+-- at the same checkpoint. Circuit: time is the sector's own time, delta
+-- against the same sector on the previous lap (none on lap 1).
+function Session:passedRows()
+  local rows = {}
+  local circuit = self.route.type == 'circuit'
+  local total = circuit and self.perLap or #self.seq
+  local best = self.best and self.best.splits
+  for k = 1, #self.splits do
+    local t = self.splits[k]
+    local row = { lap = 1, n = k, total = total }
+    if circuit then
+      local function sector(i) return self.splits[i] - (self.splits[i - 1] or 0) end
+      row.lap = math.floor((k - 1) / self.perLap) + 1
+      row.n = (k - 1) % self.perLap + 1
+      row.time = sector(k)
+      if k > self.perLap then row.delta = row.time - sector(k - self.perLap) end
+    else
+      row.time = t
+      if best and best[k] then row.delta = t - best[k] end
+    end
+    rows[k] = row
+  end
+  return rows
+end
+
 function Session:snapshot()
   local next, total = self:progress()
   return {
@@ -352,6 +380,7 @@ function Session:snapshot()
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"
     total = total,
+    rows = self:passedRows(),
     lap = self:lap(),
     laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,
     lastSplit = self.lastSplit,
