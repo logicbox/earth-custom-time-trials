@@ -14,13 +14,13 @@ local geo = require('earthTimeTrial/geo')
 local routeStore = require('earthTimeTrial/routeStore')
 local recorderMod = require('earthTimeTrial/recorder')
 local sessionMod = require('earthTimeTrial/session')
+local heights = require('earthTimeTrial/heights')
 local renderer = require('earthTimeTrial/renderer')
 local version = require('earthTimeTrial/version')
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
-local ALT_FILL_RADIUS = 300    -- m, checkpoints nearer than this get their missing altitude
 
 -- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
 local st = {
@@ -216,10 +216,7 @@ end
 
 function M.addCheckpointFromGps()
   if st.mode ~= 'recording' then return end
-  local gps = geo.gps()
-  local alt
-  if gps and gps.lat then alt = geo.groundAlt(gps.lat, gps.lon) end
-  local g, err = st.recorder:addFromGps(gps, alt)
+  local g, err = st.recorder:addFromGps(geo.gps())
   st.message = err
   pushState()
   return g
@@ -394,21 +391,16 @@ local function handleEvents()
   end
 end
 
--- Checkpoints saved from GPS have no altitude until the car comes near: fill it in
--- once the terrain there has streamed, and save the route.
+-- Checkpoints saved from GPS have no altitude until the car comes near, and a
+-- saved altitude that doesn't fit the car's is measured again (heights.lua).
+-- Measure down from just above the car, and save the route when it changes.
 local function fillAltitudes(carPos)
   local pose = geo.pose()
   if not pose or not pose.lat or not st.route then return end
-  local changed = false
-  for _, g in ipairs(st.route.checkpoints) do
-    if g.needsAlt and geo.distance(pose.lat, pose.lon, g.lat, g.lon) < ALT_FILL_RADIUS then
-      local alt = geo.groundAlt(g.lat, g.lon, carPos.z)
-      if alt then
-        g.alt, g.needsAlt = math.floor(alt * 100 + 0.5) / 100, nil
-        changed = true
-      end
-    end
-  end
+  local car = { lat = pose.lat, lon = pose.lon, alt = pose.alt }
+  local changed = heights.update(st.route, car, geo.distance, function(c)
+    return geo.groundAlt(c.lat, c.lon, carPos.z + heights.CAST_ABOVE)
+  end)
   if changed then
     routeStore.saveRoute(st.route)
     st.session:invalidate()

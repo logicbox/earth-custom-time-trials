@@ -137,10 +137,10 @@ doesn't offer a way to change it. Undo removes the last checkpoint.
 
 Checkpoints have no direction: they count from whichever way the car arrives.
 
-A GPS point (`api.gps()`) only has a latitude and longitude. Altitude comes
-from the terrain height at that point once it has streamed in. Until then the
-checkpoint is marked as needing a height, and gets one the first time the car
-comes near.
+A GPS point (`api.gps()`) only has a latitude and longitude, and its terrain
+usually hasn't streamed in when it's added, so a checkpoint added from the GPS
+starts with no altitude and gets one when the car comes near (section 6.6).
+Until then it's drawn at the car's height and counts at any height.
 
 ### 4.3 Running a route
 
@@ -185,6 +185,7 @@ back to it, and later checkpoints don't count until it's passed.
 │    ├── recorder       turn button presses into checkpoints     │
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
+│    ├── heights        measures checkpoint altitudes near car   │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -259,8 +260,8 @@ Route file:
   finish. For a circuit the first checkpoint is also the finish and the lap
   count comes from `laps`.
 - `width` is the checkpoint cylinder's diameter in metres.
-- A checkpoint added from the GPS before its terrain has streamed in has no
-  `alt` and `"needsAlt": true` until the car comes near.
+- A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
+  the car comes near and its altitude is measured (section 6.6).
 - `format` lets us migrate old files later.
 
 Times file:
@@ -374,6 +375,28 @@ a debug tool, v2 can spawn real objects.
 Checkpoints are only drawn within 2 km of the car. Beyond that the HUD arrow is
 enough.
 
+### 6.6 Checkpoint altitudes
+
+A checkpoint added from the car takes the car's altitude. One added from the
+GPS has none at first, because its terrain usually isn't loaded yet. Asking
+for the ground height from a fixed guess doesn't work: a downward search that
+starts below the road (on any road higher than the guess) finds nothing, or
+the flat game floor, which reads as an altitude near 0 m. That put an early
+version's checkpoints hundreds of metres underground, invisible and impossible
+to trigger.
+
+So, once a second while a route is loaded and the world is ready:
+
+- For each checkpoint within 150 m of the car, if it needs an altitude, search
+  down for the ground from 100 m above the car (`be:getSurfaceHeightBelow`).
+- Accept the result only if it's plausible for the checkpoint's distance from
+  the car: within 50% of that distance, plus 20 m, of the car's altitude.
+  Otherwise keep waiting and try again.
+- A saved altitude that fails the same test is dropped (the checkpoint goes
+  back to needing one) and measured again, so routes saved with a bad altitude
+  repair themselves.
+- When anything changes, save the route.
+
 ## 7. Settings
 
 Kept in the app and saved alongside routes:
@@ -392,13 +415,14 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  renderer.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
     lua/ge/extensions/core/input/actions/earthTimeTrial.json
   tests/                                # plain Lua, run outside the game
     checkpointDetector_spec.lua
+    heights_spec.lua
     session_spec.lua
     geo_spec.lua
   tools/

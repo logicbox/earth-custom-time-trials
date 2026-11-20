@@ -152,17 +152,20 @@ function M.notify(text, seconds)
   if a and a.notify then a.notify(text, seconds or 3) end
 end
 
--- Ground altitude (m over the ellipsoid) at a point, once the terrain there
--- has streamed in, else nil. `hintZ` is a game z to cast down from.
+-- Ground altitude (m over the ellipsoid) at a point, searching down from game
+-- height `fromZ`, else nil. Start just above the car (see heights.lua): a
+-- search that starts underground finds nothing, or the flat game floor, which
+-- reads as an altitude near 0. Callers check the result is plausible.
 -- TODO(check in game): confirm be:getSurfaceHeightBelow finds BeamNG.Earth's
 -- terrain and road meshes; fall back to a static ray cast if not.
-function M.groundAlt(lat, lon, hintZ)
+function M.groundAlt(lat, lon, fromZ)
+  if type(fromZ) ~= 'number' then return nil end
   local p = M.toGame(lat, lon, 0)
   if not p then return nil end
   local be_, vec3_ = rawget(_G, 'be'), rawget(_G, 'vec3')
   if not be_ or not vec3_ then return nil end
   local ok, h = pcall(function()
-    return be_:getSurfaceHeightBelow(vec3_(p.x, p.y, (hintZ or p.z) + 500))
+    return be_:getSurfaceHeightBelow(vec3_(p.x, p.y, fromZ))
   end)
   if not ok or type(h) ~= 'number' or h < -1e6 then return nil end
   local _, _, alt = M.toGeo({ x = p.x, y = p.y, z = h })

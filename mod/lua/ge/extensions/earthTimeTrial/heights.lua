@@ -1,0 +1,53 @@
+-- heights: give checkpoints a ground altitude, measured near the car. Pure
+-- Lua: the car's position and the ground measurement are passed in.
+--
+-- A checkpoint added from the GPS has no altitude (`needsAlt`): its terrain
+-- usually hasn't streamed in, and a downward search from a guessed height can
+-- start underground. So we only measure once the car is near, searching down
+-- from just above the car, and only accept an altitude that is plausible for
+-- how far the checkpoint is from the car. A saved altitude that isn't
+-- plausible (a bad measurement from an older version, say) is dropped and
+-- measured again, so such routes repair themselves.
+
+local M = {}
+
+M.RADIUS = 150     -- m, measure checkpoints this close to the car
+M.MAX_GRADE = 0.5  -- steeper than 50% between car and checkpoint is implausible
+M.SLACK = 20       -- m, plus this much, for bridges, banks and bad car altitudes
+M.CAST_ABOVE = 100 -- m above the car to start the downward search
+
+-- Could a checkpoint `dist` metres from the car (horizontally) really be at
+-- `alt`, with the car at `carAlt`? Altitudes in m over the ellipsoid.
+function M.plausible(alt, carAlt, dist)
+  return math.abs(alt - carAlt) <= dist * M.MAX_GRADE + M.SLACK
+end
+
+-- Check the checkpoints near the car and measure the ones that need it.
+-- route: a route table. car: { lat, lon, alt }. distance(lat1, lon1, lat2,
+-- lon2): metres. measure(checkpoint): ground altitude there, or nil.
+-- Returns true if any checkpoint changed (the caller saves the route).
+function M.update(route, car, distance, measure)
+  if not (route and car and car.lat and car.alt) then return false end
+  local changed = false
+  for _, c in ipairs(route.checkpoints) do
+    local d = distance(car.lat, car.lon, c.lat, c.lon)
+    if d < M.RADIUS then
+      if not c.needsAlt and (type(c.alt) ~= 'number' or not M.plausible(c.alt, car.alt, d)) then
+        -- a bad saved altitude: until it's measured, treat it as unknown,
+        -- so the checkpoint is drawn near the car and counts at any height
+        c.alt, c.needsAlt = nil, true
+        changed = true
+      end
+      if c.needsAlt then
+        local alt = measure(c)
+        if type(alt) == 'number' and M.plausible(alt, car.alt, d) then
+          c.alt, c.needsAlt = math.floor(alt * 100 + 0.5) / 100, nil
+          changed = true
+        end
+      end
+    end
+  end
+  return changed
+end
+
+return M

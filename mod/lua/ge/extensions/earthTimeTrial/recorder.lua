@@ -39,15 +39,14 @@ function Recorder:addFromCar(pose)
 end
 
 -- Add a checkpoint at the GPS destination set on BeamNG.Earth's world map.
--- gps: api.gps(); alt: ground altitude if already known, else the
--- checkpoint is marked as needing one.
-function Recorder:addFromGps(gps, alt)
+-- gps: api.gps(). It has no altitude yet: that is measured when the car comes
+-- near (heights.lua), since the terrain there usually hasn't streamed in.
+function Recorder:addFromGps(gps)
   if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
   local g = {
     lat = round(gps.lat, 7),
     lon = round(gps.lon, 7),
-    alt = alt and round(alt, 2) or nil,
-    needsAlt = (alt == nil) or nil,
+    needsAlt = true,
     width = self.defaultWidth,
   }
   self.checkpoints[#self.checkpoints + 1] = g
