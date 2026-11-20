@@ -429,7 +429,7 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
-### 6.7 Facing the road after a teleport (experimental)
+### 6.7 Facing the road after a teleport
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
 start** the mod turns the car itself, using the game's AI road graph (`map`):
@@ -451,9 +451,12 @@ start** the mod turns the car itself, using the game's AI road graph (`map`):
      (checkpoint 0) to checkpoint 1.
 4. Turn the car where it stands, the way BeamNG.Earth sets the car down after
    its own teleport (`spawn.safeTeleport` with `quatFromDir`).
-5. While this is experimental, a second later say which way it meant to face,
-   why, and which way the car reports, so a test shows whether the choice or
-   the turn is off.
+5. A second later, log (to `beamng.log` only, tagged `earthTimeTrial`) which
+   way it meant to face, why, and which way the car reports, so it can be
+   checked if it goes wrong. Then tell the player to drive into the start.
+
+At a crossroads the road's direction is ambiguous, so the car faces the
+start-to-checkpoint-1 direction instead (checked in game).
 
 An earlier attempt used the GPS route's departure direction (branch
 `claude/teleport-facing-road`); in game it usually faced the wrong way.

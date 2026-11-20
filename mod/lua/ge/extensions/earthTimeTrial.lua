@@ -288,9 +288,9 @@ end
 -- Turning the car after "Teleport to start" -------------------------------------
 -- Wait for the game's road graph of the new place, then turn the car along
 -- the road towards the first checkpoint, or the start -> checkpoint 1
--- direction where that's doubtful (orient.lua). EXPERIMENTAL: a moment later
--- it says which way it meant to face and which way the car reports, so a
--- test in game shows whether the choice or the turn is off.
+-- direction where that's doubtful (orient.lua). A moment later it logs which
+-- way it meant to face and which way the car reports (beamng.log only), so it
+-- can be checked if it goes wrong.
 
 local FACING_TEXT = {
   road = 'along the road',
@@ -391,18 +391,19 @@ local function finishOrient(result)
   logm('I', string.format('Turning the car: %s, %s degrees', why, tostring(st.facingCheck.wanted)))
 end
 
--- A moment after turning: say what was wanted and what the car reports.
+-- A moment after turning: log what was wanted and what the car reports, and
+-- tell the player what to do next.
 local function reportFacing()
   local c = st.facingCheck
   st.facingCheck = nil
   local pose = geo.pose()
   local got = pose and pose.heading
-  local text = string.format('Facing %s: wanted %s, car %s. Drive into the start checkpoint, stop and press Start',
+  logm('I', string.format('Facing %s: wanted %s, car %s',
     FACING_TEXT[c.why] or c.why,
     c.wanted and string.format('%.0f deg', c.wanted) or '?',
-    got and string.format('%.0f deg', got) or '?')
-  logm('I', text)
-  notify(text, 8)
+    got and string.format('%.0f deg', got) or '?'))
+  st.message = nil
+  notify('Drive into the start checkpoint, stop and press Start', 4)
   pushState()
 end
 
