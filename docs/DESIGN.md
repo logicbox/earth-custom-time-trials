@@ -364,14 +364,16 @@ bounding box seen from above: a rectangle its length and width, turned with
 the car) as it moves from last frame's position `p0` to this frame's `p1`, and
 count the checkpoint as passed when:
 
-1. any part of the footprint gets at least 1 cm inside the cylinder's circle
+1. any part of the footprint gets at least 10 cm inside the cylinder's circle
    in the horizontal plane (or already was), from any direction, and
 2. the car's height at that moment is within ±5 m of the checkpoint's
    altitude. Roads on lidar terrain aren't always where you expect, but
    driving over the checkpoint on a bridge shouldn't count. A checkpoint still
    waiting for its altitude accepts any height.
 
-The time is the moment within the frame when the footprint first got 1 cm in.
+The time is the moment within the frame when the footprint first got 10 cm
+in. (The game's bounding box is a little bigger than the car itself; 10 cm
+makes sure the car visibly clips the checkpoint.)
 Testing the whole move, not just where the car ends up, catches a fast car at
 a low frame rate that goes right through the cylinder in one frame. If the
 game can't give the car's size, the car's position alone has to enter.

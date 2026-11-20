@@ -4,7 +4,7 @@
 -- width = diameter in m, heightTol = m (optional) } in game coordinates.
 --
 -- Passing one (crossing): any part of the car's footprint, a rectangle the
--- car's length and width, gets at least PENETRATION (1 cm) inside the circle,
+-- car's length and width, gets at least PENETRATION (10 cm) inside the circle,
 -- from any direction, with the car's height within the tolerance of the base.
 -- Clipping a checkpoint counts. Being at the start (inside): the car's own
 -- position must be inside the circle, as before.
@@ -13,8 +13,10 @@ local M = {}
 
 -- Diameter, m: a little over two 12 ft US lanes.
 M.DEFAULT_WIDTH = 8
--- m of the car that must be inside a checkpoint for it to count
-M.PENETRATION = 0.01
+-- m of the car that must be inside a checkpoint for it to count. The game's
+-- bounding box is a little bigger than the car itself, so this is generous
+-- enough that the car visibly clips the checkpoint.
+M.PENETRATION = 0.10
 -- m above or below the base that still counts: roads on lidar terrain aren't
 -- always where you expect, but a bridge over the checkpoint shouldn't count.
 M.HEIGHT_TOL = 5
