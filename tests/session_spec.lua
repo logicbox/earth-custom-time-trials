@@ -2,7 +2,7 @@ local sessionMod = require('earthTimeTrial/session')
 local fakeGeo = require('fakeGeo')
 
 local DT = 1 / 60
-local R = 7.3 / 2   -- checkpoint radius: a split is timed where the car enters it
+local R = 8 / 2   -- checkpoint radius: a split is timed where the car enters it
 
 -- Drive the car from world point a to b at `speed` m/s, one update per frame.
 -- `hook(fake, frame)` may run before each frame (to start a rebase, say).

@@ -21,8 +21,8 @@ end
 local function route(id, name)
   return {
     format = 1, id = id, name = name, type = 'sprint', laps = 1,
-    checkpoints = { { lat = 1, lon = 2, alt = 3, width = 7.3 },
-              { lat = 1.001, lon = 2, alt = 3, width = 7.3 } },
+    checkpoints = { { lat = 1, lon = 2, alt = 3, width = 8 },
+              { lat = 1.001, lon = 2, alt = 3, width = 8 } },
   }
 end
 

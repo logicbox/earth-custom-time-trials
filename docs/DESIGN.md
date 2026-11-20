@@ -123,9 +123,9 @@ fainter one for the checkpoint after it (section 6.5).
    - Tick **Make a circuit** and the start doubles as the finish, with a lap
      count to pick.
 
-Each checkpoint gets a default width (diameter) of 7.3 m, the width of two
-12 ft US road lanes, which the player can change per checkpoint before saving.
-Undo removes the last checkpoint.
+Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
+lanes. The width is stored per checkpoint, but for now the route creation UI
+doesn't offer a way to change it. Undo removes the last checkpoint.
 
 Checkpoints have no direction: they count from whichever way the car arrives.
 
@@ -240,8 +240,8 @@ Route file:
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
   "checkpoints": [
-    { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "width": 7.3 },
-    { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "width": 7.3 }
+    { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "width": 8.0 },
+    { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "width": 8.0 }
   ]
 }
 ```
@@ -316,7 +316,7 @@ useful. History is capped (last 50 runs) so the file stays small.
 ### 6.3 Passing a checkpoint
 
 A checkpoint is an upright cylinder centred on its point: `width` across
-(7.3 m by default) and standing on the ground at the checkpoint's altitude.
+(8 m by default) and standing on the ground at the checkpoint's altitude.
 
 Each frame we take the car's reference point (the vehicle's centre) last frame
 `p0` and this frame `p1`, and count the checkpoint as passed when:
@@ -370,7 +370,7 @@ enough.
 
 Kept in the app and saved alongside routes:
 
-- default checkpoint width (7.3 m)
+- default checkpoint width (8 m)
 - countdown on/off and length (3 s)
 - key bindings (abort, restart)
 - show next-but-one checkpoint (on)
@@ -415,7 +415,8 @@ game's `mods` folder for quick testing.
 
 **M1: First working version.** The whole core loop, playable end to end:
 - route creation overlay with **Add from car** and **Add from GPS**, undo,
-  per-checkpoint width, and **Save** with **Make a circuit**
+  and **Save** with **Make a circuit** (per-checkpoint width is stored but
+  not adjustable in the UI for now)
 - route list sorted by distance, with load, rename and delete
 - **Navigate to start** and **Teleport to start**
 - running sprints and circuits: start checkpoint and **Start** button,

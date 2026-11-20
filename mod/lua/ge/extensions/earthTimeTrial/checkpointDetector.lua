@@ -8,8 +8,8 @@
 
 local M = {}
 
--- Two 12 ft US lanes.
-M.DEFAULT_WIDTH = 7.3
+-- Diameter, m: a little over two 12 ft US lanes.
+M.DEFAULT_WIDTH = 8
 -- m above or below the base that still counts: roads on lidar terrain aren't
 -- always where you expect, but a bridge over the checkpoint shouldn't count.
 M.HEIGHT_TOL = 5

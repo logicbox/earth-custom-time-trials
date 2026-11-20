@@ -6,7 +6,7 @@ describe('recorder', function()
     local g = r:addFromCar({ lat = 43.1, lon = 7.2, alt = 500, heading = 370 })
     assert.equal(43.1, g.lat)
     assert.is_nil(g.heading)
-    assert.equal(7.3, g.width)
+    assert.equal(8, g.width)
   end)
 
   it('refuses the free camera', function()

@@ -46,7 +46,7 @@ describe('crossing', function()
   end)
 
   it('works for a cylinder away from the origin', function()
-    local c = { pos = p(100, 50), width = 7.3 }
+    local c = { pos = p(100, 50), width = 8 }
     assert.truthy(gd.crossing(c, p(90, 51), p(101, 51)))
     assert.is_nil(gd.crossing(c, p(90, 55), p(110, 55)))
   end)

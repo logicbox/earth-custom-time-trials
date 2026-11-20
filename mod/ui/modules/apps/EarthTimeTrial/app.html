@@ -90,8 +90,11 @@
         <tr ng-repeat="g in s.recorder.checkpoints track by $index">
           <td>{{ $index === 0 ? 'Start' : ('Checkpoint ' + $index) }}</td>
           <td>{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</td>
+          <!-- Width adjustment hidden for now; every checkpoint uses the default.
+               setWidth / setCheckpointWidth still work, so this can come back.
           <td><input type="number" min="3" max="60" step="0.1" ng-model="g.width" title="Diameter"
                      ng-change="setWidth($index, g.width)" style="width: 46px"> m</td>
+          -->
           <td class="muted">{{ g.needsAlt ? 'no height yet' : '' }}</td>
         </tr>
       </table>
