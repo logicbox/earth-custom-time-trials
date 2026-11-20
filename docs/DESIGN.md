@@ -106,7 +106,10 @@ A UI app with:
 
 - running time (mm:ss.mmm)
 - current lap / total laps for circuits
-- checkpoint `n / N`
+- checkpoint `n / N`: checkpoints passed out of those after the start. A
+  route with a start, one checkpoint and a finish shows 0/2 after GO, 1/2,
+  then 2/2 at the finish. Circuits count the same way each lap (back to 0/2 as
+  each new lap starts), with the lap count beside it
 - last split and delta to personal best
 - distance to next checkpoint
 - create new route button

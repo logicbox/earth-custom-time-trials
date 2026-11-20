@@ -327,7 +327,22 @@ function Session:onTeleported()
   self:cancel('teleport')
 end
 
+-- The HUD's checkpoint count: checkpoints passed out of those after the
+-- start. A sprint with a start, one checkpoint and a finish shows 0/2 after
+-- GO, 1/2, then 2/2 at the finish. A circuit counts the same way each lap
+-- (0/2, 1/2, 2/2, then 0/2 on the next lap); the lap count covers the line.
+function Session:checkpointCount()
+  local total = #self.route.checkpoints - 1
+  local done = math.min(self.step - 1, #self.seq)
+  if self.state == S.FINISHED then return total, total end
+  if self.route.type == 'circuit' then
+    return done % self.perLap, total
+  end
+  return done, total
+end
+
 function Session:snapshot()
+  local passed, total = self:checkpointCount()
   return {
     state = self.state,
     time = self.clock,
@@ -335,6 +350,8 @@ function Session:snapshot()
     canStart = self.canStart,
     step = self.step,
     steps = #self.seq,
+    passed = passed,
+    total = total,
     lap = self:lap(),
     laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,
     lastSplit = self.lastSplit,

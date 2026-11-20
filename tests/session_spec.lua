@@ -126,6 +126,17 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
+  it('counts checkpoints passed out of those after the start', function()
+    begin(s, fake, 3.5)
+    local function count() local snap = s:snapshot(); return snap.passed .. '/' .. snap.total end
+    assert.equal('0/2', count())
+    drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
+    assert.equal('1/2', count())
+    drive(s, fake, { 0, 150 }, { 0, 210 }, 20)
+    assert.equal('finished', s.state)
+    assert.equal('2/2', count())
+  end)
+
   it('does not count a checkpoint passed out of order', function()
     begin(s, fake, 3.5)
     -- go round the first checkpoint and into the finish: it is not the next
@@ -215,6 +226,29 @@ describe('sprint', function()
 end)
 
 describe('circuit', function()
+  it('counts checkpoints per lap, without the line', function()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+    begin(s, fake, 0.1)
+    local function count()
+      local snap = s:snapshot()
+      return 'lap ' .. snap.lap .. ' ' .. snap.passed .. '/' .. snap.total
+    end
+    local seen = { count() }
+    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
+    for _ = 1, 2 do
+      for i = 1, #lap - 1 do
+        drive(s, fake, lap[i], lap[i + 1], 25)
+        if i % 2 == 1 then seen[#seen + 1] = count() end
+      end
+    end
+    assert.equal('finished', s.state)
+    assert.equal(table.concat({ 'lap 1 0/2', 'lap 1 1/2', 'lap 1 2/2', 'lap 2 0/2',
+                                'lap 2 1/2', 'lap 2 2/2', 'lap 2 2/2' }, ', '),
+                 table.concat(seen, ', '))
+  end)
+
   it('counts laps and lap times', function()
     fake = fakeGeo.new(43.97, 7.39)
     -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back
