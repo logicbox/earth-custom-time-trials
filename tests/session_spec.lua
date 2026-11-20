@@ -173,6 +173,27 @@ describe('sprint', function()
     assert.is_nil(s:passedRows()[1].delta)
   end)
 
+  it('counts clipping a checkpoint with the side of the car', function()
+    local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
+    begin(s, fake, 3.5)
+    s:popEvents()
+    -- drive north 4.5 m east of the checkpoints' centres: the car's centre
+    -- never gets within the 4 m radius, but its left side does
+    local x = R + 0.5
+    for i = 0, 250 do
+      s:update({ pos = fake.carPos(x, -5 + i, 0), speed = 60, dt = 1 / 60, dtReal = 1 / 60, shape = car })
+    end
+    assert.equal('finished', s.state)
+  end)
+
+  it('still needs the car itself inside the start, footprint or not', function()
+    local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
+    for _ = 1, 10 do
+      s:update({ pos = fake.carPos(R + 0.5, 0, 0), speed = 0, dt = DT, dtReal = DT, shape = car })
+    end
+    assert.is_false(s.canStart)
+  end)
+
   it('does not count a checkpoint passed out of order', function()
     begin(s, fake, 3.5)
     -- go round the first checkpoint and into the finish: it is not the next

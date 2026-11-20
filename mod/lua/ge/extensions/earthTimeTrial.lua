@@ -75,6 +75,30 @@ local function carState(veh)
   return { x = p.x, y = p.y, z = p.z }, math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 end
 
+-- The car's footprint for checkpointDetector.crossing: its bounding box seen
+-- from above, relative to its position. nil if the game can't say.
+local function carShape(veh, pos)
+  local ok, shape = pcall(function()
+    local d = veh:getDirectionVector()
+    local fl = math.sqrt(d.x * d.x + d.y * d.y)
+    if fl < 1e-6 then return nil end
+    local fx, fy = d.x / fl, d.y / fl
+    local rx, ry = fy, -fx
+    local box = veh:getSpawnWorldOOBB()
+    local c, h = box:getCenter(), box:getHalfExtents()
+    -- the box's extent along the car's forward and right directions, whichever
+    -- way its axes are numbered
+    local hl, hw = 0, 0
+    for i, half in ipairs({ h.x, h.y, h.z }) do
+      local a = box:getAxis(i - 1)
+      hl = hl + math.abs((a.x * fx + a.y * fy) * half)
+      hw = hw + math.abs((a.x * rx + a.y * ry) * half)
+    end
+    return { dx = c.x - pos.x, dy = c.y - pos.y, fwd = { x = fx, y = fy }, halfLength = hl, halfWidth = hw }
+  end)
+  if ok then return shape end
+end
+
 local function createdWith()
   local game = rawget(_G, 'beamng_versiond') or rawget(_G, 'beamng_version')
   return { mod = version.mod, game = game, earth = geo.earthVersion() }
@@ -597,7 +621,7 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
   end
 
   local pos, speed = carState(veh)
-  st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal })
+  st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
   handleEvents()
 
   if geo.ready() then

@@ -52,6 +52,64 @@ describe('crossing', function()
   end)
 end)
 
+describe('crossing with the car footprint', function()
+  -- a car 4 m long and 2 m wide (half 2 x 1), driving north, its footprint
+  -- centred on its position; the checkpoint has radius 5
+  local north = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2, halfWidth = 1 }
+  local P = gd.PENETRATION
+
+  it('counts clipping the edge by 1 cm', function()
+    -- passing with the car's side 1.5 cm inside the circle
+    local x = 5 + 1 - 0.015
+    assert.truthy(gd.crossing(checkpoint, p(x, -10), p(x, 10), north))
+    -- the car's centre point alone would be far outside
+    assert.is_nil(gd.crossing(checkpoint, p(x, -10), p(x, 10)))
+  end)
+
+  it('does not count less than 1 cm inside', function()
+    local x = 5 + 1 - 0.005
+    assert.is_nil(gd.crossing(checkpoint, p(x, -10), p(x, 10), north))
+  end)
+
+  it('times the moment the front of the car gets 1 cm in', function()
+    -- head on from 20 m south: the bumper (2 m ahead of the centre) is 1 cm
+    -- inside when the centre is at y = -(5 - P) - 2
+    local f = gd.crossing(checkpoint, p(0, -20), p(0, 0), north)
+    assert.near((20 - (5 - P) - 2) / 20, f, 1e-9)
+  end)
+
+  it('rounds the corners', function()
+    -- passing diagonally by the car's front-right corner: counts only once
+    -- that corner itself is 1 cm inside the circle
+    local k = (5 - P + 0.005) / math.sqrt(2)   -- corner just short of 1 cm in
+    local cx, cy = -(k + 1), -(k + 2)           -- centre that puts the corner there
+    assert.is_nil(gd.crossing(checkpoint, p(cx - 10, cy), p(cx, cy), north))
+    k = (5 - P - 0.005) / math.sqrt(2)
+    cx, cy = -(k + 1), -(k + 2)
+    assert.truthy(gd.crossing(checkpoint, p(cx - 10, cy), p(cx, cy), north))
+  end)
+
+  it('turns the footprint with the car', function()
+    -- the same car driving east: 4 m long east-west, so it reaches only 1 m
+    -- north of its centre; passing just under 6 m south of the checkpoint's
+    -- centre, it needs 1 cm of overlap
+    local east = { dx = 0, dy = 0, fwd = { x = 1, y = 0 }, halfLength = 2, halfWidth = 1 }
+    assert.is_nil(gd.crossing(checkpoint, p(-10, -5.995), p(10, -5.995), east))
+    assert.truthy(gd.crossing(checkpoint, p(-10, -5.985), p(10, -5.985), east))
+  end)
+
+  it('uses the footprint centre, not the car position', function()
+    -- the footprint's centre 3 m east of the car's position
+    local offset = { dx = 3, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2, halfWidth = 1 }
+    assert.truthy(gd.crossing(checkpoint, p(-8.985, -10), p(-8.985, 10), offset))
+    assert.is_nil(gd.crossing(checkpoint, p(8.5, -10), p(8.5, 10), offset))
+  end)
+
+  it('still checks the height', function()
+    assert.is_nil(gd.crossing(checkpoint, p(0, -20, 6), p(0, 0, 6), north))
+  end)
+end)
+
 describe('inside', function()
   it('accepts a car within the radius and height', function()
     assert.is_true(gd.inside(checkpoint, p(3, -3)))

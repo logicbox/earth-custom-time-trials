@@ -158,7 +158,8 @@ function Session:lap()
   return math.floor(done / self.perLap) + 1
 end
 
--- input: { pos = {x,y,z}, speed = m/s, dt = sim step s, dtReal = real step s }
+-- input: { pos = {x,y,z}, speed = m/s, dt = sim step s, dtReal = real step s,
+--          shape = the car's footprint (checkpointDetector.crossing), or nil }
 function Session:update(input)
   local st = self.state
   if st == S.IDLE or st == S.FINISHED then return end
@@ -231,7 +232,8 @@ function Session:update(input)
     local ci = self.seq[self.step]
     local checkpoint = self:checkpointFrame(ci)
     if checkpoint then
-      local f = checkpointDetector.crossing(checkpoint, p0, p1)
+      -- any part of the car counts (the start, while staging, needs its centre)
+      local f = checkpointDetector.crossing(checkpoint, p0, p1, input.shape)
       if f then
         t0 = t0 or (self.clock - dt)
         self:_passCheckpoint(t0 + f * (self.clock - t0))
