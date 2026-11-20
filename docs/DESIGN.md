@@ -168,8 +168,20 @@ Until then it's drawn at the car's height and counts at any height.
 5. Each checkpoint passed adds a row to the list: the split and the delta to
    your best run for a sprint, or the sector time and the delta to the same
    sector last lap for a circuit (green for ahead, red for behind).
-6. At the finish: total time, whether it's a personal best, and a splits
-   table. Press a key to restart, or close.
+6. At the finish:
+   - Sprint: the same rows stay up. The final checkpoint's row is the total
+     time, with its delta on your previous best, shown in yellow, or in purple
+     if it's a new best.
+   - Circuit: the sector rows give way to one row per lap (from lap 2 with the
+     delta on the lap before), then **Total** with its delta on your best total,
+     then **Best lap** (this run's fastest) with its delta on the lap record,
+     whether faster or slower. Each of those two is yellow, or purple if it's
+     a new best.
+   - A first attempt is a new best with nothing to compare against: purple,
+     with no delta. The same goes for the first best lap saved into a times
+     file from before best laps were recorded.
+
+   Press Restart (or the restart key) to go again, or close the route.
 
 A run is **cancelled** (no time saved) if the player resets or recovers the
 vehicle, switches vehicles, teleports, or presses the abort key. In v1 we
@@ -288,12 +300,19 @@ Times file:
       "config": "vehicles/sunburst2/rally.pc"
     }
   },
+  "bestLap": {
+    "<vehicle model>": { "time": 59.402, "date": "2026-11-19T16:20:00Z", "config": "..." }
+  },
   "history": [ { "vehicle": "...", "total": 190.112, "date": "..." } ]
 }
 ```
 
 Bests are per vehicle model, since comparing a pickup with a race car isn't
 useful. History is capped (last 50 runs) so the file stays small.
+
+`bestLap` (circuits only) is the fastest single lap per vehicle model. It's
+kept apart from `best`, since the fastest lap can come from a run that wasn't
+the fastest overall.
 
 ## 6. Core logic
 

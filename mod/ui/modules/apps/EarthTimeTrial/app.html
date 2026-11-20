@@ -26,6 +26,11 @@
     .ett .ett-rows { max-height: 170px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
     .ett .ett-rows table { font-family: sans-serif; }
     .ett .ett-rows tr.current td { color: #ffcf6b; border-top: 1px solid #2a2f38; }
+    .ett .ett-rows tr.final td { color: #ffcf6b; }
+    .ett .ett-rows tr.record td { color: #c387ff; }
+    .ett .ett-rows tr.sep td { border-top: 1px solid #2a2f38; }
+    .ett .ett-rows tr td.ahead { color: #4cd964; }
+    .ett .ett-rows tr td.behind { color: #ff5a4f; }
     .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
                    max-height: 80vh; overflow-y: auto; background: rgba(20, 22, 26, 0.95); color: #eee;
                    padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
@@ -147,45 +152,50 @@
       <div class="muted" style="text-align: center">Leaving the start checkpoint now is a false start</div>
     </div>
 
-    <div ng-if="s.run.state === 'running'">
+    <div ng-if="s.run.state === 'running' || s.run.state === 'finished'">
       <div class="big">{{ fmtTime(s.run.time) }}</div>
-      <!-- Passed checkpoints (sprint: split since GO, delta on the best run) or
-           sectors (circuit: sector time, delta on the same sector last lap),
-           then the one being driven towards. Scrolls, newest in view. -->
+      <!-- Running: passed checkpoints (sprint: split since GO, delta on the best
+           run) or sectors (circuit: sector time, delta on the same sector last
+           lap), then the one being driven towards. Scrolls, newest in view.
+           Finished sprint: the same rows, the final checkpoint (the total) in
+           yellow, or purple for a record. Finished circuit: laps, the total and
+           the best lap instead. -->
       <div class="ett-rows">
-        <table>
-          <tr ng-repeat="r in s.run.rows track by $index">
+        <table ng-if="!(s.run.state === 'finished' && isCircuit())">
+          <tr ng-repeat="r in s.run.rows track by $index"
+              ng-class="{ final: s.run.state === 'finished' && $last && !isRecord(),
+                          record: s.run.state === 'finished' && $last && isRecord() }">
             <td>{{ rowLabel(r.lap, r.n, r.total) }}</td>
             <td class="num">{{ fmtTime(r.time) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
           </tr>
-          <tr class="current">
+          <tr class="current" ng-if="s.run.state === 'running'">
             <td>{{ rowLabel(s.run.lap, s.run.next, s.run.total) }}</td>
             <td class="num">{{ fmtDist(s.run.nextDistance) }}</td>
             <td></td>
           </tr>
         </table>
+        <table ng-if="s.run.state === 'finished' && isCircuit()">
+          <tr ng-repeat="t in s.run.result.lapTimes track by $index">
+            <td>Lap {{ $index + 1 }}</td>
+            <td class="num">{{ fmtTime(t) }}</td>
+            <td class="num" ng-class="{ ahead: lapDelta($index) < 0, behind: lapDelta($index) > 0 }">{{ fmtDelta(lapDelta($index)) }}</td>
+          </tr>
+          <tr class="sep" ng-class="isRecord() ? 'record' : 'final'">
+            <td>Total</td>
+            <td class="num">{{ fmtTime(s.run.result.total) }}</td>
+            <td class="num" ng-class="{ ahead: totalDelta() < 0, behind: totalDelta() > 0 }">{{ fmtDelta(totalDelta()) }}</td>
+          </tr>
+          <tr ng-if="s.run.bestLap !== undefined && s.run.bestLap !== null"
+              ng-class="isLapRecord() ? 'record' : 'final'">
+            <td>Best lap</td>
+            <td class="num">{{ fmtTime(s.run.bestLap) }}</td>
+            <td class="num" ng-class="{ ahead: bestLapDelta() < 0, behind: bestLapDelta() > 0 }">{{ fmtDelta(bestLapDelta()) }}</td>
+          </tr>
+        </table>
       </div>
-      <button ng-click="abort()">Abort</button>
-    </div>
-
-    <div ng-if="s.run.state === 'finished'">
-      <div class="big">{{ fmtTime(s.run.result.total) }}</div>
-      <div style="text-align: center" ng-class="{ ahead: s.run.isPB }">
-        {{ s.run.isPB ? 'Personal best!' : ('Best: ' + fmtTime(s.run.best.total)) }}
-      </div>
-      <table>
-        <tr ng-repeat="t in s.run.result.splits track by $index">
-          <td>{{ $last ? 'Finish' : ($index + 1) }}</td>
-          <td>{{ fmtTime(t) }}</td>
-        </tr>
-      </table>
-      <table ng-if="s.run.result.lapTimes">
-        <tr ng-repeat="t in s.run.result.lapTimes track by $index">
-          <td>Lap {{ $index + 1 }}</td><td>{{ fmtTime(t) }}</td>
-        </tr>
-      </table>
-      <button class="primary" ng-click="restart()">Restart</button>
+      <button ng-if="s.run.state === 'running'" ng-click="abort()">Abort</button>
+      <button ng-if="s.run.state === 'finished'" class="primary" ng-click="restart()">Restart</button>
     </div>
 
     <div ng-if="s.run.state === 'cancelled'">

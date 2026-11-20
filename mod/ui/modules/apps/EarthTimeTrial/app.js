@@ -84,6 +84,34 @@ angular.module('beamng.apps')
           : 'Checkpoint ' + n + ' / ' + total
       }
 
+      scope.isCircuit = function () { return !!(scope.s.route && scope.s.route.type === 'circuit') }
+
+      // Finished: the finish time against the previous best. A record (purple)
+      // is a new best, including a first run, which has no delta.
+      scope.totalDelta = function () {
+        var run = scope.s.run
+        if (!run || !run.result || !run.best || typeof run.best.total !== 'number') return null
+        return run.result.total - run.best.total
+      }
+      scope.isRecord = function () { return !!(scope.s.run && scope.s.run.isPB) }
+
+      // Finished circuit: each lap against the lap before (none on lap 1), and
+      // the run's best lap against the lap record, faster or slower. The first
+      // best lap saved (first run, or a times file from before best laps were
+      // saved) is a record with no delta.
+      scope.lapDelta = function (i) {
+        var laps = scope.s.run && scope.s.run.result && scope.s.run.result.lapTimes
+        if (!laps || i < 1) return null
+        return laps[i] - laps[i - 1]
+      }
+      scope.bestLapDelta = function () {
+        var run = scope.s.run
+        if (!run || typeof run.bestLap !== 'number' || !run.prevBestLap ||
+            typeof run.prevBestLap.time !== 'number') return null
+        return run.bestLap - run.prevBestLap.time
+      }
+      scope.isLapRecord = function () { return !!(scope.s.run && scope.s.run.isLapPB) }
+
       // keep the newest row of the running list in view
       scope.$watch(function () {
         var rows = scope.s.run && scope.s.run.rows

@@ -154,6 +154,19 @@ describe('sprint', function()
     assert.near(s.result.total - 11, rows[2].delta, 1e-9)
   end)
 
+  it('keeps the finished rows compared with the best it raced', function()
+    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 60, 110 }, total = 110 } })
+    begin(s, fake, 0.1)
+    drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
+    assert.equal('finished', s.state)
+    -- a personal best: the extension makes it the new best straight away
+    s.best = { splits = s.result.splits, total = s.result.total }
+    local rows = s:snapshot().rows
+    assert.near(s.result.splits[1] - 60, rows[1].delta, 1e-9)
+    assert.near(s.result.total - 110, rows[2].delta, 1e-9)
+    assert.truthy(rows[2].delta < 0)
+  end)
+
   it('lists passed checkpoints without deltas when there is no best run', function()
     begin(s, fake, 3.5)
     drive(s, fake, { 0, 0 }, { 0, 150 }, 20)

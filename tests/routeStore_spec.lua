@@ -70,6 +70,34 @@ describe('times', function()
     assert.equal(40, t.best.b.total)
   end)
 
+  it('keeps the fastest lap per vehicle, apart from the best run', function()
+    local t = store.loadTimes('aaaa0001')
+    local _, _, lapPB, prevLap = store.applyRun(t, { vehicle = 'a', total = 100, splits = {}, bestLap = 33 })
+    assert.is_true(lapPB); assert.is_nil(prevLap)
+    -- a slower run with a faster lap: not a best run, but a best lap
+    local pb, _, lapPB2, prevLap2 = store.applyRun(t, { vehicle = 'a', total = 105, splits = {}, bestLap = 31 })
+    assert.is_false(pb)
+    assert.is_true(lapPB2)
+    assert.equal(33, prevLap2.time)
+    assert.equal(31, t.bestLap.a.time)
+    assert.equal(100, t.best.a.total)
+    -- a slower lap leaves it alone
+    local _, _, lapPB3 = store.applyRun(t, { vehicle = 'a', total = 99, splits = {}, bestLap = 32 })
+    assert.is_false(lapPB3)
+    assert.equal(31, t.bestLap.a.time)
+  end)
+
+  it('ignores a missing best lap in older times files, and sprints', function()
+    local t = { format = 1, routeId = 'aaaa0001', best = { a = { total = 90, splits = {} } }, history = {} }
+    local pb, prev, lapPB, prevLap = store.applyRun(t, { vehicle = 'a', total = 95, splits = {}, bestLap = 30 })
+    assert.is_false(pb); assert.equal(90, prev.total)
+    assert.is_true(lapPB); assert.is_nil(prevLap)
+    -- a sprint has no laps: nothing about laps changes
+    local _, _, lapPB2, prevLap2 = store.applyRun(t, { vehicle = 'b', total = 50, splits = {} })
+    assert.is_false(lapPB2); assert.is_nil(prevLap2)
+    assert.is_nil(t.bestLap.b)
+  end)
+
   it('caps the history', function()
     local t = store.loadTimes('aaaa0001')
     for i = 1, store.HISTORY_CAP + 10 do store.applyRun(t, { vehicle = 'a', total = 100 - i, splits = {} }) end

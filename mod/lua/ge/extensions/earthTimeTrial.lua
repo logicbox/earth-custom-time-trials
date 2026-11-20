@@ -102,8 +102,13 @@ local function buildState()
                 checkpoints = #st.route.checkpoints }
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicle
+    -- once finished: whether it beat the best, and the bests it was up against
+    -- (best: the previous best run; bestLap / prevBestLap: circuits only)
     s.run.isPB = st.lastResult and st.lastResult.isPB
     s.run.best = st.lastResult and st.lastResult.prevBest
+    s.run.isLapPB = st.lastResult and st.lastResult.isLapPB
+    s.run.bestLap = st.lastResult and st.lastResult.bestLap
+    s.run.prevBestLap = st.lastResult and st.lastResult.prevBestLap
     local ci = st.session:nextCheckpointIndex()
     local veh = playerVehicle()
     if ci and veh then
@@ -362,14 +367,19 @@ local function onFinished()
   local res = st.session.result
   local veh = playerVehicle()
   local model = vehicleModel(veh) or st.vehicle or 'unknown'
-  local isPB, prev = routeStore.recordRun(st.route.id, {
+  local bestLap
+  for _, t in ipairs(res.lapTimes or {}) do
+    if not bestLap or t < bestLap then bestLap = t end
+  end
+  local isPB, prev, isLapPB, prevLap = routeStore.recordRun(st.route.id, {
     vehicle = model,
     config = vehicleConfig(veh),
     total = res.total,
     splits = res.splits,
+    bestLap = bestLap,
     date = routeStore.isoNow(),
   })
-  st.lastResult = { isPB = isPB, prevBest = prev }
+  st.lastResult = { isPB = isPB, prevBest = prev, isLapPB = isLapPB, prevBestLap = prevLap, bestLap = bestLap }
   if isPB then
     -- later runs this session compare against the new best
     st.session.best = { splits = res.splits, total = res.total }

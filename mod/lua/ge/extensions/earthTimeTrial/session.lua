@@ -273,7 +273,9 @@ function Session:_finish(total)
   end
   local splits = {}
   for k = 1, #self.splits do splits[k] = self.splits[k] end
-  self.result = { total = total, splits = splits, lapTimes = lapTimes }
+  -- rows are frozen now: a new best replaces self.best straight after, and
+  -- the finished display must still compare against the one it raced
+  self.result = { total = total, splits = splits, lapTimes = lapTimes, rows = self:passedRows() }
   self:_emit('finished', { total = total })
 end
 
@@ -380,7 +382,7 @@ function Session:snapshot()
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"
     total = total,
-    rows = self:passedRows(),
+    rows = (self.state == S.FINISHED and self.result) and self.result.rows or self:passedRows(),
     lap = self:lap(),
     laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,
     lastSplit = self.lastSplit,

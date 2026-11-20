@@ -133,24 +133,38 @@ function M.bestFor(routeId, vehicle)
 end
 
 -- Pure: add a finished run to a times table.
--- run: { vehicle, config, total, splits, date }. Returns isPB, previousBest.
+-- run: { vehicle, config, total, splits, date, bestLap } (bestLap: the run's
+-- fastest lap, circuits only). Returns isPB, previousBest, isLapPB,
+-- previousBestLap. The fastest lap is kept apart from the best run
+-- (times.bestLap[vehicle] = { time, date, config }), since it can come from a
+-- slower run. Older files have no bestLap: that just means no previous one.
 function M.applyRun(times, run)
   local prev = times.best[run.vehicle]
   local isPB = (prev == nil) or (run.total < prev.total)
   if isPB then
     times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config }
   end
+  local isLapPB, prevLap = false, nil
+  if type(run.bestLap) == 'number' then
+    prevLap = type(times.bestLap) == 'table' and times.bestLap[run.vehicle] or nil
+    if type(prevLap) ~= 'table' or type(prevLap.time) ~= 'number' then prevLap = nil end
+    isLapPB = (prevLap == nil) or (run.bestLap < prevLap.time)
+    if isLapPB then
+      if type(times.bestLap) ~= 'table' then times.bestLap = {} end
+      times.bestLap[run.vehicle] = { time = run.bestLap, date = run.date, config = run.config }
+    end
+  end
   table.insert(times.history, 1, { vehicle = run.vehicle, total = run.total, date = run.date })
   while #times.history > M.HISTORY_CAP do table.remove(times.history) end
-  return isPB, prev
+  return isPB, prev, isLapPB, prevLap
 end
 
 function M.recordRun(routeId, run)
   local times = M.loadTimes(routeId)
   times.routeId = routeId
-  local isPB, prev = M.applyRun(times, run)
+  local isPB, prev, isLapPB, prevLap = M.applyRun(times, run)
   io_().write(timesPath(routeId), times)
-  return isPB, prev
+  return isPB, prev, isLapPB, prevLap
 end
 
 return M
