@@ -1,8 +1,6 @@
 // Earth Time Trial UI app: a thin view. It sends commands to the GE extension
 // and shows the state it is told on the EarthTimeTrialState and
 // EarthTimeTrialRoutes events.
-//
-// TODO(check in game): confirm Angular directive apps still load in 0.40.x.
 angular.module('beamng.apps')
 .directive('earthTimeTrial', [function () {
   return {

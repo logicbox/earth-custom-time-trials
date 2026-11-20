@@ -156,8 +156,6 @@ end
 -- height `fromZ`, else nil. Start just above the car (see heights.lua): a
 -- search that starts underground finds nothing, or the flat game floor, which
 -- reads as an altitude near 0. Callers check the result is plausible.
--- TODO(check in game): confirm be:getSurfaceHeightBelow finds BeamNG.Earth's
--- terrain and road meshes; fall back to a static ray cast if not.
 function M.groundAlt(lat, lon, fromZ)
   if type(fromZ) ~= 'number' then return nil end
   local p = M.toGame(lat, lon, 0)
