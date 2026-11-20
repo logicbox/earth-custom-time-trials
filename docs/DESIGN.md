@@ -408,8 +408,8 @@ Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 `width` across and 100 m tall, so it stands out above trees and buildings from
 about 1 km away and the road stays visible through it. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
-LAP n, FINISH) at eye level. The next checkpoint is orange (green for the
-start), and the one after it a fainter white.
+LAP n, FINISH) at eye level. The next checkpoint, the start included, is
+green, and the one after it a fainter white.
 
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like

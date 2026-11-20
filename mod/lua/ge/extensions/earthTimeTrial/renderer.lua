@@ -16,7 +16,7 @@ M.LABEL_HEIGHT = 6         -- m; at eye level, not at the top
 
 -- Translucent, so the road stays visible through the next checkpoint.
 local STYLES = {
-  next     = { r = 1.0, g = 0.55, b = 0.1, a = 0.35 },
+  next     = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },  -- green, like the start (orange was murky)
   after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
   start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
   recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
