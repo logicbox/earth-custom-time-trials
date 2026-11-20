@@ -79,7 +79,7 @@ additions are announced through `has(name)`. We need **1.7 or later** for
 | `onBeamNGEarthTeleported` hook | Cancel a run in progress. |
 | `gps()` | The GPS destination's `lat`/`lon` for **Add from GPS**. |
 | `gpsSet(lat, lon, name)` | **Navigate to start**: set the route's start as the GPS destination. |
-| `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before staging. |
+| `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before turning the car (section 6.7). It takes no heading, so the mod turns the car itself. |
 | `notify(text, seconds)` | Short on-screen messages (run cancelled, route saved). |
 
 Things we might use later: `gpsSetRoute` (up to 11 waypoints) to show a whole
@@ -156,7 +156,9 @@ Until then it's drawn at the car's height and counts at any height.
 1. Open the app, pick a route from the list (sorted by distance from you).
 2. If you're far from the start, the app says how far and in which direction,
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
-   **Teleport to start** (BeamNG.Earth's own teleport).
+   **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
+   car is turned to face along the road towards the first checkpoint, or the
+   start-to-checkpoint-1 direction off the road (section 6.7).
 3. Drive into the start checkpoint and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. The app's **Start** button is enabled only while the car is
@@ -208,6 +210,7 @@ back to it, and later checkpoints don't count until it's passed.
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
+│    ├── orient         which way to face after a teleport       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -426,6 +429,35 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
+### 6.7 Facing the road after a teleport (experimental)
+
+BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
+start** the mod turns the car itself, using the game's AI road graph (`map`):
+
+1. Just before the teleport, note the graph's build serial
+   (`map.getMap().buildSerial`). Right after a teleport the graph is still
+   the old place's, and since BeamNG.Earth keeps the car near the game's
+   origin its old roads can look as if they're under the car.
+2. Once `onBeamNGEarthWorldReady` says the world is there, wait for the graph
+   to be rebuilt (a new serial), up to 15 s.
+3. Find the road under the car (`map.findClosestRoad`). It's on the road if
+   it's within the road's half width plus 1.5 m of the centre line.
+   - On a road: face along it, towards the end with the shorter graph path
+     to the first checkpoint (`map.getPath`). If that checkpoint isn't in the
+     graph yet, the way along the road nearer the start-to-checkpoint-1
+     direction.
+   - Not on a road, a junction (a node with more than two roads) within
+     15 m, or no rebuilt graph in time: face the direction from the start
+     (checkpoint 0) to checkpoint 1.
+4. Turn the car where it stands, the way BeamNG.Earth sets the car down after
+   its own teleport (`spawn.safeTeleport` with `quatFromDir`).
+5. While this is experimental, a second later say which way it meant to face,
+   why, and which way the car reports, so a test shows whether the choice or
+   the turn is off.
+
+An earlier attempt used the GPS route's departure direction (branch
+`claude/teleport-facing-road`); in game it usually faced the wrong way.
+
 ## 7. Settings
 
 Kept in the app and saved alongside routes:
@@ -444,7 +476,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  renderer.lua
+      session.lua  checkpointDetector.lua  heights.lua  orient.lua  renderer.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -452,6 +484,7 @@ earth-time-trial/
   tests/                                # plain Lua, run outside the game
     checkpointDetector_spec.lua
     heights_spec.lua
+    orient_spec.lua
     session_spec.lua
     geo_spec.lua
   tools/
