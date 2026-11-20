@@ -327,22 +327,22 @@ function Session:onTeleported()
   self:cancel('teleport')
 end
 
--- The HUD's checkpoint count: checkpoints passed out of those after the
--- start. A sprint with a start, one checkpoint and a finish shows 0/2 after
--- GO, 1/2, then 2/2 at the finish. A circuit counts the same way each lap
--- (0/2, 1/2, 2/2, then 0/2 on the next lap); the lap count covers the line.
-function Session:checkpointCount()
-  local total = #self.route.checkpoints - 1
+-- What the HUD shows as "Checkpoint n / N" (sprint) or "Sector n / N"
+-- (circuit): the number of the checkpoint being driven towards. A sprint with
+-- a start, one checkpoint and a finish shows 1/2 from GO, then 2/2 on the way
+-- to the finish. A circuit numbers each lap's stretches, the run back to the
+-- line being the last: start/finish, 1, 2 shows 1/3, 2/3, 3/3, then 1/3 again.
+function Session:progress()
+  local circuit = self.route.type == 'circuit'
+  local total = circuit and self.perLap or #self.seq
   local done = math.min(self.step - 1, #self.seq)
   if self.state == S.FINISHED then return total, total end
-  if self.route.type == 'circuit' then
-    return done % self.perLap, total
-  end
-  return done, total
+  if circuit then return (done % self.perLap) + 1, total end
+  return math.min(done + 1, total), total
 end
 
 function Session:snapshot()
-  local passed, total = self:checkpointCount()
+  local next, total = self:progress()
   return {
     state = self.state,
     time = self.clock,
@@ -350,7 +350,7 @@ function Session:snapshot()
     canStart = self.canStart,
     step = self.step,
     steps = #self.seq,
-    passed = passed,
+    next = next,     -- the HUD's "Checkpoint/Sector next / total"
     total = total,
     lap = self:lap(),
     laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,

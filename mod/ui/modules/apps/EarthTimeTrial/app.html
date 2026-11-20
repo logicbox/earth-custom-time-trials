@@ -147,7 +147,7 @@
       <div class="big">{{ fmtTime(s.run.time) }}</div>
       <div class="row">
         <span ng-if="s.route.type === 'circuit'">Lap {{ s.run.lap }} / {{ s.run.laps }}</span>
-        <span>Checkpoint {{ s.run.passed }} / {{ s.run.total }}</span>
+        <span>{{ s.route.type === 'circuit' ? 'Sector' : 'Checkpoint' }} {{ s.run.next }} / {{ s.run.total }}</span>
         <span>{{ fmtDist(s.run.nextDistance) }}</span>
       </div>
       <div class="row" ng-if="s.run.lastSplit !== undefined && s.run.lastSplit !== null">

@@ -126,12 +126,12 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
-  it('counts checkpoints passed out of those after the start', function()
+  it('numbers the checkpoint being driven towards', function()
     begin(s, fake, 3.5)
-    local function count() local snap = s:snapshot(); return snap.passed .. '/' .. snap.total end
-    assert.equal('0/2', count())
-    drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
+    local function count() local snap = s:snapshot(); return snap.next .. '/' .. snap.total end
     assert.equal('1/2', count())
+    drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
+    assert.equal('2/2', count())
     drive(s, fake, { 0, 150 }, { 0, 210 }, 20)
     assert.equal('finished', s.state)
     assert.equal('2/2', count())
@@ -226,14 +226,14 @@ describe('sprint', function()
 end)
 
 describe('circuit', function()
-  it('counts checkpoints per lap, without the line', function()
+  it('numbers sectors per lap, the run back to the line last', function()
     fake = fakeGeo.new(43.97, 7.39)
     route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
     s = sessionMod.new(route, fake, { countdown = 0 })
     begin(s, fake, 0.1)
     local function count()
       local snap = s:snapshot()
-      return 'lap ' .. snap.lap .. ' ' .. snap.passed .. '/' .. snap.total
+      return 'lap ' .. snap.lap .. ' ' .. snap.next .. '/' .. snap.total
     end
     local seen = { count() }
     local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
@@ -244,8 +244,9 @@ describe('circuit', function()
       end
     end
     assert.equal('finished', s.state)
-    assert.equal(table.concat({ 'lap 1 0/2', 'lap 1 1/2', 'lap 1 2/2', 'lap 2 0/2',
-                                'lap 2 1/2', 'lap 2 2/2', 'lap 2 2/2' }, ', '),
+    -- after GO, then after each checkpoint: 1 (at 0,150), 2 (at 100,100), the line
+    assert.equal(table.concat({ 'lap 1 1/3', 'lap 1 2/3', 'lap 1 3/3', 'lap 2 1/3',
+                                'lap 2 2/3', 'lap 2 3/3', 'lap 2 3/3' }, ', '),
                  table.concat(seen, ', '))
   end)
 
