@@ -81,8 +81,22 @@ angular.module('beamng.apps')
         if (d === undefined || d === null) return ''
         return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)
       }
+      // Distances come from Lua in metres. Show them in the player's
+      // Unit system -> Length setting via the game's global UiUnits, the way
+      // the stock apps do: m/km for metric, ft/mi for imperial. Whole metres
+      // or feet; km/mi to 1 decimal, or 2 under 1 (300 m is 0.19 mi).
       scope.fmtDist = function (m) {
         if (m === undefined || m === null) return ''
+        var units = window.UiUnits
+        if (units && units.length && units.buildString) {
+          try {
+            var conv = units.length(m)
+            if (conv) {
+              var decs = (conv.unit === 'km' || conv.unit === 'mi') ? (conv.val < 1 ? 2 : 1) : 0
+              return units.buildString('length', m, decs)
+            }
+          } catch (e) { /* fall back to metric below */ }
+        }
         return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'
       }
       scope.cancelText = {

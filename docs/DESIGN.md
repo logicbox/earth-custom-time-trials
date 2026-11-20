@@ -92,6 +92,14 @@ Players only ever see the word "checkpoint" (the start and finish are
 checkpoints too). That a checkpoint is a cylinder is an implementation
 detail (section 6.3) and never appears in the UI.
 
+Everything inside the mod (route files, the Lua code, this document) uses
+metres. Distances shown to the player follow the game's own **Unit system →
+Length** setting: the UI app formats them with the game's global `UiUnits`
+(`UiUnits.buildString('length', metres, decimals)`, as the stock apps do), so
+metric players see m and km and imperial players ft and mi. The app never
+hardcodes metric or imperial, and has no units setting of its own. If
+`UiUnits` isn't there, it falls back to metric.
+
 ### 4.1 HUD
 
 A UI app with:
@@ -374,7 +382,6 @@ Kept in the app and saved alongside routes:
 - countdown on/off and length (3 s)
 - key bindings (abort, restart)
 - show next-but-one checkpoint (on)
-- units (km/h / mph, m / ft)
 
 ## 8. Project layout
 
@@ -428,7 +435,7 @@ game's `mods` folder for quick testing.
 **M2: Polished v1.**
 - live split deltas against your best (green/red)
 - off-screen arrow to the next checkpoint
-- settings (countdown, units, key bindings for abort/restart)
+- settings (countdown, key bindings for abort/restart)
 - run history and a splits table per route
 - packaged zip with install steps
 
