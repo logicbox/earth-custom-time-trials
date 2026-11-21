@@ -182,13 +182,14 @@
         </div>
       </div>
       <div class="muted" ng-if="!s.run.canStart && !s.run.atWall">Drive into the green start checkpoint and stop, behind the white line, then press Start.</div>
-      <div class="msg" ng-if="s.run.atWall">Back up behind the white line, then press Start.</div>
+      <div class="msg" ng-if="s.run.atWall && !s.run.wallRed">Back up behind the white line, then press Start.</div>
+      <div class="msg" ng-if="s.run.wallRed">False start: back up behind the red line, then press Start.</div>
       <div ng-if="s.run.canStart">In the start checkpoint. Press Start when you're ready.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged'">
       <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
-      <div class="muted" style="text-align: center">Touching the red line now is a false start</div>
+      <div class="muted" style="text-align: center">Touching the white line now is a false start</div>
     </div>
 
     <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"

@@ -150,6 +150,29 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
+  it('turns the wall red on a false start, not when Start is pressed', function()
+    begin(s, fake, 1)
+    assert.is_false(s.wallRed)                 -- staged: still the usual colour
+    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)      -- into the wall
+    assert.truthy(events(s):find('falseStart'))
+    assert.is_true(s.wallRed)
+    assert.is_true(s:snapshot().wallRed)
+    -- still on the wall: stays red
+    wait(s, fake, { 0, 5 }, 0.5)
+    assert.is_true(s.wallRed)
+    -- backed off it: back to normal
+    drive(s, fake, { 0, 5 }, { 0, 0 }, 3)
+    assert.is_false(s.wallRed)
+  end)
+
+  it('puts a red wall back to normal when the car is reset', function()
+    begin(s, fake, 1)
+    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)
+    assert.is_true(s.wallRed)
+    s:onReset()
+    assert.is_false(s.wallRed)
+  end)
+
   it('needs Start again after a restart', function()
     begin(s, fake, 3.5)
     s:restart()

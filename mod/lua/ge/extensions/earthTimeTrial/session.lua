@@ -16,8 +16,9 @@
 -- the start wall (`canStart`, so the UI can enable the button; `atWall` says
 -- it's in the start but touching the wall). The wall is a line across the
 -- front edge of the start, at right angles to its heading; touching it during
--- the countdown is a false start, and at GO it goes. After a cancel, false
--- start or restart the player presses Start again.
+-- the countdown is a false start, and at GO it goes. A false start turns the
+-- wall red (`wallRed`) until the car backs up off it or is reset. After a
+-- cancel, false start or restart the player presses Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
@@ -102,6 +103,7 @@ function Session:_resetRun()
   self.cancelReason = nil
   self.canStart = false
   self.atWall = false
+  self.wallRed = false     -- a false start: the wall shows red until the car backs off it
   -- hot lapping (circuits)
   self.lapStart = 0       -- clock when the current lap began
   self.lapTimes = {}      -- completed laps this run
@@ -239,6 +241,10 @@ function Session:update(input)
       and checkpointDetector.inside(start, p1)
     self.atWall = inStart and checkpointDetector.touchesWall(wall, p1, input.shape)
     self.canStart = inStart and not self.atWall
+    -- after a false start: back to normal once the car has backed off the wall
+    if self.wallRed and wall and not checkpointDetector.touchesWall(wall, p1, input.shape) then
+      self.wallRed = false
+    end
     return
   end
   if not p0 then return end
@@ -258,6 +264,7 @@ function Session:update(input)
     if wall and checkpointDetector.touchesWall(wall, p1, input.shape) then
       self.state = S.APPROACH
       self.countdownLeft = nil
+      self.wallRed = true
       self:_emit('falseStart')
       return
     end
@@ -369,6 +376,11 @@ function Session:cancel(reason)
   return true
 end
 
+-- The car was reset (recovered): a false start's red wall goes back to normal.
+function Session:onReset()
+  self.wallRed = false
+end
+
 -- The Start button: begin the countdown. Only works while the car is
 -- stopped inside the start cylinder and behind the start wall (as of the last
 -- update). Returns ok.
@@ -459,6 +471,7 @@ function Session:snapshot()
     countdown = self.countdownLeft,
     canStart = self.canStart,
     atWall = self.atWall,
+    wallRed = self.wallRed,
     step = self.step,
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"

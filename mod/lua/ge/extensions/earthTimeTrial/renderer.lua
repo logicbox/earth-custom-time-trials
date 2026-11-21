@@ -17,9 +17,10 @@ local STYLES = {
   after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
   start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
   recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
-  -- the start wall: very transparent white until Start, then red until GO
-  wall     = { r = 1.0, g = 1.0, b = 1.0, a = 0.15 },
-  wallLive = { r = 1.0, g = 0.15, b = 0.1, a = 0.6 },
+  -- the start wall: very transparent white, red after a false start until the
+  -- car backs off it or is reset
+  wall          = { r = 1.0, g = 1.0, b = 1.0, a = 0.15 },
+  wallFalseStart = { r = 1.0, g = 0.15, b = 0.1, a = 0.6 },
 }
 
 M.WALL_SINK = 0.3 -- m of the wall below the start's altitude, so it doesn't float
@@ -69,7 +70,7 @@ end
 -- start wall until GO (the start itself is hidden once Start is pressed).
 function M.drawSession(session, carPos, showAfter)
   if session.state == 'approach' or session.state == 'staged' then
-    M.drawWall(session:wallFrame(), session.state == 'staged' and 'wallLive' or 'wall', carPos)
+    M.drawWall(session:wallFrame(), session.wallRed and 'wallFalseStart' or 'wall', carPos)
   end
   local idx = session:upcoming(2)
   local n = #session.route.checkpoints

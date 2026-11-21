@@ -703,6 +703,7 @@ end
 function M.onVehicleResetted(vehId)
   local veh = playerVehicle()
   if st.session and veh and veh:getID() == vehId then
+    st.session:onReset()
     st.session:cancel('reset')
     handleEvents()
   end

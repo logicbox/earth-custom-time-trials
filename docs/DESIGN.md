@@ -191,11 +191,12 @@ Until then it's drawn at the car's height and counts at any height.
    already past it, the app says to back up). Pressing Start:
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
-   - turns the wall red, and runs a 3-2-1-GO countdown with the car in
-     **staged** state.
+   - runs a 3-2-1-GO countdown with the car in **staged** state (the wall
+     stays the same colour).
    Any part of the car touching the wall before GO is a false start (rolling
-   back or sideways out of the start isn't): the run goes back to approaching
-   the start and the player presses **Start** again. At GO the wall goes. It
+   back or sideways out of the start isn't): the wall turns red, and the run
+   goes back to approaching the start. The wall stays red until the car backs
+   up off it or is reset, and the player presses **Start** again. At GO the wall goes. It
    makes starts fairer: every car's nose starts behind the same line.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen. With the **GPS to the next checkpoint**
@@ -394,8 +395,8 @@ history entry, and the lap record if it's faster. A finished sprint adds a
   direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s and not touching the wall.
 - **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
-  next, the wall is red, and the countdown runs; touching the wall is a false
-  start (back to APPROACH).
+  next, and the countdown runs; touching the wall is a false start (back to
+  APPROACH, the wall red until the car backs off it or is reset).
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
@@ -474,9 +475,9 @@ ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Until GO the start wall is drawn
 too, as a box (`drawSquarePrism`) along the wall, 1 m tall and 20 cm thick,
-30 cm below the start's altitude so it doesn't float: very transparent white
-while approaching, red once Start is pressed, when the start itself is no
-longer drawn.
+30 cm below the start's altitude so it doesn't float: very transparent white,
+or red after a false start until the car backs off it or is reset. Once Start
+is pressed the start itself is no longer drawn.
 
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like
