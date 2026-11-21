@@ -109,12 +109,12 @@
         </tr>
       </table>
       <div style="margin-top: 8px">
-        <input type="text" placeholder="Route name" ng-model="form.name" style="width: 60%">
+        <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
       </div>
       <div style="margin-top: 4px">
-        <label><input type="checkbox" ng-model="form.circuit"> Make a circuit</label>
+        <label><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"> Make a circuit</label>
         <span ng-if="form.circuit">
-          · <input type="number" min="1" max="99" ng-model="form.laps" style="width: 46px"> laps
+          · <input type="number" min="1" max="99" ng-model="form.laps" ng-change="formChanged()" style="width: 46px"> laps
         </span>
       </div>
       <div class="muted" ng-if="!form.circuit">Sprint: the last checkpoint is the finish.</div>

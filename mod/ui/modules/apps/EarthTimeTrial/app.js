@@ -19,10 +19,23 @@ angular.module('beamng.apps')
       scope.s = { mode: 'unavailable' }
       scope.routes = []
       scope.form = { name: '', circuit: false, laps: 3 }
+      scope.formSynced = false   // has the form been taken from the extension yet?
       scope.edit = { renameId: null, renameName: '', deleteId: null }
 
       scope.$on('EarthTimeTrialState', function (event, data) {
-        scope.$evalAsync(function () { scope.s = data || { mode: 'unavailable' } })
+        scope.$evalAsync(function () {
+          scope.s = data || { mode: 'unavailable' }
+          // The route creation form is kept in the extension too: the game can
+          // recreate this app mid-route, which would otherwise lose what was
+          // typed. Take it from there once per route, then keep typing locally.
+          if (scope.s.mode !== 'recording') {
+            scope.formSynced = false
+          } else if (!scope.formSynced) {
+            var f = scope.s.recorder && scope.s.recorder.form
+            if (f) scope.form = { name: f.name || '', circuit: !!f.circuit, laps: f.laps || 3 }
+            scope.formSynced = true
+          }
+        })
       })
       scope.$on('EarthTimeTrialRoutes', function (event, data) {
         scope.$evalAsync(function () { scope.routes = Array.isArray(data) ? data : [] })
@@ -31,7 +44,11 @@ angular.module('beamng.apps')
       // Commands
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false, laps: 3 }
+        scope.formSynced = true
         call('newRoute')
+      }
+      scope.formChanged = function () {
+        call('setRouteForm', scope.form.name || '', !!scope.form.circuit, Number(scope.form.laps) || 1)
       }
       scope.cancelRecording = function () { call('cancelRecording') }
       scope.addFromCar = function () { call('addCheckpointFromCar') }

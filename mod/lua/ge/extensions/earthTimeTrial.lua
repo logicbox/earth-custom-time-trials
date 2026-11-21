@@ -121,7 +121,7 @@ end
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod }
   if st.mode == 'recording' and st.recorder then
-    s.recorder = { checkpoints = st.recorder.checkpoints }
+    s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form }
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type, laps = st.route.laps,
                 checkpoints = #st.route.checkpoints }
@@ -223,9 +223,23 @@ function M.newRoute()
   if not guard() then return end
   st.session, st.route = nil, nil
   st.recorder = recorderMod.new()
+  -- the name, circuit and laps as typed: kept here, not only in the UI app,
+  -- since the game can recreate the app mid-route and it would lose them
+  st.recorder.form = { name = '', circuit = false, laps = 3 }
   st.mode = 'recording'
   st.message = nil
   pushState()
+end
+
+-- The route creation form as the player types (no state push back: the app
+-- already shows it).
+function M.setRouteForm(name, circuit, laps)
+  if st.mode ~= 'recording' or not st.recorder then return end
+  st.recorder.form = {
+    name = type(name) == 'string' and name or '',
+    circuit = circuit and true or false,
+    laps = math.max(1, math.min(99, math.floor(tonumber(laps) or 1))),
+  }
 end
 
 function M.cancelRecording()

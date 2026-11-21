@@ -225,7 +225,10 @@ back to it, and later checkpoints don't count until it's passed.
 
 All game logic lives in one Game Engine (GE) Lua extension with internal
 modules. The UI is a thin view: it sends commands and shows the state it is
-told. No vehicle-side Lua is needed for v1, since GE Lua can read the player
+told. Anything the player types in it (the route name, circuit and laps while
+making a route) is sent to the extension as it changes and comes back in the
+state, because the game can recreate the app at any time and it would lose
+anything kept only in the app. No vehicle-side Lua is needed for v1, since GE Lua can read the player
 vehicle's position, velocity and direction each frame.
 
 ### 5.2 The `geo` adapter
