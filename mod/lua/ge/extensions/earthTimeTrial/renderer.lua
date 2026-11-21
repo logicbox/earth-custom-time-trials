@@ -1,9 +1,6 @@
 -- renderer: draws checkpoints as tall translucent cylinders with the GE
 -- debugDrawer, every frame. Redrawing each frame means origin shifts and
 -- streaming never leave stale objects behind.
---
--- TODO(check in game): check drawCylinder with alpha in 0.40.x, and how the
--- columns look at 1 km, at night and in fog.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 
