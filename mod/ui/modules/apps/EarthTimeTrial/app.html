@@ -1,8 +1,19 @@
 <div class="ett">
   <style>
-    .ett { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 10px; overflow-y: auto;
+    /* The app is a column: a header, a body that takes the space left (and
+       scrolls), and a footer of buttons that stays at the bottom however the
+       app is sized: orange actions on the left, close / cancel on the right. */
+    .ett { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 10px; overflow: hidden;
+           display: flex; flex-direction: column;
            background: rgba(20, 22, 26, 0.85); color: #eee; font-family: sans-serif; font-size: 13px;
            border-radius: 4px; }
+    .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; }
+    .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
+    .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
+                     padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
+    .ett .ett-foot button { margin: 0 0 0 4px; }
+    .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
     .ett .muted { color: #9aa; }
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
@@ -16,14 +27,16 @@
                   border-radius: 3px; padding: 3px 5px; font-size: 12px; }
     .ett ul { list-style: none; padding: 0; margin: 4px 0; }
     .ett li { padding: 4px 0; border-bottom: 1px solid #2a2f38; }
-    .ett .big { font-size: 30px; font-family: monospace; text-align: center; margin: 4px 0; }
+    .ett .big { font-size: 60px; line-height: 1.1; font-family: monospace; text-align: center; margin: 2px 0;
+                flex: none; }
     .ett .row { display: flex; justify-content: space-between; }
     .ett .ahead { color: #4cd964; }
     .ett .behind { color: #ff5a4f; }
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
     .ett td.num { text-align: right; white-space: nowrap; }
-    .ett .ett-rows { max-height: 170px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
+    /* the checkpoint / sector log fills the space left and scrolls back */
+    .ett .ett-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
     .ett .ett-rows table { font-family: sans-serif; }
     .ett .ett-rows tr.current td { color: #ffcf6b; }
     .ett .ett-rows tr.head td { border-bottom: 1px solid #2a2f38; }
@@ -35,9 +48,9 @@
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
     .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
-                   max-height: 80vh; overflow-y: auto; background: rgba(20, 22, 26, 0.95); color: #eee;
-                   padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
-                   z-index: 1000; font-family: sans-serif; font-size: 13px; }
+                   max-height: 80vh; display: flex; flex-direction: column; background: rgba(20, 22, 26, 0.95);
+                   color: #eee; padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+                   z-index: 1000; font-family: sans-serif; font-size: 13px; box-sizing: border-box; }
   </style>
 
   <!-- BeamNG.Earth missing or too old -->
@@ -48,13 +61,12 @@
   </div>
 
   <!-- Route list -->
-  <div ng-if="s.mode === 'idle'">
+  <div class="ett-mode" ng-if="s.mode === 'idle'">
     <div class="row">
       <h3>Earth Time Trial</h3>
       <span class="muted">{{ s.version }}</span>
     </div>
-    <button class="primary" ng-click="newRoute()">New route</button>
-    <button ng-click="refresh()">Refresh</button>
+    <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
     <div class="muted" ng-if="!routes.length">No routes yet. Press New route to make one.</div>
     <ul>
@@ -83,6 +95,11 @@
         </div>
       </li>
     </ul>
+    </div>
+    <div class="ett-foot">
+      <span class="left"><button class="primary" ng-click="newRoute()">New route</button></span>
+      <span><button ng-click="refresh()">Refresh</button></span>
+    </div>
   </div>
 
   <!-- Making a route: overlay centred on the screen -->
@@ -91,6 +108,7 @@
     <div class="muted">{{ s.recorder.checkpoints.length }} checkpoints placed</div>
     <div class="ett-overlay">
       <h3>New route</h3>
+      <div class="ett-body">
       <div class="muted">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
       <div>
         <button class="primary" ng-click="addFromCar()">Add from car</button>
@@ -119,19 +137,21 @@
       </div>
       <div class="muted" ng-if="!form.circuit">Sprint: the last checkpoint is the finish.</div>
       <div class="muted" ng-if="form.circuit">Circuit: hot laps from the start/finish line until you press Stop.</div>
-      <div style="margin-top: 8px">
-        <button class="primary" ng-click="save()">Save</button>
-        <button ng-click="cancelRecording()">Cancel</button>
+      </div>
+      <div class="ett-foot">
+        <span class="left"><button class="primary" ng-click="save()">Save</button></span>
+        <span><button ng-click="cancelRecording()">Cancel</button></span>
       </div>
     </div>
   </div>
 
   <!-- A loaded route -->
-  <div ng-if="s.mode === 'run'">
+  <div class="ett-mode" ng-if="s.mode === 'run'">
     <div class="row">
       <h3>{{ s.route.name }}</h3>
       <span class="muted">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
     </div>
+    <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'running' || s.run.state === 'finished' }">
 
     <div ng-if="s.run.state === 'approach'">
       <div ng-if="s.run.toStart && s.run.toStart.distance > 50">
@@ -140,9 +160,6 @@
           <button ng-click="navigate()">Navigate to start</button>
           <button ng-click="teleport()">Teleport to start</button>
         </div>
-      </div>
-      <div style="margin-top: 6px">
-        <button class="primary" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
       </div>
       <div class="muted" ng-if="!s.run.canStart">Drive into the green start checkpoint and stop, then press Start.</div>
       <div ng-if="s.run.canStart">In the start checkpoint. Press Start when you're ready.</div>
@@ -153,8 +170,9 @@
       <div class="muted" style="text-align: center">Leaving the start checkpoint now is a false start</div>
     </div>
 
-    <div ng-if="s.run.state === 'running' || s.run.state === 'finished'">
-      <div class="big">{{ fmtTime(s.run.time) }}</div>
+    <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
+         style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+      <div class="big">{{ fmtTenths(s.run.time) }}</div>
       <!-- Running: passed checkpoints (sprint: split since GO, delta on the best
            run) or sectors (circuit, hot lapping: sector time, lap time so far,
            delta of that on the best at the same point in any earlier lap this
@@ -200,9 +218,6 @@
           <tr ng-if="!s.run.result.lapTimes.length"><td class="muted">No laps completed</td><td></td><td></td></tr>
         </table>
       </div>
-      <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
-      <button ng-if="s.run.state === 'running' && isCircuit()" class="primary" ng-click="stop()">Stop</button>
-      <button ng-if="s.run.state === 'finished'" class="primary" ng-click="restart()">Restart</button>
     </div>
 
     <div ng-if="s.run.state === 'cancelled'">
@@ -210,6 +225,17 @@
     </div>
 
     <div class="msg" ng-if="s.message && s.run.state !== 'running'">{{ s.message }}</div>
-    <div style="margin-top: 6px"><button ng-click="close()">Close route</button></div>
+    </div>
+    <div class="ett-foot">
+      <span class="left">
+        <button class="primary" ng-if="s.run.state === 'approach'" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
+        <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
+        <button class="primary" ng-if="s.run.state === 'finished'" ng-click="restart()">Restart</button>
+      </span>
+      <span>
+        <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
+        <button ng-click="close()">Close route</button>
+      </span>
+    </div>
   </div>
 </div>

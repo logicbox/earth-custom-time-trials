@@ -151,17 +151,36 @@ angular.module('beamng.apps')
       }
       scope.isLapRecord = function () { return !!(scope.s.run && scope.s.run.isLapPB) }
 
-      // keep the newest rows, at the top of the list, in view
+      // keep the newest rows, at the top of the list, in view, unless the
+      // player has scrolled down to look at earlier times
       scope.$watch(function () {
         var rows = scope.s.run && scope.s.run.rows
         return rows ? rows.length : 0
       }, function () {
-        // after the new row is rendered
+        var el = element[0].querySelector('.ett-rows')
+        var atTop = !el || el.scrollTop < 4
+        var oldHeight = el ? el.scrollHeight : 0
+        // after the new row is rendered: stay at the top, or keep the rows the
+        // player scrolled to where they were (the new one went in above them)
         setTimeout(function () {
-          var el = element[0].querySelector('.ett-rows')
-          if (el) el.scrollTop = 0
+          var el2 = element[0].querySelector('.ett-rows')
+          if (!el2) return
+          if (atTop) el2.scrollTop = 0
+          else el2.scrollTop += el2.scrollHeight - oldHeight
         }, 0)
       })
+      // The big timer: tenths of a second, cut off (not rounded), so it reads
+      // the same as the clock it follows: 00:59.99 shows as 00:59.9.
+      scope.fmtTenths = function (t) {
+        if (t === undefined || t === null) return '--:--.-'
+        var neg = t < 0
+        var tenths = Math.floor(Math.abs(t) * 10 + 1e-6)
+        var m = Math.floor(tenths / 600)
+        var ss = ((tenths % 600) / 10).toFixed(1)
+        if (ss.length < 4) ss = '0' + ss
+        return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
+      }
+
       scope.fmtDelta = function (d) {
         if (d === undefined || d === null) return ''
         return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)

@@ -105,8 +105,9 @@ hardcodes metric or imperial, and has no units setting of its own. If
 
 A UI app with:
 
-- running time (mm:ss.mmm): for a sprint the time since GO, for a circuit
-  the current lap's time
+- the main time, large (mm:ss.t: tenths only, cut off rather than rounded,
+  to keep the updates light; the list below shows milliseconds): for a
+  sprint the time since GO, for a circuit the current lap's time
 - `Checkpoint n / N` (sprints) or `Lap l Sector n / N` (circuits): the
   number of the checkpoint being driven towards, matching its in-world label.
   A sprint with a start, one checkpoint and a finish shows 1/2 from GO, then
@@ -124,9 +125,14 @@ A UI app with:
   lap time so far is the completed lap's time, shown in bold with the row's
   label; the fastest lap
   so far this run is green there, or purple if it beats the lap record as it
-  stood when the run began (a first ever record too). The list scrolls and
-  keeps the top, the newest rows, in view
+  stood when the run began (a first ever record too). The list fills the
+  space the app has and scrolls back to earlier times; a new row keeps the
+  top in view, unless the player has scrolled down, when the rows they're
+  looking at stay put
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
+- buttons in a footer that stays at the bottom of the app however it's sized:
+  the orange actions (New route, Start, Stop, Restart, Save) on the left;
+  Close route, Cancel, Abort and Refresh on the right
 - create new route button
 - load route button / list of recent routes
 
