@@ -246,6 +246,10 @@
       <div class="msg">Run cancelled: {{ cancelText[s.run.cancelReason] || s.run.cancelReason }}</div>
     </div>
 
+    <!-- a car whose setup isn't a saved config: its times aren't recorded -->
+    <div class="muted" ng-if="s.run.unrecorded && (s.run.state === 'approach' || s.run.state === 'finished')">
+      Times aren't saved for this car: its setup isn't a saved config. Save it as a config to record times.
+    </div>
     <!-- (not while the run shows as cancelled: its own line says why) -->
     <div class="msg" ng-if="s.message && s.run.state !== 'running' && s.run.state !== 'cancelled'">{{ s.message }}</div>
     </div>

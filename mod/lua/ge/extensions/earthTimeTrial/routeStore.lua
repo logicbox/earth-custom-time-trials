@@ -154,20 +154,34 @@ function M.bestFor(routeId, vehicle)
   return M.loadTimes(routeId).best[vehicle]
 end
 
+-- The key records are kept under for a car: its model and config, from the
+-- config it was spawned from ("vehicles/bastion/sport_gt_A.pc" ->
+-- "bastion/sport_gt_A"), so different configs of a model, and same-named
+-- configs of different models, keep separate records. nil when the car's
+-- setup isn't a saved config (parts changed and not saved): no record then.
+function M.vehicleKey(partConfig)
+  if type(partConfig) ~= 'string' then return nil end
+  local model, config = partConfig:match('vehicles/([^/]+)/([^/]+)%.pc$')
+  if not model or config == '' then return nil end
+  return model .. '/' .. config
+end
+
 local function addHistory(times, entry)
   table.insert(times.history, 1, entry)
   while #times.history > M.HISTORY_CAP do table.remove(times.history) end
 end
 
 -- Pure: add a finished sprint to a times table.
--- run: { vehicle, config, total, splits, date }. Returns isPB, previousBest.
+-- run: { vehicle (vehicleKey), name (readable), config, total, splits, date }.
+-- Returns isPB, previousBest.
 function M.applyRun(times, run)
   local prev = times.best[run.vehicle]
   local isPB = (prev == nil) or (run.total < prev.total)
   if isPB then
-    times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config }
+    times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config,
+                                name = run.name }
   end
-  addHistory(times, { vehicle = run.vehicle, total = run.total, date = run.date })
+  addHistory(times, { vehicle = run.vehicle, name = run.name, total = run.total, date = run.date })
   return isPB, prev
 end
 
@@ -179,17 +193,18 @@ function M.lapRecord(times, vehicle)
 end
 
 -- Pure: add one completed hot lap (circuits) to a times table, as it's
--- finished. lap: { vehicle, config, time, date }. History gets a { vehicle,
--- lap, date } entry; the vehicle's lap record (times.bestLap[vehicle]) is
--- replaced if it's faster. Returns isLapRecord, previousRecord.
+-- finished. lap: { vehicle (vehicleKey), name, config, time, date }. History
+-- gets a { vehicle, name, lap, date } entry; the vehicle's lap record
+-- (times.bestLap[vehicle]) is replaced if it's faster. Returns isLapRecord,
+-- previousRecord.
 function M.applyLap(times, lap)
   local prev = M.lapRecord(times, lap.vehicle)
   local isRecord = (prev == nil) or (lap.time < prev.time)
   if isRecord then
     if type(times.bestLap) ~= 'table' then times.bestLap = {} end
-    times.bestLap[lap.vehicle] = { time = lap.time, date = lap.date, config = lap.config }
+    times.bestLap[lap.vehicle] = { time = lap.time, date = lap.date, config = lap.config, name = lap.name }
   end
-  addHistory(times, { vehicle = lap.vehicle, lap = lap.time, date = lap.date })
+  addHistory(times, { vehicle = lap.vehicle, name = lap.name, lap = lap.time, date = lap.date })
   return isRecord, prev
 end
 

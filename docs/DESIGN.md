@@ -352,7 +352,8 @@ Times file:
   "format": 1,
   "routeId": "3f1c9a2e",
   "best": {
-    "<vehicle model>": {
+    "sunburst2/rally": {
+      "name": "Hirochi Sunburst Rally",
       "total": 182.437,
       "splits": [31.20, 77.91, 140.03, 182.437],
       "date": "2026-11-19T16:20:00Z",
@@ -360,23 +361,34 @@ Times file:
     }
   },
   "bestLap": {
-    "<vehicle model>": { "time": 59.402, "date": "2026-11-19T16:20:00Z", "config": "..." }
+    "sunburst2/rally": { "name": "Hirochi Sunburst Rally", "time": 59.402, "date": "2026-11-19T16:20:00Z", "config": "..." }
   },
   "history": [
-    { "vehicle": "...", "total": 190.112, "date": "..." },
-    { "vehicle": "...", "lap": 59.402, "date": "..." }
+    { "vehicle": "sunburst2/rally", "name": "...", "total": 190.112, "date": "..." },
+    { "vehicle": "sunburst2/rally", "name": "...", "lap": 59.402, "date": "..." }
   ]
 }
 ```
 
-Bests are per vehicle model, since comparing a pickup with a race car isn't
-useful. History is capped (last 50 runs) so the file stays small.
+Records are per car: the model and config it was spawned from, taken from its
+config path (`vehicles/bastion/sport_gt_A.pc` is `bastion/sport_gt_A`), so
+different configs of a model, and same-named configs of different models,
+keep separate records; comparing a pickup with a race car isn't useful. Each
+record and history entry also keeps a readable `name` from the game's vehicle
+info (`core_vehicles.getVehicleDetails`: the config's `Name`, e.g. "Bastion
+Sport GT (A)", else the model's). A car whose parts were changed and not saved
+as a config has no config path: its times aren't recorded, and the app says
+so while approaching the start and at the finish. The car is read again at GO
+(and after a reset or a vehicle change), so a setup changed before Start
+counts. (Files from before used the model alone, e.g. `bastion`; those
+records are simply not found now.) History is capped (last 50 runs) so the
+file stays small.
 
-`best` is for sprints: the best run per vehicle model. `bestLap` is for
-circuits: the lap record per vehicle model. Circuits have no best total.
-Each hot lap is saved the moment it's completed: a `{ vehicle, lap, date }`
-history entry, and the lap record if it's faster. A finished sprint adds a
-`{ vehicle, total, date }` entry.
+`best` is for sprints: the best run per car. `bestLap` is for circuits: the
+lap record per car. Circuits have no best total. Each hot lap is saved the
+moment it's completed: a `{ vehicle, name, lap, date }` history entry, and
+the lap record if it's faster. A finished sprint adds a
+`{ vehicle, name, total, date }` entry.
 
 ## 6. Core logic
 

@@ -58,15 +58,38 @@ local function playerVehicle()
   return be_ and be_:getPlayerVehicle(0)
 end
 
-local function vehicleModel(veh)
-  if not veh then return nil end
-  local ok, model = pcall(function() return veh:getJBeamFilename() end)
-  return ok and model or nil
-end
-
 local function vehicleConfig(veh)
   local ok, cfg = pcall(function() return veh.partConfig end)
   return ok and cfg or nil
+end
+
+-- The car's record key (routeStore.vehicleKey: "bastion/sport_gt_A") and a
+-- readable name ("Bastion Sport GT (A)", from the game's vehicle info), or
+-- nil when its setup isn't a saved config: no times are recorded then.
+local function vehicleIdentity(veh)
+  if not veh then return nil end
+  local cfg = vehicleConfig(veh)
+  local key = routeStore.vehicleKey(cfg)
+  if not key then return nil end
+  local name
+  local cv = rawget(_G, 'core_vehicles')
+  if cv and cv.getVehicleDetails then
+    local ok, d = pcall(function() return cv.getVehicleDetails(veh:getID()) end)
+    if ok and type(d) == 'table' then
+      local c, m = d.configs, d.model
+      name = (type(c) == 'table' and type(c.Name) == 'string' and c.Name)
+        or (type(m) == 'table' and type(m.Name) == 'string' and m.Name) or nil
+    end
+  end
+  return { key = key, name = name or key, config = cfg }
+end
+
+-- Read which car is driving (and its records) again.
+local function refreshVehicle()
+  local id = vehicleIdentity(playerVehicle())
+  st.vehicle = id and id.key or nil
+  st.vehicleName = id and id.name or nil
+  st.vehicleConfig = id and id.config or nil
 end
 
 local function carState(veh)
@@ -134,7 +157,9 @@ local function buildState()
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
     s.run = st.session:snapshot()
-    s.run.vehicle = st.vehicle
+    s.run.vehicle = st.vehicleName
+    -- a setup that isn't a saved config: its times aren't recorded
+    s.run.unrecorded = st.vehicle == nil
     -- once finished: whether it set a record, and the record it was up against
     -- (sprint: isPB, best = the previous best run; circuit: isLapPB, bestLap =
     -- this run's fastest lap, prevBestLap = the lap record when the run began)
@@ -437,8 +462,7 @@ local function clearRunGps()
 end
 
 local function startSession(route)
-  local veh = playerVehicle()
-  st.vehicle = vehicleModel(veh)
+  refreshVehicle()
   local best = st.vehicle and routeStore.bestFor(route.id, st.vehicle)
   st.route = route
   st.lastResult = nil
@@ -537,15 +561,19 @@ local function onFinished()
     -- the run's best lap is a record if it beat the record as it stood when
     -- the run began (a first lap ever is one too, with nothing to compare)
     local rec = st.lapRecord
-    local isLapPB = res.bestLap ~= nil and (rec == nil or res.bestLap < rec.time)
+    local isLapPB = st.vehicle ~= nil and res.bestLap ~= nil and (rec == nil or res.bestLap < rec.time)
     st.lastResult = { isLapPB = isLapPB, prevBestLap = rec, bestLap = res.bestLap }
     return
   end
-  local veh = playerVehicle()
-  local model = vehicleModel(veh) or st.vehicle or 'unknown'
+  if not st.vehicle then
+    -- not a saved config: nothing recorded, and no record to compare with
+    st.lastResult = {}
+    return
+  end
   local isPB, prev = routeStore.recordRun(st.route.id, {
-    vehicle = model,
-    config = vehicleConfig(veh),
+    vehicle = st.vehicle,
+    name = st.vehicleName,
+    config = st.vehicleConfig,
     total = res.total,
     splits = res.splits,
     date = routeStore.isoNow(),
@@ -560,10 +588,10 @@ end
 -- A hot lap done (circuits): save it now, so a crash or quitting loses at
 -- most the lap in progress.
 local function onLap(e)
-  local veh = playerVehicle()
-  local model = vehicleModel(veh) or st.vehicle or 'unknown'
+  if not st.vehicle then return end   -- not a saved config: not recorded
   routeStore.recordLap(st.route.id, {
-    vehicle = model, config = vehicleConfig(veh), time = e.time, date = routeStore.isoNow(),
+    vehicle = st.vehicle, name = st.vehicleName, config = st.vehicleConfig,
+    time = e.time, date = routeStore.isoNow(),
   })
 end
 
@@ -591,6 +619,12 @@ local function handleEvents()
       gpsToNextCheckpoint()
     elseif e.event == 'go' then
       st.message = nil
+      -- the car as it is now (its setup may have changed since the route
+      -- was loaded), and the records it's up against
+      refreshVehicle()
+      if st.route.type ~= 'circuit' then
+        st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle) or nil
+      end
       -- circuits: what a record lap this run has to beat
       if st.route.type == 'circuit' then
         st.lapRecord = st.vehicle and routeStore.lapRecordFor(st.route.id, st.vehicle) or nil
@@ -714,6 +748,8 @@ function M.onVehicleResetted(vehId)
     st.session:onReset()
     st.session:cancel('reset')
     handleEvents()
+    refreshVehicle()   -- (changing parts resets the car)
+    pushState()
   end
 end
 
@@ -721,9 +757,8 @@ function M.onVehicleSwitched(_oldId, _newId, _player)
   if st.session then
     st.session:cancel('vehicle')
     handleEvents()
-    -- bests are per vehicle model: compare against the new car's from now on
-    local veh = playerVehicle()
-    st.vehicle = vehicleModel(veh)
+    -- records are per car (model and config): the new car's from now on
+    refreshVehicle()
     st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle)
   end
 end
