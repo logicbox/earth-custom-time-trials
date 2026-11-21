@@ -405,8 +405,9 @@ local function turnToStart()
   local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
   local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
   if dir then faceDir(dir) end
+  -- no message: the car is in the start now, and the app's own hint says
+  -- what to do next
   st.message = nil
-  notify('Drive into the start checkpoint, stop and press Start', 4)
   pushState()
 end
 

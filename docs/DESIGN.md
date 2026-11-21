@@ -521,7 +521,9 @@ the car's heading when the start was added; 0, north, if missing):
    origin).
 2. Turn the car where it stands, the way BeamNG.Earth sets the car down after
    its own teleport (`spawn.safeTeleport` with `quatFromDir`).
-3. Tell the player to drive into the start.
+
+No message follows: the car is in the start, and the app's own hint says what
+to do next.
 
 Earlier versions worked the direction out instead: from the GPS route's
 departure direction (it usually faced the wrong way in game), then from the
