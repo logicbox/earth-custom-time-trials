@@ -413,15 +413,6 @@ local function finishOrient(result)
   faceDir(dir)
   st.facingCheck = { wait = 1.0, wanted = compassOf(car, dir), why = why }
   logm('I', string.format('Turning the car: %s, %s degrees', why, tostring(st.facingCheck.wanted)))
-  -- TEMPORARY: save the heading the car was turned to as the start's, to set
-  -- headings on existing test routes. Remove once they have them.
-  local h = st.facingCheck.wanted and routeStore.normalHeading(math.floor(st.facingCheck.wanted * 10 + 0.5) / 10)
-  if h then
-    route.checkpoints[1].heading = h
-    local ok, err = routeStore.saveRoute(route)
-    logm('I', string.format('TEMPORARY: start heading of %s set to %.1f degrees%s', route.name, h,
-      ok and '' or (' (not saved: ' .. tostring(err) .. ')')))
-  end
 end
 
 -- A moment after turning: log what was wanted and what the car reports, and
