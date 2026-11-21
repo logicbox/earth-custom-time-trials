@@ -15,7 +15,6 @@ local routeStore = require('earthTimeTrial/routeStore')
 local recorderMod = require('earthTimeTrial/recorder')
 local sessionMod = require('earthTimeTrial/session')
 local heights = require('earthTimeTrial/heights')
-local orient = require('earthTimeTrial/orient')
 local renderer = require('earthTimeTrial/renderer')
 local version = require('earthTimeTrial/version')
 
@@ -32,9 +31,8 @@ local st = {
   route = nil,
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
-  graphSerial = nil,   -- the road graph's build serial just before "Teleport to start"
-  orient = nil,        -- waiting to turn the car after it (orient.lua)
-  facingCheck = nil,   -- checking which way the car ended up: {wait, wanted, why}
+  turnPending = false, -- turn the car to the start's heading once the world is ready
+  facingCheck = nil,   -- checking which way the car ended up: {wait, wanted}
   message = nil,
   lastResult = nil,
   uiTimer = 0,
@@ -310,61 +308,10 @@ end
 -- Running -------------------------------------------------------------------------
 
 -- Turning the car after "Teleport to start" -------------------------------------
--- Wait for the game's road graph of the new place, then turn the car along
--- the road towards the first checkpoint, or the start -> checkpoint 1
--- direction where that's doubtful (orient.lua). A moment later it logs which
+-- Once the world is ready, turn the car to the start's heading (checkpoint
+-- 0's; 0, north, if the route doesn't set one). A moment later it logs which
 -- way it meant to face and which way the car reports (beamng.log only), so it
 -- can be checked if it goes wrong.
-
-local FACING_TEXT = {
-  road = 'along the road',
-  offRoad = 'start to checkpoint 1 (not on a road)',
-  junction = 'start to checkpoint 1 (junction)',
-  noGraph = 'start to checkpoint 1 (no road map yet)',
-}
-
-local function mapModule() return rawget(_G, 'map') end
-
-local function graphSerial()
-  local m = mapModule()
-  if not m or not m.getMap then return nil end
-  local ok, g = pcall(m.getMap)
-  return ok and type(g) == 'table' and g.buildSerial or nil
-end
-
--- The game's AI road graph, as orient.lua wants it.
-local function roadGraph()
-  local m, vec3_ = mapModule(), rawget(_G, 'vec3')
-  if not m or not vec3_ then return nil end
-  local function nodes()
-    local ok, g = pcall(m.getMap)
-    return ok and type(g) == 'table' and g.nodes or {}
-  end
-  return {
-    closestRoad = function(p, r)
-      local ok, a, b, d = pcall(m.findClosestRoad, vec3_(p.x, p.y, p.z or 0), r)
-      if ok then return a, b, d end
-    end,
-    node = function(id)
-      local n = nodes()[id]
-      if not n or not n.pos then return nil end
-      return { pos = { x = n.pos.x, y = n.pos.y, z = n.pos.z }, radius = n.radius }
-    end,
-    linkCount = function(id)
-      local ok, c = pcall(m.getNodeLinkCount, id)
-      return ok and c or 0
-    end,
-    path = function(a, b) return m.getPath(a, b, nil, 1e4) end,
-  }
-end
-
--- Compass heading (degrees from true north) of a game direction at a point.
-local function compassOf(p, dir)
-  local lat1, lon1 = geo.toGeo(p)
-  local lat2, lon2 = geo.toGeo({ x = p.x + dir.x * 10, y = p.y + dir.y * 10, z = p.z })
-  if not lat1 or not lat2 then return nil end
-  return geo.bearing(lat1, lon1, lat2, lon2)
-end
 
 -- Turn the player's car to a game direction where it stands, the way
 -- BeamNG.Earth sets the car down after its own teleport.
@@ -381,38 +328,30 @@ local function faceDir(dir)
   return ok
 end
 
-local function cancelOrient()
-  st.orient, st.facingCheck = nil, nil
+local function cancelTurn()
+  st.turnPending, st.facingCheck = false, nil
 end
 
-local function startOrient()
+local function startTurn()
   if not st.route then return end
-  st.orient = orient.newJob(st.graphSerial)
-  st.facingCheck = nil
-  st.message = 'Turning the car to face the road...'
+  st.turnPending, st.facingCheck = true, nil
+  st.message = "Turning the car to the start's heading..."
   pushState()
 end
 
-local function finishOrient(result)
-  st.orient = nil
-  local veh = playerVehicle()
+local function turnToStart()
+  st.turnPending = false
   local route = st.route
-  if not veh or not route then return end
-  local p = veh:getPosition()
-  local car = { x = p.x, y = p.y, z = p.z }
-  local c0, c1 = route.checkpoints[1], route.checkpoints[2]
-  local start = geo.toGame(c0.lat, c0.lon, c0.alt or 0)
-  local cp1 = geo.toGame(c1.lat, c1.lon, c1.alt or 0)
-  if not start or not cp1 then return end
-  local dir, why
-  if result == 'rebuilt' then
-    local graph = roadGraph()
-    if graph then dir, why = orient.choose(graph, car, start, cp1) end
+  local pose = geo.pose()
+  if not route or not pose or not pose.lat or pose.camera then
+    st.message = nil
+    return
   end
-  if not dir then dir, why = orient.fallback(car, start, cp1), 'noGraph' end
-  faceDir(dir)
-  st.facingCheck = { wait = 1.0, wanted = compassOf(car, dir), why = why }
-  logm('I', string.format('Turning the car: %s, %s degrees', why, tostring(st.facingCheck.wanted)))
+  local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
+  local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
+  if dir then faceDir(dir) end
+  st.facingCheck = { wait = 1.0, wanted = heading }
+  logm('I', string.format("Turning the car to the start's heading, %.1f degrees", heading))
 end
 
 -- A moment after turning: log what was wanted and what the car reports, and
@@ -422,9 +361,7 @@ local function reportFacing()
   st.facingCheck = nil
   local pose = geo.pose()
   local got = pose and pose.heading
-  logm('I', string.format('Facing %s: wanted %s, car %s',
-    FACING_TEXT[c.why] or c.why,
-    c.wanted and string.format('%.0f deg', c.wanted) or '?',
+  logm('I', string.format("Facing the start's heading: wanted %.0f deg, car %s", c.wanted,
     got and string.format('%.0f deg', got) or '?'))
   st.message = nil
   notify('Drive into the start checkpoint, stop and press Start', 4)
@@ -451,13 +388,13 @@ function M.loadRoute(id)
   end
   st.recorder = nil
   st.message = nil
-  cancelOrient()
+  cancelTurn()
   startSession(route)
   pushState()
 end
 
 function M.closeRoute()
-  cancelOrient()
+  cancelTurn()
   st.session, st.route, st.lastResult = nil, nil, nil
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
@@ -476,14 +413,10 @@ end
 
 function M.teleportToStart()
   if not st.route then return end
-  cancelOrient()
-  -- the road graph's serial before the teleport: its graph of the new place
-  -- has a new one (until then it's still the old place's)
-  local serial = graphSerial()
+  cancelTurn()
   local g = st.route.checkpoints[1]
   local ok, why = geo.teleport(g.lat, g.lon, st.route.name .. ' (start)')
   if ok then
-    st.graphSerial = serial
     st.pendingTeleport = true
     st.message = 'Teleporting to the start...'
   else
@@ -611,10 +544,9 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
 
   if st.mode ~= 'run' or not st.session then return end
 
-  -- after "Teleport to start": wait for the road graph, turn the car, report
-  if st.orient and geo.ready() then
-    local result = orient.step(st.orient, dtReal, graphSerial())
-    if result then finishOrient(result) end
+  -- after "Teleport to start": turn the car to the start's heading, then report
+  if st.turnPending and geo.ready() then
+    turnToStart()
   elseif st.facingCheck then
     st.facingCheck.wait = st.facingCheck.wait - dtReal
     if st.facingCheck.wait <= 0 then reportFacing() end
@@ -657,7 +589,7 @@ end
 function M.onBeamNGEarthWorldReady(_info)
   if st.pendingTeleport then
     st.pendingTeleport = false
-    if st.session then startOrient() end
+    if st.session then startTurn() end
     pushState()
   end
 end

@@ -38,6 +38,15 @@ function M.bearing(lat1, lon1, lat2, lon2)
   return (deg(atan2(y, x)) + 360) % 360
 end
 
+-- The point `dist` metres from (lat, lon) along `bearingDeg`.
+function M.destination(lat, lon, bearingDeg, dist)
+  local p1, l1, b = rad(lat), rad(lon), rad(bearingDeg)
+  local d = dist / R
+  local p2 = asin(sin(p1) * cos(d) + cos(p1) * sin(d) * cos(b))
+  local l2 = l1 + atan2(sin(b) * sin(d) * cos(p1), cos(d) - sin(p1) * sin(p2))
+  return deg(p2), ((deg(l2) + 540) % 360) - 180
+end
+
 local COMPASS = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
 -- 'N', 'NE', ... for a bearing in degrees.
 function M.compass(bearingDeg)
@@ -138,6 +147,21 @@ function M.originEpoch() return epoch end
 
 -- Called by the extension from onBeamNGEarthRebased.
 function M.onRebased(_info) epoch = epoch + 1 end
+
+-- Unit horizontal direction in game space for a compass heading at a point
+-- (for turning the car). Converts the point and a point 10 m along the
+-- heading, so it allows for the small angle between true north and the
+-- game's north away from the origin. nil before the world is there.
+function M.headingToGame(lat, lon, alt, headingDeg)
+  local a = M.toGame(lat, lon, alt)
+  local lat2, lon2 = M.destination(lat, lon, headingDeg or 0, 10)
+  local b = M.toGame(lat2, lon2, alt)
+  if not a or not b then return nil end
+  local dx, dy = b.x - a.x, b.y - a.y
+  local len = sqrt(dx * dx + dy * dy)
+  if len < 1e-6 then return nil end
+  return { x = dx / len, y = dy / len, z = 0 }
+end
 
 -- Pass-throughs, each nil-safe.
 function M.pose() local a = api(); return a and a.pose() end

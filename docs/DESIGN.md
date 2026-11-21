@@ -157,8 +157,7 @@ Until then it's drawn at the car's height and counts at any height.
 2. If you're far from the start, the app says how far and in which direction,
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
-   car is turned to face along the road towards the first checkpoint, or the
-   start-to-checkpoint-1 direction off the road (section 6.7).
+   car is turned to the start's heading (section 6.7).
 3. Drive into the start checkpoint and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. The app's **Start** button is enabled only while the car is
@@ -210,7 +209,6 @@ back to it, and later checkpoints don't count until it's passed.
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
-│    ├── orient         which way to face after a teleport       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -286,10 +284,10 @@ Route file:
   count comes from `laps`.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
-  (not including) 360; 0 if missing. Every checkpoint has one, but for now
-  only the start's is meant to be used, and nothing acts on it yet. Values
-  outside the range are wrapped into it (360 reads as 0, -10 as 350); one
-  that isn't a number makes the route invalid.
+  (not including) 360; 0 if missing. Every checkpoint has one, but only the
+  start's is used: after **Teleport to start** the car is turned to face it
+  (section 6.7). Values outside the range are wrapped into it (360 reads as
+  0, -10 as 350); one that isn't a number makes the route invalid.
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
   the car comes near and its altitude is measured (section 6.6).
 - `format` lets us migrate old files later.
@@ -445,37 +443,28 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
-### 6.7 Facing the road after a teleport
+### 6.7 Facing the start's heading after a teleport
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
-start** the mod turns the car itself, using the game's AI road graph (`map`):
+start**, once `onBeamNGEarthWorldReady` says the world is there and it's
+ready, the mod turns the car itself to the start's `heading` (checkpoint 0's;
+0, north, if the route doesn't set one):
 
-1. Just before the teleport, note the graph's build serial
-   (`map.getMap().buildSerial`). Right after a teleport the graph is still
-   the old place's, and since BeamNG.Earth keeps the car near the game's
-   origin its old roads can look as if they're under the car.
-2. Once `onBeamNGEarthWorldReady` says the world is there, wait for the graph
-   to be rebuilt (a new serial), up to 15 s.
-3. Find the road under the car (`map.findClosestRoad`). It's on the road if
-   it's within the road's half width plus 1.5 m of the centre line.
-   - On a road: face along it, towards the end with the shorter graph path
-     to the first checkpoint (`map.getPath`). If that checkpoint isn't in the
-     graph yet, the way along the road nearer the start-to-checkpoint-1
-     direction.
-   - Not on a road, a junction (a node with more than two roads) within
-     15 m, or no rebuilt graph in time: face the direction from the start
-     (checkpoint 0) to checkpoint 1.
-4. Turn the car where it stands, the way BeamNG.Earth sets the car down after
+1. Convert the heading to a direction in game space at the car (by converting
+   the car's position and a point 10 m along the heading, which allows for
+   the small angle between true north and the game's north away from the
+   origin).
+2. Turn the car where it stands, the way BeamNG.Earth sets the car down after
    its own teleport (`spawn.safeTeleport` with `quatFromDir`).
-5. A second later, log (to `beamng.log` only, tagged `earthTimeTrial`) which
-   way it meant to face, why, and which way the car reports, so it can be
-   checked if it goes wrong. Then tell the player to drive into the start.
+3. A second later, log (to `beamng.log` only, tagged `earthTimeTrial`) the
+   heading wanted and the one the car reports, so it can be checked if it goes
+   wrong. Then tell the player to drive into the start.
 
-At a crossroads the road's direction is ambiguous, so the car faces the
-start-to-checkpoint-1 direction instead (checked in game).
-
-An earlier attempt used the GPS route's departure direction (branch
-`claude/teleport-facing-road`); in game it usually faced the wrong way.
+Earlier versions worked the direction out instead: from the GPS route's
+departure direction (it usually faced the wrong way in game), then from the
+game's AI road graph, facing along the road towards the first checkpoint or
+the start-to-checkpoint-1 direction where the road was ambiguous. A heading
+saved with the route replaced both.
 
 ## 7. Settings
 
@@ -495,7 +484,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  orient.lua  renderer.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -503,7 +492,6 @@ earth-time-trial/
   tests/                                # plain Lua, run outside the game
     checkpointDetector_spec.lua
     heights_spec.lua
-    orient_spec.lua
     session_spec.lua
     geo_spec.lua
   tools/
