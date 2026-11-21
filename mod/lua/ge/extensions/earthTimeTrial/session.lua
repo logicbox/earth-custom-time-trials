@@ -46,15 +46,13 @@ Session.__index = Session
 local function copy(p) return { x = p.x, y = p.y, z = p.z } end
 
 -- The order checkpoints are passed in after GO, as 1-based checkpoint indices.
--- Sprint: 2..N. Circuit: (2..N, 1) once per lap.
+-- Sprint: 2..N. Circuit: one lap, 2..N then 1, repeated until Stop (hot
+-- lapping: there is no lap count).
 function M.sequence(route)
   local n = #route.checkpoints
   local seq = {}
-  local laps = (route.type == 'circuit') and math.max(1, route.laps or 1) or 1
-  for _ = 1, laps do
-    for i = 2, n do seq[#seq + 1] = i end
-    if route.type == 'circuit' then seq[#seq + 1] = 1 end
-  end
+  for i = 2, n do seq[#seq + 1] = i end
+  if route.type == 'circuit' then seq[#seq + 1] = 1 end
   return seq
 end
 
@@ -70,8 +68,9 @@ function M.new(route, geo, opts)
   for k, v in pairs(M.defaults) do self.opts[k] = v end
   for k, v in pairs(opts or {}) do self.opts[k] = v end
   self.best = self.opts.best
+  self.circuit = route.type == 'circuit'
   self.seq = M.sequence(route)
-  self.perLap = (route.type == 'circuit') and #route.checkpoints or #self.seq
+  self.perLap = #self.seq
   self.events = {}
   self.cache, self.cacheEpoch = {}, nil
   self:_toApproach()
@@ -99,6 +98,18 @@ function Session:_resetRun()
   self.result = nil
   self.cancelReason = nil
   self.canStart = false
+  -- hot lapping (circuits)
+  self.lapStart = 0       -- clock when the current lap began
+  self.lapTimes = {}      -- completed laps this run
+  self.curLap = {}        -- this lap's time so far at each sector (1..perLap)
+  self.bestAt = {}        -- best lap time so far at each sector, over completed laps
+  self.rows = {}          -- the HUD's rows, made as each checkpoint is passed
+end
+
+-- The checkpoint index to pass at step k (circuits go round and round).
+function Session:target(k)
+  if self.circuit then return self.seq[(k - 1) % self.perLap + 1] end
+  return self.seq[k]
 end
 
 function Session:_toApproach()
@@ -136,7 +147,7 @@ function Session:invalidate() self.cache = {} end
 
 -- Index of the next checkpoint the car must pass (APPROACH/STAGED: the start).
 function Session:nextCheckpointIndex()
-  if self.state == S.RUNNING then return self.seq[self.step] end
+  if self.state == S.RUNNING then return self:target(self.step) end
   if self.state == S.APPROACH or self.state == S.STAGED then return 1 end
 end
 
@@ -147,15 +158,15 @@ function Session:upcoming(n)
     out[1] = 1
     if n > 1 and self.seq[1] then out[2] = self.seq[1] end
   elseif self.state == S.RUNNING then
-    for k = self.step, math.min(#self.seq, self.step + n - 1) do out[#out + 1] = self.seq[k] end
+    local last = self.circuit and (self.step + n - 1) or math.min(#self.seq, self.step + n - 1)
+    for k = self.step, last do out[#out + 1] = self:target(k) end
   end
   return out
 end
 
 function Session:lap()
-  if self.route.type ~= 'circuit' then return 1 end
-  local done = math.min(self.step - 1, #self.seq - 1)
-  return math.floor(done / self.perLap) + 1
+  if not self.circuit then return 1 end
+  return math.floor((self.step - 1) / self.perLap) + 1
 end
 
 -- input: { pos = {x,y,z}, speed = m/s, dt = sim step s, dtReal = real step s,
@@ -229,7 +240,7 @@ function Session:update(input)
     if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
 
   elseif st == S.RUNNING then
-    local ci = self.seq[self.step]
+    local ci = self:target(self.step)
     local checkpoint = self:checkpointFrame(ci)
     if checkpoint then
       -- any part of the car counts (the start, while staging, needs its centre)
@@ -254,6 +265,7 @@ function Session:_passCheckpoint(t)
   local k = self.step
   self.splits[k] = t
   self.lastSplit = t
+  if self.circuit then return self:_passSector(k, t) end
   local b = self.best and self.best.splits and self.best.splits[k]
   self.lastDelta = b and (t - b) or nil
   self.step = k + 1
@@ -261,23 +273,61 @@ function Session:_passCheckpoint(t)
   if self.step > #self.seq then self:_finish(t) end
 end
 
+-- A circuit's checkpoint k passed at clock t. Its row: the sector's own time,
+-- the lap time so far, and the delta of that against the best lap time at the
+-- same point in any earlier lap this run. Crossing the line ends the lap.
+function Session:_passSector(k, t)
+  local n = (k - 1) % self.perLap + 1
+  local lapTime = t - self.lapStart
+  local best = self.bestAt[n]
+  local row = {
+    lap = math.floor((k - 1) / self.perLap) + 1,
+    n = n,
+    total = self.perLap,
+    time = t - (self.splits[k - 1] or 0),
+    lapTime = lapTime,
+    delta = best and (lapTime - best) or nil,
+  }
+  self.rows[#self.rows + 1] = row
+  self.curLap[n] = lapTime
+  self.lastDelta = row.delta
+  self.step = k + 1
+  self:_emit('split', { index = k, time = t, delta = row.delta, checkpoint = self:target(k) })
+  if n == self.perLap then
+    self.lapTimes[#self.lapTimes + 1] = lapTime
+    for i, v in pairs(self.curLap) do
+      if not self.bestAt[i] or v < self.bestAt[i] then self.bestAt[i] = v end
+    end
+    self.curLap = {}
+    self.lapStart = t
+    self:_emit('lap', { lap = #self.lapTimes, time = lapTime })
+  end
+end
+
+-- The Stop button (circuits): end the run, keeping the laps completed (each
+-- was already reported with a 'lap' event); a lap in progress is dropped.
+function Session:stop()
+  if not self.circuit or self.state ~= S.RUNNING then return false end
+  local laps, rows, bestLap = {}, {}, nil
+  for i, v in ipairs(self.lapTimes) do
+    laps[i] = v
+    if not bestLap or v < bestLap then bestLap = v end
+  end
+  for i, r in ipairs(self.rows) do rows[i] = r end
+  self.state = S.FINISHED
+  self.result = { lapTimes = laps, bestLap = bestLap, rows = rows }
+  self:_emit('finished', { circuit = true, laps = #laps, bestLap = bestLap })
+  return true
+end
+
 function Session:_finish(total)
   self.clock = total
   self.state = S.FINISHED
-  local lapTimes
-  if self.route.type == 'circuit' then
-    lapTimes = {}
-    local prev = 0
-    for k = self.perLap, #self.seq, self.perLap do
-      lapTimes[#lapTimes + 1] = self.splits[k] - prev
-      prev = self.splits[k]
-    end
-  end
   local splits = {}
   for k = 1, #self.splits do splits[k] = self.splits[k] end
   -- rows are frozen now: a new best replaces self.best straight after, and
   -- the finished display must still compare against the one it raced
-  self.result = { total = total, splits = splits, lapTimes = lapTimes, rows = self:passedRows() }
+  self.result = { total = total, splits = splits, rows = self:passedRows() }
   self:_emit('finished', { total = total })
 end
 
@@ -337,37 +387,32 @@ end
 -- to the finish. A circuit numbers each lap's stretches, the run back to the
 -- line being the last: start/finish, 1, 2 shows 1/3, 2/3, 3/3, then 1/3 again.
 function Session:progress()
-  local circuit = self.route.type == 'circuit'
-  local total = circuit and self.perLap or #self.seq
+  local total = self.perLap
+  if self.circuit then return ((self.step - 1) % self.perLap) + 1, total end
   local done = math.min(self.step - 1, #self.seq)
   if self.state == S.FINISHED then return total, total end
-  if circuit then return (done % self.perLap) + 1, total end
   return math.min(done + 1, total), total
 end
 
--- One row per checkpoint passed so far, for the HUD's list:
--- { lap, n, total, time, delta }. n / total numbers it like progress().
--- Sprint: time is the split (since GO), delta against the best run's split
--- at the same checkpoint. Circuit: time is the sector's own time, delta
--- against the same sector on the previous lap (none on lap 1).
+-- One row per checkpoint passed so far, for the HUD's list. n / total
+-- numbers it like progress().
+-- Sprint: { lap = 1, n, total, time = the split (since GO), delta against
+--   the best run's split at the same checkpoint }.
+-- Circuit: { lap, n, total, time = the sector's own time, lapTime = the lap
+--   time so far, delta = lapTime against the best at that point in any
+--   earlier lap this run (none until a lap is done) }.
 function Session:passedRows()
+  if self.circuit then
+    local rows = {}
+    for i, r in ipairs(self.rows) do rows[i] = r end
+    return rows
+  end
   local rows = {}
-  local circuit = self.route.type == 'circuit'
-  local total = circuit and self.perLap or #self.seq
   local best = self.best and self.best.splits
   for k = 1, #self.splits do
     local t = self.splits[k]
-    local row = { lap = 1, n = k, total = total }
-    if circuit then
-      local function sector(i) return self.splits[i] - (self.splits[i - 1] or 0) end
-      row.lap = math.floor((k - 1) / self.perLap) + 1
-      row.n = (k - 1) % self.perLap + 1
-      row.time = sector(k)
-      if k > self.perLap then row.delta = row.time - sector(k - self.perLap) end
-    else
-      row.time = t
-      if best and best[k] then row.delta = t - best[k] end
-    end
+    local row = { lap = 1, n = k, total = self.perLap, time = t }
+    if best and best[k] then row.delta = t - best[k] end
     rows[k] = row
   end
   return rows
@@ -375,9 +420,16 @@ end
 
 function Session:snapshot()
   local next, total = self:progress()
+  -- the big timer: hot lapping shows the current lap (the best lap once
+  -- stopped); a sprint, the time since GO
+  local time = self.clock
+  if self.circuit then
+    if self.state == S.FINISHED then time = self.result and self.result.bestLap
+    else time = self.clock - self.lapStart end
+  end
   return {
     state = self.state,
-    time = self.clock,
+    time = time,
     countdown = self.countdownLeft,
     canStart = self.canStart,
     step = self.step,
@@ -386,7 +438,7 @@ function Session:snapshot()
     total = total,
     rows = (self.state == S.FINISHED and self.result) and self.result.rows or self:passedRows(),
     lap = self:lap(),
-    laps = (self.route.type == 'circuit') and (self.route.laps or 1) or 1,
+    lapsDone = #self.lapTimes,
     lastSplit = self.lastSplit,
     lastDelta = self.lastDelta,
     cancelReason = self.cancelReason,

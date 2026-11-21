@@ -18,7 +18,7 @@ angular.module('beamng.apps')
 
       scope.s = { mode: 'unavailable' }
       scope.routes = []
-      scope.form = { name: '', circuit: false, laps: 3 }
+      scope.form = { name: '', circuit: false }
       scope.formSynced = false   // has the form been taken from the extension yet?
       scope.edit = { renameId: null, renameName: '', deleteId: null }
 
@@ -32,7 +32,7 @@ angular.module('beamng.apps')
             scope.formSynced = false
           } else if (!scope.formSynced) {
             var f = scope.s.recorder && scope.s.recorder.form
-            if (f) scope.form = { name: f.name || '', circuit: !!f.circuit, laps: f.laps || 3 }
+            if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
           }
         })
@@ -43,12 +43,12 @@ angular.module('beamng.apps')
 
       // Commands
       scope.newRoute = function () {
-        scope.form = { name: '', circuit: false, laps: 3 }
+        scope.form = { name: '', circuit: false }
         scope.formSynced = true
         call('newRoute')
       }
       scope.formChanged = function () {
-        call('setRouteForm', scope.form.name || '', !!scope.form.circuit, Number(scope.form.laps) || 1)
+        call('setRouteForm', scope.form.name || '', !!scope.form.circuit)
       }
       scope.cancelRecording = function () { call('cancelRecording') }
       scope.addFromCar = function () { call('addCheckpointFromCar') }
@@ -56,7 +56,7 @@ angular.module('beamng.apps')
       scope.undo = function () { call('undoCheckpoint') }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {
-        call('saveRoute', scope.form.name, !!scope.form.circuit, Number(scope.form.laps) || 1)
+        call('saveRoute', scope.form.name, !!scope.form.circuit)
       }
       scope.load = function (r) { call('loadRoute', r.id) }
       scope.close = function () { call('closeRoute') }
@@ -65,6 +65,7 @@ angular.module('beamng.apps')
       scope.start = function () { call('start') }
       scope.restart = function () { call('restart') }
       scope.abort = function () { call('abort') }
+      scope.stop = function () { call('stop') }
       scope.refresh = function () { call('requestRoutes') }
 
       scope.startRename = function (r) {
@@ -103,19 +104,14 @@ angular.module('beamng.apps')
 
       scope.isCircuit = function () { return !!(scope.s.route && scope.s.route.type === 'circuit') }
 
-      // Finished: the finish time against the previous best. A record (purple)
-      // is a new best, including a first run, which has no delta.
-      scope.totalDelta = function () {
-        var run = scope.s.run
-        if (!run || !run.result || !run.best || typeof run.best.total !== 'number') return null
-        return run.result.total - run.best.total
-      }
+      // Finished sprint: a record (purple) is a new best, including a first run,
+      // whose rows have no deltas.
       scope.isRecord = function () { return !!(scope.s.run && scope.s.run.isPB) }
 
-      // Finished circuit: each lap against the lap before (none on lap 1), and
-      // the run's best lap against the lap record, faster or slower. The first
-      // best lap saved (first run, or a times file from before best laps were
-      // saved) is a record with no delta.
+      // Stopped circuit: each lap against the lap before (none on lap 1), and
+      // the run's best lap against the lap record when the run began, faster or
+      // slower. The first lap record (first run, or a times file from before
+      // lap records were kept) is a record with no delta.
       scope.lapDelta = function (i) {
         var laps = scope.s.run && scope.s.run.result && scope.s.run.result.lapTimes
         if (!laps || i < 1) return null

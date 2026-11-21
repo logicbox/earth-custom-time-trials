@@ -154,39 +154,65 @@ function M.bestFor(routeId, vehicle)
   return M.loadTimes(routeId).best[vehicle]
 end
 
--- Pure: add a finished run to a times table.
--- run: { vehicle, config, total, splits, date, bestLap } (bestLap: the run's
--- fastest lap, circuits only). Returns isPB, previousBest, isLapPB,
--- previousBestLap. The fastest lap is kept apart from the best run
--- (times.bestLap[vehicle] = { time, date, config }), since it can come from a
--- slower run. Older files have no bestLap: that just means no previous one.
+local function addHistory(times, entry)
+  table.insert(times.history, 1, entry)
+  while #times.history > M.HISTORY_CAP do table.remove(times.history) end
+end
+
+-- Pure: add a finished sprint to a times table.
+-- run: { vehicle, config, total, splits, date }. Returns isPB, previousBest.
 function M.applyRun(times, run)
   local prev = times.best[run.vehicle]
   local isPB = (prev == nil) or (run.total < prev.total)
   if isPB then
     times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config }
   end
-  local isLapPB, prevLap = false, nil
-  if type(run.bestLap) == 'number' then
-    prevLap = type(times.bestLap) == 'table' and times.bestLap[run.vehicle] or nil
-    if type(prevLap) ~= 'table' or type(prevLap.time) ~= 'number' then prevLap = nil end
-    isLapPB = (prevLap == nil) or (run.bestLap < prevLap.time)
-    if isLapPB then
-      if type(times.bestLap) ~= 'table' then times.bestLap = {} end
-      times.bestLap[run.vehicle] = { time = run.bestLap, date = run.date, config = run.config }
-    end
+  addHistory(times, { vehicle = run.vehicle, total = run.total, date = run.date })
+  return isPB, prev
+end
+
+-- The lap record for a vehicle ({ time, date, config }), or nil. Older files
+-- have no bestLap at all: that just means no record.
+function M.lapRecord(times, vehicle)
+  local r = type(times.bestLap) == 'table' and times.bestLap[vehicle] or nil
+  if type(r) == 'table' and type(r.time) == 'number' then return r end
+end
+
+-- Pure: add one completed hot lap (circuits) to a times table, as it's
+-- finished. lap: { vehicle, config, time, date }. History gets a { vehicle,
+-- lap, date } entry; the vehicle's lap record (times.bestLap[vehicle]) is
+-- replaced if it's faster. Returns isLapRecord, previousRecord.
+function M.applyLap(times, lap)
+  local prev = M.lapRecord(times, lap.vehicle)
+  local isRecord = (prev == nil) or (lap.time < prev.time)
+  if isRecord then
+    if type(times.bestLap) ~= 'table' then times.bestLap = {} end
+    times.bestLap[lap.vehicle] = { time = lap.time, date = lap.date, config = lap.config }
   end
-  table.insert(times.history, 1, { vehicle = run.vehicle, total = run.total, date = run.date })
-  while #times.history > M.HISTORY_CAP do table.remove(times.history) end
-  return isPB, prev, isLapPB, prevLap
+  addHistory(times, { vehicle = lap.vehicle, lap = lap.time, date = lap.date })
+  return isRecord, prev
 end
 
 function M.recordRun(routeId, run)
   local times = M.loadTimes(routeId)
   times.routeId = routeId
-  local isPB, prev, isLapPB, prevLap = M.applyRun(times, run)
+  local isPB, prev = M.applyRun(times, run)
   io_().write(timesPath(routeId), times)
-  return isPB, prev, isLapPB, prevLap
+  return isPB, prev
+end
+
+-- Save one completed hot lap straight away, so a crash or quitting loses at
+-- most the lap in progress.
+function M.recordLap(routeId, lap)
+  local times = M.loadTimes(routeId)
+  times.routeId = routeId
+  local isRecord, prev = M.applyLap(times, lap)
+  io_().write(timesPath(routeId), times)
+  return isRecord, prev
+end
+
+function M.lapRecordFor(routeId, vehicle)
+  return M.lapRecord(M.loadTimes(routeId), vehicle)
 end
 
 return M

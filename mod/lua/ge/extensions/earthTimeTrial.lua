@@ -123,12 +123,13 @@ local function buildState()
   if st.mode == 'recording' and st.recorder then
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form }
   elseif st.mode == 'run' and st.session then
-    s.route = { id = st.route.id, name = st.route.name, type = st.route.type, laps = st.route.laps,
+    s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicle
-    -- once finished: whether it beat the best, and the bests it was up against
-    -- (best: the previous best run; bestLap / prevBestLap: circuits only)
+    -- once finished: whether it set a record, and the record it was up against
+    -- (sprint: isPB, best = the previous best run; circuit: isLapPB, bestLap =
+    -- this run's fastest lap, prevBestLap = the lap record when the run began)
     s.run.isPB = st.lastResult and st.lastResult.isPB
     s.run.best = st.lastResult and st.lastResult.prevBest
     s.run.isLapPB = st.lastResult and st.lastResult.isLapPB
@@ -162,7 +163,7 @@ local function pushRoutes()
   local list = {}
   for _, r in ipairs(routeStore.listRoutes()) do
     local g = r.checkpoints[1]
-    local item = { id = r.id, name = r.name, type = r.type, laps = r.laps, checkpoints = #r.checkpoints }
+    local item = { id = r.id, name = r.name, type = r.type, checkpoints = #r.checkpoints }
     if pose and pose.lat then item.distance = geo.distance(pose.lat, pose.lon, g.lat, g.lon) end
     list[#list + 1] = item
   end
@@ -225,7 +226,7 @@ function M.newRoute()
   st.recorder = recorderMod.new()
   -- the name, circuit and laps as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
-  st.recorder.form = { name = '', circuit = false, laps = 3 }
+  st.recorder.form = { name = '', circuit = false }
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -233,12 +234,11 @@ end
 
 -- The route creation form as the player types (no state push back: the app
 -- already shows it).
-function M.setRouteForm(name, circuit, laps)
+function M.setRouteForm(name, circuit)
   if st.mode ~= 'recording' or not st.recorder then return end
   st.recorder.form = {
     name = type(name) == 'string' and name or '',
     circuit = circuit and true or false,
-    laps = math.max(1, math.min(99, math.floor(tonumber(laps) or 1))),
   }
 end
 
@@ -283,10 +283,10 @@ function M.setCheckpointWidth(i, w)
   pushState()
 end
 
-function M.saveRoute(name, circuit, laps)
+function M.saveRoute(name, circuit)
   if st.mode ~= 'recording' then return end
   local route, err = st.recorder:build({
-    name = name, circuit = circuit, laps = laps,
+    name = name, circuit = circuit,
     id = routeStore.newId(), createdAt = routeStore.isoNow(), createdWith = createdWith(),
   })
   if not route then
@@ -376,6 +376,7 @@ local function startSession(route)
   local best = st.vehicle and routeStore.bestFor(route.id, st.vehicle)
   st.route = route
   st.lastResult = nil
+  st.lapRecord = nil   -- circuits: the lap record when the current run began
   st.session = sessionMod.new(route, geo, { best = best })
   st.mode = 'run'
 end
@@ -457,38 +458,66 @@ local CANCEL_TEXT = {
 
 local function onFinished()
   local res = st.session.result
+  if st.route.type == 'circuit' then
+    -- hot lapping stopped: each lap was saved as it was done ('lap' events);
+    -- the run's best lap is a record if it beat the record as it stood when
+    -- the run began (a first lap ever is one too, with nothing to compare)
+    local rec = st.lapRecord
+    local isLapPB = res.bestLap ~= nil and (rec == nil or res.bestLap < rec.time)
+    st.lastResult = { isLapPB = isLapPB, prevBestLap = rec, bestLap = res.bestLap }
+    return
+  end
   local veh = playerVehicle()
   local model = vehicleModel(veh) or st.vehicle or 'unknown'
-  local bestLap
-  for _, t in ipairs(res.lapTimes or {}) do
-    if not bestLap or t < bestLap then bestLap = t end
-  end
-  local isPB, prev, isLapPB, prevLap = routeStore.recordRun(st.route.id, {
+  local isPB, prev = routeStore.recordRun(st.route.id, {
     vehicle = model,
     config = vehicleConfig(veh),
     total = res.total,
     splits = res.splits,
-    bestLap = bestLap,
     date = routeStore.isoNow(),
   })
-  st.lastResult = { isPB = isPB, prevBest = prev, isLapPB = isLapPB, prevBestLap = prevLap, bestLap = bestLap }
+  st.lastResult = { isPB = isPB, prevBest = prev }
   if isPB then
     -- later runs this session compare against the new best
     st.session.best = { splits = res.splits, total = res.total }
   end
 end
 
+-- A hot lap done (circuits): save it now, so a crash or quitting loses at
+-- most the lap in progress.
+local function onLap(e)
+  local veh = playerVehicle()
+  local model = vehicleModel(veh) or st.vehicle or 'unknown'
+  routeStore.recordLap(st.route.id, {
+    vehicle = model, config = vehicleConfig(veh), time = e.time, date = routeStore.isoNow(),
+  })
+end
+
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
       onFinished()
+    elseif e.event == 'lap' then
+      onLap(e)
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
     elseif e.event == 'falseStart' then
       notify('False start: press Start to try again', 3)
     elseif e.event == 'go' then
       st.message = nil
+      -- circuits: what a record lap this run has to beat
+      if st.route.type == 'circuit' then
+        st.lapRecord = st.vehicle and routeStore.lapRecordFor(st.route.id, st.vehicle) or nil
+      end
     end
+    pushState()
+  end
+end
+
+-- The Stop button (circuits): end hot lapping, keeping the laps done.
+function M.stop()
+  if st.session and st.session:stop() then
+    handleEvents()
     pushState()
   end
 end

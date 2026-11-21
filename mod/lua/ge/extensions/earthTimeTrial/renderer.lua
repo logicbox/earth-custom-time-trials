@@ -51,7 +51,7 @@ function M.drawSession(session, carPos, showAfter)
       local label
       if k == 1 then
         if ci == 1 and session.state ~= 'running' then label = 'START'
-        elseif session.step == #session.seq then label = 'FINISH'
+        elseif session.route.type ~= 'circuit' and session.step == #session.seq then label = 'FINISH'
         elseif ci == 1 then label = string.format('LAP %d', session:lap() + 1)
         -- matches the HUD: a circuit's lap has one more sector than it has
         -- checkpoints after the start (the run back to the line)

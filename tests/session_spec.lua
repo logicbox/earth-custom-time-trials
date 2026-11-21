@@ -45,9 +45,9 @@ describe('sequence', function()
     local r = { type = 'sprint', checkpoints = { {}, {}, {} } }
     assert.equal('2,3', table.concat(sessionMod.sequence(r), ','))
   end)
-  it('runs a circuit through 2..N then 1, once per lap', function()
-    local r = { type = 'circuit', laps = 2, checkpoints = { {}, {}, {} } }
-    assert.equal('2,3,1,2,3,1', table.concat(sessionMod.sequence(r), ','))
+  it('runs a circuit lap as 2..N then 1, repeated until stopped', function()
+    local r = { type = 'circuit', checkpoints = { {}, {}, {} } }
+    assert.equal('2,3,1', table.concat(sessionMod.sequence(r), ','))
   end)
 end)
 
@@ -282,75 +282,137 @@ describe('sprint', function()
   end)
 end)
 
-describe('circuit', function()
-  it('numbers sectors per lap, the run back to the line last', function()
+describe('circuit (hot lapping)', function()
+  -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back;
+  -- 700 m a lap. Checkpoint 1 at (0,150), 2 at (100,100), the line at (0,0).
+  local LAP = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
+  local function newCircuit(opts)
     fake = fakeGeo.new(43.97, 7.39)
-    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
-    s = sessionMod.new(route, fake, { countdown = 0 })
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit' })
+    s = sessionMod.new(route, fake, opts or { countdown = 0 })
     begin(s, fake, 0.1)
+  end
+  local function lap(speed, each)
+    for i = 1, #LAP - 1 do
+      drive(s, fake, LAP[i], LAP[i + 1], speed)
+      if each then each(i) end
+    end
+  end
+  local function eventsOf(name)
+    local out = {}
+    for _, e in ipairs(s:popEvents()) do if e.event == name then out[#out + 1] = e end end
+    return out
+  end
+
+  it('keeps lapping until Stop', function()
+    newCircuit()
+    for _ = 1, 5 do lap(25) end
+    assert.equal('running', s.state)
+    assert.equal(6, s:lap())
+    assert.is_true(s:stop())
+    assert.equal('finished', s.state)
+    assert.equal(5, #s.result.lapTimes)
+  end)
+
+  it('numbers sectors per lap, the run back to the line last', function()
+    newCircuit()
     local function count()
       local snap = s:snapshot()
       return 'lap ' .. snap.lap .. ' ' .. snap.next .. '/' .. snap.total
     end
     local seen = { count() }
-    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
-    for _ = 1, 2 do
-      for i = 1, #lap - 1 do
-        drive(s, fake, lap[i], lap[i + 1], 25)
-        if i % 2 == 1 then seen[#seen + 1] = count() end
-      end
-    end
-    assert.equal('finished', s.state)
-    -- after GO, then after each checkpoint: 1 (at 0,150), 2 (at 100,100), the line
+    for _ = 1, 2 do lap(25, function(i) if i % 2 == 1 then seen[#seen + 1] = count() end end) end
+    -- after GO, then after each checkpoint: 1, 2, the line (a new lap begins)
     assert.equal(table.concat({ 'lap 1 1/3', 'lap 1 2/3', 'lap 1 3/3', 'lap 2 1/3',
-                                'lap 2 2/3', 'lap 2 3/3', 'lap 2 3/3' }, ', '),
+                                'lap 2 2/3', 'lap 2 3/3', 'lap 3 1/3' }, ', '),
                  table.concat(seen, ', '))
   end)
 
-  it('lists sector times, with deltas on the same sector last lap', function()
-    fake = fakeGeo.new(43.97, 7.39)
-    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
-    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 1, 2, 3, 4, 5, 6 } } })
-    begin(s, fake, 0.1)
-    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
-    for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 25) end   -- lap 1 at 25 m/s
-    for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 20) end   -- lap 2 slower
-    assert.equal('finished', s.state)
-    local rows = s:passedRows()
-    assert.equal(6, #rows)
-    local labels = {}
-    for k, r in ipairs(rows) do labels[k] = r.lap .. ':' .. r.n .. '/' .. r.total end
-    assert.equal('1:1/3,1:2/3,1:3/3,2:1/3,2:2/3,2:3/3', table.concat(labels, ','))
-    -- sector times are each stretch on its own, and add up to the total
-    local sum = 0
-    for k, r in ipairs(rows) do
-      assert.near(s.splits[k] - (s.splits[k - 1] or 0), r.time, 1e-9)
-      sum = sum + r.time
-    end
-    assert.near(s.result.total, sum, 1e-9)
-    -- no delta on lap 1 (and never against the best run); lap 2 against lap 1
-    for k = 1, 3 do assert.is_nil(rows[k].delta) end
-    for k = 4, 6 do assert.near(rows[k].time - rows[k - 3].time, rows[k].delta, 1e-9) end
-    -- lap 2 was slower in the middle sector, which is driven at speed all the way
-    assert.truthy(rows[5].delta > 0)
+  it('reports each lap as it is done', function()
+    newCircuit()
+    s:popEvents()
+    lap(25)
+    local laps = eventsOf('lap')
+    assert.equal(1, #laps)
+    assert.equal(1, laps[1].lap)
+    -- lap 1 starts standing at the line, so it's 700 m less the cylinder's
+    -- radius it was already inside; lap 2 is the full 700 m
+    lap(25)
+    laps = eventsOf('lap')
+    assert.equal(2, laps[1].lap)
+    assert.near(700 / 25, laps[1].time, 0.05)
   end)
 
-  it('counts laps and lap times', function()
-    fake = fakeGeo.new(43.97, 7.39)
-    -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back
-    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit', laps = 2 })
-    s = sessionMod.new(route, fake, { countdown = 0 })
-    begin(s, fake, 0.1)
-    assert.equal('running', s.state)
-    local lap = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 }, { 0, 0 } }
-    for _ = 1, 2 do
-      for i = 1, #lap - 1 do drive(s, fake, lap[i], lap[i + 1], 25) end
+  it('lists sector time, lap time so far, and the delta on the best at that point', function()
+    newCircuit()
+    lap(25)   -- lap 1
+    lap(20)   -- lap 2, slower
+    lap(30)   -- lap 3, faster than both
+    local rows = s:passedRows()
+    assert.equal(9, #rows)
+    local labels = {}
+    for k, r in ipairs(rows) do labels[k] = r.lap .. ':' .. r.n .. '/' .. r.total end
+    assert.equal('1:1/3,1:2/3,1:3/3,2:1/3,2:2/3,2:3/3,3:1/3,3:2/3,3:3/3', table.concat(labels, ','))
+    for k, r in ipairs(rows) do
+      -- each stretch on its own; the lap time so far adds them up within a lap
+      assert.near(s.splits[k] - (s.splits[k - 1] or 0), r.time, 1e-9)
+      local first = k - (r.n - 1)
+      local sum = 0
+      for i = first, k do sum = sum + rows[i].time end
+      assert.near(sum, r.lapTime, 1e-9)
     end
-    drive(s, fake, { 0, 0 }, { 0, 10 }, 25)
-    assert.equal('finished', s.state)
-    assert.equal(6, #s.result.splits)
-    assert.equal(2, #s.result.lapTimes)
-    -- the lap is 700 m long; both laps cross the line at the same place
-    assert.near(700 / 25, s.result.lapTimes[2], 0.05)
+    -- no delta in lap 1; then against the best lap time at that point in any
+    -- earlier lap: lap 2 against lap 1, lap 3 against lap 1 (lap 2 was slower)
+    for k = 1, 3 do assert.is_nil(rows[k].delta) end
+    for k = 4, 6 do assert.near(rows[k].lapTime - rows[k - 3].lapTime, rows[k].delta, 1e-9) end
+    for k = 7, 9 do
+      local best = math.min(rows[k - 6].lapTime, rows[k - 3].lapTime)
+      assert.near(rows[k].lapTime - best, rows[k].delta, 1e-9)
+      assert.truthy(rows[k].delta < 0)
+    end
+    -- the last sector's delta is the lap time against the best earlier lap
+    assert.near(s.lapTimes[3] - math.min(s.lapTimes[1], s.lapTimes[2]), rows[9].delta, 1e-9)
+  end)
+
+  it('shows the current lap on the big timer, and the best lap once stopped', function()
+    newCircuit()
+    lap(25)
+    -- the new lap began entering the line's cylinder, R m before its centre,
+    -- where the lap's last drive ends
+    assert.near(R / 25, s:snapshot().time, 0.05)
+    drive(s, fake, { 0, 0 }, { 0, 100 }, 25)
+    assert.near((R + 100) / 25, s:snapshot().time, 0.05)
+    -- finish lap 2 from there
+    drive(s, fake, { 0, 100 }, { 0, 200 }, 25)
+    for i = 2, #LAP - 1 do drive(s, fake, LAP[i], LAP[i + 1], 25) end
+    s:stop()
+    assert.equal(s.result.bestLap, s:snapshot().time)
+    assert.equal(math.min(s.lapTimes[1], s.lapTimes[2]), s.result.bestLap)
+  end)
+
+  it('drops the lap in progress when stopped', function()
+    newCircuit()
+    lap(25)
+    drive(s, fake, { 0, 0 }, { 0, 180 }, 25)   -- past checkpoint 1 of lap 2
+    s:stop()
+    assert.equal(1, #s.result.lapTimes)
+    assert.equal(4, #s.result.rows)            -- the rows stay as they were
+  end)
+
+  it('can stop with no laps done', function()
+    newCircuit()
+    drive(s, fake, { 0, 0 }, { 0, 180 }, 25)
+    assert.is_true(s:stop())
+    assert.equal(0, #s.result.lapTimes)
+    assert.is_nil(s.result.bestLap)
+  end)
+
+  it('only stops a circuit that is running', function()
+    newCircuit()
+    s:stop()
+    assert.is_false(s:stop())                  -- already stopped
+    local sprintRoute = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
+    local sprint = sessionMod.new(sprintRoute, fake, { countdown = 0 })
+    assert.is_false(sprint:stop())
   end)
 end)

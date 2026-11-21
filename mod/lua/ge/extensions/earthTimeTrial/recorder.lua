@@ -72,13 +72,12 @@ function Recorder:setWidth(i, w)
 end
 
 -- Build a route table ready for routeStore.saveRoute.
--- opts: { name, circuit = bool, laps, id, createdAt, createdWith }
+-- opts: { name, circuit = bool, id, createdAt, createdWith }
 function Recorder:build(opts)
   local name = opts.name and opts.name:gsub('^%s+', ''):gsub('%s+$', '') or ''
   if name == '' then return nil, 'Give the route a name' end
   if #self.checkpoints < 2 then return nil, 'A route needs at least two checkpoints' end
   local circuit = opts.circuit and true or false
-  local laps = circuit and math.max(1, math.floor(tonumber(opts.laps) or 1)) or 1
   local checkpoints = {}
   for i, g in ipairs(self.checkpoints) do
     checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading or 0, width = g.width,
@@ -88,8 +87,7 @@ function Recorder:build(opts)
     format = 1,
     id = opts.id,
     name = name,
-    type = circuit and 'circuit' or 'sprint',
-    laps = laps,
+    type = circuit and 'circuit' or 'sprint',   -- a circuit is hot lapped: no lap count
     createdAt = opts.createdAt,
     createdWith = opts.createdWith,
     checkpoints = checkpoints,

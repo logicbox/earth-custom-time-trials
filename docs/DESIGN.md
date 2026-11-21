@@ -26,7 +26,8 @@ and is listed in section 9 so it does not shape v1 more than it should.
 ### Goals for v1
 
 - Works on the BeamNG.Earth map, anywhere on the planet it can stream.
-- Point-to-point sprints and multi-lap circuits.
+- Point-to-point sprints, and circuits for hot lapping (lap after lap until
+  the player stops).
 - Routes are created in-game, with no external tools.
 - Routes are stored in real-world coordinates (latitude, longitude, altitude),
   so a route still works after the world is rebuilt, the cache is cleared, or
@@ -104,20 +105,23 @@ hardcodes metric or imperial, and has no units setting of its own. If
 
 A UI app with:
 
-- running time (mm:ss.mmm)
-- current lap / total laps for circuits
-- `Checkpoint n / N` (sprints) or `Sector n / N` (circuits): the number of the
-  checkpoint being driven towards, matching its in-world label. A sprint with
-  a start, one checkpoint and a finish shows 1/2 from GO, then 2/2 on the way
-  to the finish. A circuit numbers the stretches of each lap, the run back to
-  the start/finish line being the last: start/finish, 1, 2 shows Sector 1/3,
-  2/3, 3/3, then 1/3 again on the next lap, with the lap count beside it
+- running time (mm:ss.mmm): for a sprint the time since GO, for a circuit
+  the current lap's time
+- `Checkpoint n / N` (sprints) or `Lap l Sector n / N` (circuits): the
+  number of the checkpoint being driven towards, matching its in-world label.
+  A sprint with a start, one checkpoint and a finish shows 1/2 from GO, then
+  2/2 on the way to the finish. A circuit numbers the stretches of each lap,
+  the run back to the start/finish line being the last: start/finish, 1, 2
+  shows Sector 1/3, 2/3, 3/3, then 1/3 again on the next lap
 - a running list with a row for each checkpoint passed, then a row for the
   one being driven towards with the distance to it. Sprints: "Checkpoint 1 / 3",
   the split (time since GO) and the delta on your best run at that checkpoint.
-  Circuits: "Lap 1 Sector 1 / 3", that sector's own time and, from lap 2, the
-  delta on the same sector last lap (not on any best). The list scrolls and
-  keeps the newest row in view
+  Circuits: "Lap 2 Sector 1 / 3", that sector's own time, the lap time so far,
+  and the delta of that against the best lap time at the same point in any
+  earlier lap this run (none in the first lap; on the last sector it's the
+  lap time against the best earlier lap). The list scrolls and keeps the
+  newest row in view
+- **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - create new route button
 - load route button / list of recent routes
 
@@ -143,8 +147,9 @@ fainter one for the checkpoint after it (section 6.5).
    `beamng.log`.
 3. Name the route and press **Save**.
    - By default the route is a sprint, and the last checkpoint is the finish.
-   - Tick **Make a circuit** and the start doubles as the finish, with a lap
-     count to pick.
+   - Tick **Make a circuit** and the start doubles as the finish line. A
+     circuit is for hot lapping: there's no lap count; you lap until you
+     press **Stop**.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
 lanes. The width is stored per checkpoint, but for now the route creation UI
@@ -172,21 +177,24 @@ Until then it's drawn at the car's height and counts at any height.
    countdown is a false start, and the player presses **Start** again.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen.
-5. Each checkpoint passed adds a row to the list: the split and the delta to
-   your best run for a sprint, or the sector time and the delta to the same
-   sector last lap for a circuit (green for ahead, red for behind).
-6. At the finish:
+5. Each checkpoint passed adds a row to the list (see 4.1; green for ahead,
+   red for behind).
+6. A sprint finishes at its last checkpoint. A circuit is hot lapped, lap
+   after lap, until the player presses **Stop**, which ends it the same way;
+   a lap in progress when Stop is pressed doesn't count. Each lap is saved the
+   moment it's completed (section 5.3), so a crash or quitting loses at most
+   the lap in progress. At the end:
    - Sprint: the same rows stay up. The final checkpoint's row is the total
      time, with its delta on your previous best, shown in yellow, or in purple
      if it's a new best.
-   - Circuit: the sector rows give way to one row per lap (from lap 2 with the
-     delta on the lap before), then **Total** with its delta on your best total,
-     then **Best lap** (this run's fastest) with its delta on the lap record,
-     whether faster or slower. Each of those two is yellow, or purple if it's
-     a new best.
+   - Circuit: the sector rows give way to one row per completed lap (from lap
+     2 with the delta on the lap before), then **Best lap** (this run's
+     fastest) with its delta on the lap record as it stood when the run
+     began, faster or slower; yellow, or purple if it's a new record. The big
+     timer shows the best lap. There's no total time for a circuit.
    - A first attempt is a new best with nothing to compare against: purple,
-     with no delta. The same goes for the first best lap saved into a times
-     file from before best laps were recorded.
+     with no delta. The same goes for the first lap record saved into a times
+     file from before lap records were kept.
 
    Press Restart (or the restart key) to go again, or close the route.
 
@@ -225,7 +233,7 @@ back to it, and later checkpoints don't count until it's passed.
 
 All game logic lives in one Game Engine (GE) Lua extension with internal
 modules. The UI is a thin view: it sends commands and shows the state it is
-told. Anything the player types in it (the route name, circuit and laps while
+told. Anything the player types in it (the route name and circuit box while
 making a route) is sent to the extension as it changes and comes back in the
 state, because the game can recreate the app at any time and it would lose
 anything kept only in the app. No vehicle-side Lua is needed for v1, since GE Lua can read the player
@@ -277,7 +285,6 @@ Route file:
   "id": "3f1c9a2e",
   "name": "Col de Turini descent",
   "type": "sprint",
-  "laps": 1,
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
   "checkpoints": [
@@ -289,8 +296,9 @@ Route file:
 
 - `id` is random, so renaming doesn't break best times.
 - The first checkpoint is the start. For a sprint the last checkpoint is the
-  finish. For a circuit the first checkpoint is also the finish and the lap
-  count comes from `laps`.
+  finish. For a circuit the first checkpoint is also the finish line, crossed
+  at the end of every lap; there's no lap count (older files' `laps` is
+  ignored).
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
@@ -320,16 +328,21 @@ Times file:
   "bestLap": {
     "<vehicle model>": { "time": 59.402, "date": "2026-11-19T16:20:00Z", "config": "..." }
   },
-  "history": [ { "vehicle": "...", "total": 190.112, "date": "..." } ]
+  "history": [
+    { "vehicle": "...", "total": 190.112, "date": "..." },
+    { "vehicle": "...", "lap": 59.402, "date": "..." }
+  ]
 }
 ```
 
 Bests are per vehicle model, since comparing a pickup with a race car isn't
 useful. History is capped (last 50 runs) so the file stays small.
 
-`bestLap` (circuits only) is the fastest single lap per vehicle model. It's
-kept apart from `best`, since the fastest lap can come from a run that wasn't
-the fastest overall.
+`best` is for sprints: the best run per vehicle model. `bestLap` is for
+circuits: the lap record per vehicle model. Circuits have no best total.
+Each hot lap is saved the moment it's completed: a `{ vehicle, lap, date }`
+history entry, and the lap record if it's faster. A finished sprint adds a
+`{ vehicle, total, date }` entry.
 
 ## 6. Core logic
 
@@ -342,7 +355,7 @@ the fastest overall.
    │                            └──(left it early)────────┘ │
    │                                                        │ countdown done
    │                                                        ▼
-   │◀──────(close/abort)──── FINISHED ◀──(last checkpoint)──── RUNNING
+   │◀──────(close/abort)──── FINISHED ◀──(last checkpoint, or Stop)── RUNNING
    │                                                        │
    └──────────────(reset, teleport, vehicle change)─── CANCELLED
 ```
@@ -352,8 +365,11 @@ the fastest overall.
   speed under 1 m/s.
 - **STAGED**: Start was pressed. Countdown runs while the car stays inside
   the start cylinder.
-- **RUNNING**: clock runs; we test the next checkpoint every frame.
-- **FINISHED**: write results if valid; show summary; offer restart.
+- **RUNNING**: clock runs; we test the next checkpoint every frame. A circuit
+  stays here lap after lap, saving each lap as it's done, until **Stop**.
+- **FINISHED**: a sprint reached its last checkpoint (write its result), or a
+  circuit was stopped (its laps are already saved); show the summary and offer
+  restart.
 - **CANCELLED**: show why; go back to APPROACH for the same route, where the
   player presses **Start** again.
 
@@ -528,9 +544,9 @@ game's `mods` folder for quick testing.
   not adjustable in the UI for now)
 - route list sorted by distance, with load, rename and delete
 - **Navigate to start** and **Teleport to start**
-- running sprints and circuits: start checkpoint and **Start** button,
-  countdown, checkpoints drawn, checkpoint detection, timer and lap count in
-  the HUD
+- running sprints, and hot lapping circuits until **Stop**: start checkpoint
+  and **Start** button, countdown, checkpoints drawn, checkpoint detection,
+  timer in the HUD
 - splits, result screen, and personal bests per vehicle saved to disk
 - cancel rules (reset, recovery, vehicle switch, teleport) and rebase handling
 
