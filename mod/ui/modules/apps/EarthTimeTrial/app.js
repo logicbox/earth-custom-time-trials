@@ -104,9 +104,19 @@ angular.module('beamng.apps')
 
       scope.isCircuit = function () { return !!(scope.s.route && scope.s.route.type === 'circuit') }
 
-      // Finished sprint: a record (purple) is a new best, including a first run,
-      // whose rows have no deltas.
+      // Finished sprint: the total against the previous best (none on a first
+      // run). A record (purple) is a new best, including a first run.
+      scope.totalDelta = function () {
+        var run = scope.s.run
+        if (!run || !run.result || !run.best || typeof run.best.total !== 'number') return null
+        return run.result.total - run.best.total
+      }
       scope.isRecord = function () { return !!(scope.s.run && scope.s.run.isPB) }
+
+      // The passed rows, newest first (a copy; the state's list is oldest first).
+      scope.newestFirst = function (rows) {
+        return Array.isArray(rows) ? rows.slice().reverse() : []
+      }
 
       // Stopped circuit: each lap against the lap before (none on lap 1), and
       // the run's best lap against the lap record when the run began, faster or
@@ -125,7 +135,7 @@ angular.module('beamng.apps')
       }
       scope.isLapRecord = function () { return !!(scope.s.run && scope.s.run.isLapPB) }
 
-      // keep the newest row of the running list in view
+      // keep the newest rows, at the top of the list, in view
       scope.$watch(function () {
         var rows = scope.s.run && scope.s.run.rows
         return rows ? rows.length : 0
@@ -133,7 +143,7 @@ angular.module('beamng.apps')
         // after the new row is rendered
         setTimeout(function () {
           var el = element[0].querySelector('.ett-rows')
-          if (el) el.scrollTop = el.scrollHeight
+          if (el) el.scrollTop = 0
         }, 0)
       })
       scope.fmtDelta = function (d) {

@@ -113,14 +113,15 @@ A UI app with:
   2/2 on the way to the finish. A circuit numbers the stretches of each lap,
   the run back to the start/finish line being the last: start/finish, 1, 2
   shows Sector 1/3, 2/3, 3/3, then 1/3 again on the next lap
-- a running list with a row for each checkpoint passed, then a row for the
-  one being driven towards with the distance to it. Sprints: "Checkpoint 1 / 3",
+- a running list, newest at the top: a row for the checkpoint being driven
+  towards with the distance to it, then a row for each checkpoint passed,
+  newest first. Sprints: "Checkpoint 1 / 3",
   the split (time since GO) and the delta on your best run at that checkpoint.
   Circuits: "Lap 2 Sector 1 / 3", that sector's own time, the lap time so far,
   and the delta of that against the best lap time at the same point in any
   earlier lap this run (none in the first lap; on the last sector it's the
   lap time against the best earlier lap). The list scrolls and keeps the
-  newest row in view
+  top, the newest rows, in view
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - create new route button
 - load route button / list of recent routes
@@ -184,13 +185,13 @@ Until then it's drawn at the car's height and counts at any height.
    a lap in progress when Stop is pressed doesn't count. Each lap is saved the
    moment it's completed (section 5.3), so a crash or quitting loses at most
    the lap in progress. At the end:
-   - Sprint: the same rows stay up. The final checkpoint's row is the total
-     time, with its delta on your previous best, shown in yellow, or in purple
-     if it's a new best.
-   - Circuit: the sector rows give way to one row per completed lap (from lap
-     2 with the delta on the lap before), then **Best lap** (this run's
-     fastest) with its delta on the lap record as it stood when the run
-     began, faster or slower; yellow, or purple if it's a new record. The big
+   - Sprint: **Total** at the top, with its delta on your previous best,
+     yellow, or purple if it's a new best; then the checkpoint rows as they
+     were, newest first.
+   - Circuit: **Best lap** at the top (this run's fastest), with its delta on
+     the lap record as it stood when the run began, faster or slower; yellow,
+     or purple if it's a new record. Below it, one row per completed lap in
+     order from Lap 1 (from lap 2 with the delta on the lap before). The big
      timer shows the best lap. There's no total time for a circuit.
    - A first attempt is a new best with nothing to compare against: purple,
      with no delta. The same goes for the first lap record saved into a times
