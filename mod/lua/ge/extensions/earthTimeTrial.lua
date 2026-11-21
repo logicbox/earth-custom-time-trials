@@ -412,7 +412,7 @@ end
 
 -- The GPS during a run -----------------------------------------------------------
 -- With the gpsToNextCheckpoint setting (on by default), the GPS points at the
--- next checkpoint from GO, moving on as each is passed (round and round when
+-- next checkpoint from when Start is pressed, moving on as each is passed (round and round when
 -- hot lapping), and is cleared when the run ends. A destination the player
 -- set themselves is only replaced once the run starts.
 
@@ -577,13 +577,16 @@ local function handleEvents()
       clearRunGps()
     elseif e.event == 'falseStart' then
       notify('False start: press Start to try again', 3)
+      clearRunGps()
+    elseif e.event == 'staged' then
+      -- Start pressed: checkpoint 1 is next, the GPS too
+      gpsToNextCheckpoint()
     elseif e.event == 'go' then
       st.message = nil
       -- circuits: what a record lap this run has to beat
       if st.route.type == 'circuit' then
         st.lapRecord = st.vehicle and routeStore.lapRecordFor(st.route.id, st.vehicle) or nil
       end
-      gpsToNextCheckpoint()
     end
     pushState()
   end

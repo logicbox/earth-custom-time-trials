@@ -26,6 +26,11 @@ function M.new(lat0, lon0)
   function f.toGeo(p)
     return flat.toGeo(p.x + f.convOrigin.x, p.y + f.convOrigin.y, p.z)
   end
+  -- the fake world's north is +y
+  function f.headingToGame(lat, lon, alt, h)
+    local r = math.rad(h or 0)
+    return { x = math.sin(r), y = math.cos(r), z = 0 }
+  end
   function f.originEpoch() return f.epoch end
   function f.ready() return f.isReady and not f.isRebasing end
   function f.rebasing() return f.isRebasing end

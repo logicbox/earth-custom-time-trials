@@ -183,15 +183,26 @@ Until then it's drawn at the car's height and counts at any height.
    car is turned to the start's heading (section 6.7).
 3. Drive into the start checkpoint and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
-   when to go. The app's **Start** button is enabled only while the car is
-   inside the start checkpoint and nearly stopped. Pressing it holds the car in
-   **staged** state for a 3-2-1-GO countdown. Leaving the checkpoint during the
-   countdown is a false start, and the player presses **Start** again.
+   when to go. Across the front edge of the start stands the **start wall**:
+   a line at right angles to the start's heading, 50% wider than the start,
+   drawn as a very transparent white wall 1 m tall and 20 cm thick. The app's
+   **Start** button is enabled only while the car is inside the start
+   checkpoint, nearly stopped, and wholly behind the wall (if its nose is
+   already past it, the app says to back up). Pressing Start:
+   - hides the start, and makes the first checkpoint the next one (green,
+     and the GPS points at it if that setting is on);
+   - turns the wall red, and runs a 3-2-1-GO countdown with the car in
+     **staged** state.
+   Any part of the car touching the wall before GO is a false start (rolling
+   back or sideways out of the start isn't): the run goes back to approaching
+   the start and the player presses **Start** again. At GO the wall goes. It
+   makes starts fairer: every car's nose starts behind the same line.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen. With the **GPS to the next checkpoint**
    setting (on by default), the BeamNG.Earth GPS points at the next checkpoint
-   from GO, moving on as each is passed (round and round when hot lapping),
-   and is cleared when the run ends: at the finish, Stop, a cancel, a restart,
+   from when Start is pressed, moving on as each is passed (round and round when hot lapping),
+   and is cleared when the run ends: at the finish, Stop, a cancel, a false
+   start, a restart,
    or closing or loading a route. A destination the player set themselves is
    replaced once the run starts, and only a destination the run set is
    cleared.
@@ -379,11 +390,12 @@ history entry, and the lap record if it's faster. A finished sprint adds a
    └──────────────(reset, teleport, vehicle change)─── CANCELLED
 ```
 
-- **APPROACH**: start drawn; HUD shows distance and direction to it. The
-  **Start** button is enabled while the car is inside the start cylinder with
-  speed under 1 m/s.
-- **STAGED**: Start was pressed. Countdown runs while the car stays inside
-  the start cylinder.
+- **APPROACH**: start and the white start wall drawn; HUD shows distance and
+  direction to it. The **Start** button is enabled while the car is inside
+  the start cylinder with speed under 1 m/s and not touching the wall.
+- **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
+  next, the wall is red, and the countdown runs; touching the wall is a false
+  start (back to APPROACH).
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
@@ -428,7 +440,9 @@ a low frame rate that goes right through the cylinder in one frame. If the
 game can't give the car's size, the car's position alone has to enter.
 
 The start is the exception: to stage and press **Start**, the car's position
-itself must be inside the start checkpoint. On a circuit, crossing the
+itself must be inside the start checkpoint, and its footprint wholly behind
+the start wall (section 4.3), whose test has no allowance: touching it
+counts. On a circuit, crossing the
 start/finish line to finish a lap uses the footprint like any other
 checkpoint.
 
@@ -458,7 +472,11 @@ Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 about 1 km away and the road stays visible through it. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
-green, and the one after it a fainter white.
+green, and the one after it a fainter white. Until GO the start wall is drawn
+too, as a box (`drawSquarePrism`) along the wall, 1 m tall and 20 cm thick,
+30 cm below the start's altitude so it doesn't float: very transparent white
+while approaching, red once Start is pressed, when the start itself is no
+longer drawn.
 
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like

@@ -113,4 +113,56 @@ function M.crossing(checkpoint, p0, p1, shape)
   return best
 end
 
+-- The start wall: a line across the front edge of the start cylinder, at
+-- right angles to the start's heading, WALL_WIDTH times the start's width
+-- wide. The car must be behind it to press Start, and touching it during the
+-- countdown is a false start.
+M.WALL_WIDTH = 1.5      -- times the start's width
+M.WALL_HEIGHT = 1       -- m (for drawing)
+M.WALL_THICKNESS = 0.2  -- m
+
+-- start: the start's frame (checkpointFrame(1)); dir: unit game direction of
+-- its heading. Returns { center, dir, halfWidth, thickness, height }.
+function M.wall(start, dir)
+  local r = start.width / 2
+  return {
+    center = { x = start.pos.x + dir.x * r, y = start.pos.y + dir.y * r, z = start.pos.z },
+    dir = { x = dir.x, y = dir.y },
+    halfWidth = start.width * M.WALL_WIDTH / 2,
+    thickness = M.WALL_THICKNESS,
+    height = M.WALL_HEIGHT,
+  }
+end
+
+-- Is any part of the car at p touching the wall or past it? shape: the car's
+-- footprint (see crossing), or nil for its position alone. Only the part of
+-- the wall's width counts; height is ignored (the car is on the ground at the
+-- start).
+function M.touchesWall(wall, p, shape)
+  local fx, fy = wall.dir.x, wall.dir.y
+  local rx, ry = fy, -fx
+  local back = -wall.thickness / 2
+  local points
+  if shape then
+    local cx, cy = p.x + (shape.dx or 0), p.y + (shape.dy or 0)
+    local ax, ay = shape.fwd.x, shape.fwd.y
+    local bx, by = ay, -ax
+    local hl, hw = shape.halfLength or 0, shape.halfWidth or 0
+    points = {}
+    for _, sl in ipairs({ -1, 1 }) do
+      for _, sw in ipairs({ -1, 1 }) do
+        points[#points + 1] = { x = cx + ax * hl * sl + bx * hw * sw, y = cy + ay * hl * sl + by * hw * sw }
+      end
+    end
+  else
+    points = { p }
+  end
+  for _, q in ipairs(points) do
+    local dx, dy = q.x - wall.center.x, q.y - wall.center.y
+    local along, across = dx * fx + dy * fy, dx * rx + dy * ry
+    if along >= back and math.abs(across) <= wall.halfWidth then return true end
+  end
+  return false
+end
+
 return M

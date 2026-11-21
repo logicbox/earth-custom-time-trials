@@ -119,3 +119,39 @@ describe('inside', function()
     assert.is_false(gd.inside(checkpoint, p(0, 0, 6)))
   end)
 end)
+
+describe('start wall', function()
+  -- an 8 m start at the origin, heading north: the wall runs across y = 4,
+  -- 12 m wide, 20 cm thick
+  local start = { pos = p(0, 0), width = 8 }
+  local wall = gd.wall(start, { x = 0, y = 1 })
+  local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
+
+  it('sits at the front edge of the start, 50% wider than it', function()
+    assert.near(4, wall.center.y, 1e-9)
+    assert.near(6, wall.halfWidth, 1e-9)
+  end)
+
+  it('is touched once any part of the car reaches its back face', function()
+    -- bumper 2.2 m ahead of the centre; the back face is at 4 - 0.1
+    assert.is_false(gd.touchesWall(wall, p(0, 3.9 - 2.2 - 0.01), car))
+    assert.is_true(gd.touchesWall(wall, p(0, 3.9 - 2.2 + 0.01), car))
+    -- a car past the wall is touching it too
+    assert.is_true(gd.touchesWall(wall, p(0, 10), car))
+  end)
+
+  it('counts the car corners, and only within its width', function()
+    -- turned 90 degrees, the car's side faces the wall: its half width counts
+    local side = { dx = 0, dy = 0, fwd = { x = 1, y = 0 }, halfLength = 2.2, halfWidth = 0.9 }
+    assert.is_false(gd.touchesWall(wall, p(0, 3.9 - 0.9 - 0.01), side))
+    assert.is_true(gd.touchesWall(wall, p(0, 3.9 - 0.9 + 0.01), side))
+    -- beyond the wall's ends, nothing to touch
+    assert.is_false(gd.touchesWall(wall, p(9, 5), car))
+  end)
+
+  it('follows the start heading', function()
+    local east = gd.wall(start, { x = 1, y = 0 })
+    assert.is_true(gd.touchesWall(east, p(4, 0)))
+    assert.is_false(gd.touchesWall(east, p(0, 4)))
+  end)
+end)

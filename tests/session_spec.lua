@@ -108,7 +108,38 @@ describe('sprint', function()
     assert.is_false(s:start())
   end)
 
-  it('treats leaving the start cylinder during the countdown as a false start', function()
+  it('will not allow Start while the car touches the start wall', function()
+    -- a long car stopped near the front of the start: its nose is past the wall
+    local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.4, halfWidth = 0.9 }
+    for _ = 1, 5 do s:update({ pos = fake.carPos(0, 2.5, 0), speed = 0, dt = DT, dtReal = DT, shape = car }) end
+    assert.is_true(s.atWall)
+    assert.is_false(s.canStart)
+    assert.is_false(s:start())
+    -- backed up behind it: fine
+    for _ = 1, 5 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT, shape = car }) end
+    assert.is_false(s.atWall)
+    assert.is_true(s:start())
+  end)
+
+  it('makes checkpoint 1 the next one as soon as Start is pressed', function()
+    wait(s, fake, { 0, 0 }, 0.1)
+    assert.equal(1, s:nextCheckpointIndex())
+    s:start()
+    assert.equal('staged', s.state)
+    assert.equal(2, s:nextCheckpointIndex())
+    assert.equal('2,3', table.concat(s:upcoming(2), ','))
+  end)
+
+  it('only counts touching the wall as a false start, not leaving the start', function()
+    begin(s, fake, 1)
+    -- roll back out of the start cylinder during the countdown: still staged
+    drive(s, fake, { 0, 0 }, { 0, -8 }, 10)   -- 0.8 s, inside the 3 s countdown
+    assert.equal('staged', s.state)
+    wait(s, fake, { 0, -8 }, 3)
+    assert.equal('running', s.state)
+  end)
+
+  it('treats touching the start wall during the countdown as a false start', function()
     begin(s, fake, 1)
     assert.equal('staged', s.state)
     drive(s, fake, { 0, 0 }, { 0, 5 }, 5)

@@ -5,16 +5,19 @@
 --            load route
 --   IDLE ───────────────▶ APPROACH ──(Start pressed: in start cylinder, slow)──▶ STAGED
 --                            ▲                                                   │ │
---                            └──(left it early)──────────────────────────────────┘ │ countdown done
+--                            └──(touched the start wall: false start)────────────┘ │ countdown done
 --                                                                                  ▼
 --   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)────────────────────── RUNNING
 --                                                                                  │
 --   APPROACH ◀──(after a moment)── CANCELLED ◀──(reset, teleport, switch, abort)
 --
 -- Nothing starts on its own: the player presses Start (`start()`), which only
--- works while the car is stopped inside the start cylinder (`canStart`, so
--- the UI can enable the button). After a cancel, false start or restart the
--- player presses Start again.
+-- works while the car is stopped inside the start cylinder and wholly behind
+-- the start wall (`canStart`, so the UI can enable the button; `atWall` says
+-- it's in the start but touching the wall). The wall is a line across the
+-- front edge of the start, at right angles to its heading; touching it during
+-- the countdown is a false start, and at GO it goes. After a cancel, false
+-- start or restart the player presses Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
@@ -98,6 +101,7 @@ function Session:_resetRun()
   self.result = nil
   self.cancelReason = nil
   self.canStart = false
+  self.atWall = false
   -- hot lapping (circuits)
   self.lapStart = 0       -- clock when the current lap began
   self.lapTimes = {}      -- completed laps this run
@@ -145,18 +149,36 @@ end
 -- Forget cached game positions (a checkpoint's altitude was filled in, say).
 function Session:invalidate() self.cache = {} end
 
--- Index of the next checkpoint the car must pass (APPROACH/STAGED: the start).
+-- The start wall in game space (checkpointDetector.wall), cached with the
+-- checkpoint frames. nil while the world isn't there.
+function Session:wallFrame()
+  local start = self:checkpointFrame(1)
+  if not start then return nil end
+  if self.cache.wall then return self.cache.wall end
+  local c = self.route.checkpoints[1]
+  local dir = self.geo.headingToGame(c.lat, c.lon, c.alt or 0, c.heading or 0)
+  if not dir then return nil end
+  self.cache.wall = checkpointDetector.wall(start, dir)
+  return self.cache.wall
+end
+
+-- Index of the next checkpoint the car must pass: the start while
+-- approaching it; once Start is pressed, the first checkpoint after it.
 function Session:nextCheckpointIndex()
   if self.state == S.RUNNING then return self:target(self.step) end
-  if self.state == S.APPROACH or self.state == S.STAGED then return 1 end
+  if self.state == S.STAGED then return self:target(1) end
+  if self.state == S.APPROACH then return 1 end
 end
 
 -- The next `n` checkpoint indices ahead, for drawing.
 function Session:upcoming(n)
   local out = {}
-  if self.state == S.APPROACH or self.state == S.STAGED then
+  if self.state == S.APPROACH then
     out[1] = 1
     if n > 1 and self.seq[1] then out[2] = self.seq[1] end
+  elseif self.state == S.STAGED then
+    -- the start is hidden once Start is pressed: checkpoint 1 is next
+    for k = 1, n do if self:target(k) then out[#out + 1] = self:target(k) end end
   elseif self.state == S.RUNNING then
     local last = self.circuit and (self.step + n - 1) or math.min(#self.seq, self.step + n - 1)
     for k = self.step, last do out[#out + 1] = self:target(k) end
@@ -191,7 +213,7 @@ function Session:update(input)
   -- conversions are still in the old one: remember p0 in route coordinates
   -- now and bring it back in onRebased.
   if self.geo.rebasing() then
-    self.canStart = false
+    self.canStart, self.atWall = false, false
     if self.p0 and not self.p0Geo then
       local lat, lon, alt = self.geo.toGeo(self.p0)
       if lat then self.p0Geo = { lat, lon, alt } end
@@ -199,7 +221,7 @@ function Session:update(input)
     return
   end
   if not self.geo.ready() then
-    self.canStart = false
+    self.canStart, self.atWall = false, false
     -- While running, keep p0: the segment from it is tested once the world
     -- is back, so a checkpoint passed during a streaming hiccup still counts (the
     -- jump backstop catches a real teleport). Elsewhere just start afresh.
@@ -212,9 +234,11 @@ function Session:update(input)
   self.p0, self.p0Time = p1, self.clock
 
   if st == S.APPROACH then
-    local start = self:checkpointFrame(1)
-    self.canStart = start ~= nil and speed < self.opts.stageSpeed
+    local start, wall = self:checkpointFrame(1), self:wallFrame()
+    local inStart = start ~= nil and wall ~= nil and speed < self.opts.stageSpeed
       and checkpointDetector.inside(start, p1)
+    self.atWall = inStart and checkpointDetector.touchesWall(wall, p1, input.shape)
+    self.canStart = inStart and not self.atWall
     return
   end
   if not p0 then return end
@@ -229,8 +253,9 @@ function Session:update(input)
   end
 
   if st == S.STAGED then
-    local start = self:checkpointFrame(1)
-    if not start or not checkpointDetector.inside(start, p1) then
+    -- only touching the start wall is a false start
+    local wall = self:wallFrame()
+    if wall and checkpointDetector.touchesWall(wall, p1, input.shape) then
       self.state = S.APPROACH
       self.countdownLeft = nil
       self:_emit('falseStart')
@@ -345,7 +370,8 @@ function Session:cancel(reason)
 end
 
 -- The Start button: begin the countdown. Only works while the car is
--- stopped inside the start cylinder (as of the last update). Returns ok.
+-- stopped inside the start cylinder and behind the start wall (as of the last
+-- update). Returns ok.
 function Session:start()
   if self.state ~= S.APPROACH or not self.canStart then return false end
   self.canStart = false
@@ -432,6 +458,7 @@ function Session:snapshot()
     time = time,
     countdown = self.countdownLeft,
     canStart = self.canStart,
+    atWall = self.atWall,
     step = self.step,
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"

@@ -17,7 +17,12 @@ local STYLES = {
   after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
   start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
   recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
+  -- the start wall: very transparent white until Start, then red until GO
+  wall     = { r = 1.0, g = 1.0, b = 1.0, a = 0.15 },
+  wallLive = { r = 1.0, g = 0.15, b = 0.1, a = 0.6 },
 }
+
+M.WALL_SINK = 0.3 -- m of the wall below the start's altitude, so it doesn't float
 
 local function v3(x, y, z) return vec3(x, y, z) end
 
@@ -41,8 +46,31 @@ function M.drawCheckpoint(checkpoint, style, label, carPos)
   end)
 end
 
--- Draw the next checkpoint and a faint one for the checkpoint after.
+-- The start wall (checkpointDetector.wall): a box WALL_HEIGHT tall and
+-- WALL_THICKNESS thick across its width.
+function M.drawWall(wall, style, carPos)
+  local dd = rawget(_G, 'debugDrawer')
+  if not dd or not wall then return end
+  if carPos and checkpointDetector.horizontalDistance(wall.center, carPos) > M.MAX_DRAW_DISTANCE then return end
+  local c = STYLES[style] or STYLES.wall
+  local rx, ry = wall.dir.y, -wall.dir.x
+  local z = wall.center.z - M.WALL_SINK + wall.height / 2
+  local hw = wall.halfWidth
+  pcall(function()
+    -- along the wall from end to end; the cross-section is (height, thickness)
+    dd:drawSquarePrism(v3(wall.center.x - rx * hw, wall.center.y - ry * hw, z),
+      v3(wall.center.x + rx * hw, wall.center.y + ry * hw, z),
+      Point2F(wall.height, wall.thickness), Point2F(wall.height, wall.thickness),
+      ColorF(c.r, c.g, c.b, c.a))
+  end)
+end
+
+-- Draw the next checkpoint and a faint one for the checkpoint after, and the
+-- start wall until GO (the start itself is hidden once Start is pressed).
 function M.drawSession(session, carPos, showAfter)
+  if session.state == 'approach' or session.state == 'staged' then
+    M.drawWall(session:wallFrame(), session.state == 'staged' and 'wallLive' or 'wall', carPos)
+  end
   local idx = session:upcoming(2)
   local n = #session.route.checkpoints
   for k, ci in ipairs(idx) do
