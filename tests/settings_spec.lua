@@ -29,6 +29,18 @@ describe('settings', function()
     assert.is_true(settings.get('gpsToNextCheckpoint'))
   end)
 
+  it('lists every setting and checks values', function()
+    local _, b = memory({ gpsToNextCheckpoint = false })
+    settings.setBackend(b)
+    local all = settings.all()
+    assert.is_false(all.gpsToNextCheckpoint)
+    all.gpsToNextCheckpoint = true   -- a copy: changing it changes nothing
+    assert.is_false(settings.get('gpsToNextCheckpoint'))
+    assert.is_true(settings.valid('gpsToNextCheckpoint', true))
+    assert.is_false(settings.valid('gpsToNextCheckpoint', 1))
+    assert.is_false(settings.valid('noSuchSetting', true))
+  end)
+
   it('saves a change, and refuses unknown settings or wrong types', function()
     local files, b = memory(nil)
     settings.setBackend(b)

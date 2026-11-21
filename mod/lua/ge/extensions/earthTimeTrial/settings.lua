@@ -51,6 +51,19 @@ function M.get(key)
   return v
 end
 
+-- Every setting's current value (a copy).
+function M.all()
+  local out = {}
+  for k in pairs(M.DEFAULTS) do out[k] = M.get(k) end
+  return out
+end
+
+-- Is value a valid value for a known setting?
+function M.valid(key, value)
+  local default = M.DEFAULTS[key]
+  return default ~= nil and type(value) == type(default)
+end
+
 -- Change a known setting and save. Returns ok.
 function M.set(key, value)
   local default = M.DEFAULTS[key]

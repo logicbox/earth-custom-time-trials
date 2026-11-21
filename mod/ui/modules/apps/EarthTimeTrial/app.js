@@ -20,6 +20,8 @@ angular.module('beamng.apps')
       scope.routes = []
       scope.form = { name: '', circuit: false }
       scope.formSynced = false   // has the form been taken from the extension yet?
+      scope.settingsForm = {}
+      scope.settingsSynced = false   // the same, for the settings dialog
       scope.edit = { renameId: null, renameName: '', deleteId: null }
 
       scope.$on('EarthTimeTrialState', function (event, data) {
@@ -34,6 +36,13 @@ angular.module('beamng.apps')
             var f = scope.s.recorder && scope.s.recorder.form
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
+          }
+          // the settings dialog: take its unsaved values once per opening
+          if (!(scope.s.settings && scope.s.settings.open)) {
+            scope.settingsSynced = false
+          } else if (!scope.settingsSynced) {
+            scope.settingsForm = angular.copy(scope.s.settings.draft || {})
+            scope.settingsSynced = true
           }
         })
       })
@@ -66,7 +75,23 @@ angular.module('beamng.apps')
       scope.restart = function () { call('restart') }
       scope.abort = function () { call('abort') }
       scope.stop = function () { call('stop') }
-      scope.refresh = function () { call('requestRoutes') }
+      // Settings dialog: open, change (kept in the extension as it changes, as
+      // the route form is), save when something changed, close
+      scope.openSettings = function () {
+        scope.settingsSynced = false
+        call('openSettings')
+      }
+      scope.settingChanged = function (key) { call('setSettingDraft', key, scope.settingsForm[key]) }
+      scope.saveSettings = function () { call('saveSettings') }
+      scope.closeSettings = function () { call('closeSettings') }
+      scope.settingsDirty = function () {
+        var saved = scope.s.settings && scope.s.settings.saved
+        if (!saved) return false
+        for (var k in saved) {
+          if (Object.prototype.hasOwnProperty.call(saved, k) && scope.settingsForm[k] !== saved[k]) return true
+        }
+        return false
+      }
 
       scope.startRename = function (r) {
         scope.edit.renameId = r.id

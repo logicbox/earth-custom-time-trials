@@ -34,6 +34,7 @@ local st = {
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
+  settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
   message = nil,
   lastResult = nil,
   uiTimer = 0,
@@ -122,6 +123,11 @@ end
 
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod }
+  -- the settings dialog (route list only): the unsaved values are kept here,
+  -- not only in the app, which the game can recreate (menus, the map)
+  if st.settingsDraft and st.mode == 'idle' then
+    s.settings = { open = true, draft = st.settingsDraft, saved = settings.all() }
+  end
   if st.mode == 'recording' and st.recorder then
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form }
   elseif st.mode == 'run' and st.session then
@@ -224,11 +230,41 @@ end
 
 -- Route creation -----------------------------------------------------------
 
+-- The settings dialog ---------------------------------------------------------------
+
+function M.openSettings()
+  if st.mode ~= 'idle' then return end
+  st.settingsDraft = settings.all()
+  pushState()
+end
+
+-- A change in the dialog, not saved yet.
+function M.setSettingDraft(key, value)
+  if not st.settingsDraft or not settings.valid(key, value) then return end
+  st.settingsDraft[key] = value
+end
+
+function M.saveSettings()
+  if not st.settingsDraft then return end
+  local ok = true
+  for k, v in pairs(st.settingsDraft) do
+    if settings.get(k) ~= v then ok = settings.set(k, v) and ok end
+  end
+  if not ok then notify('Could not save the settings') end
+  pushState()
+end
+
+function M.closeSettings()
+  st.settingsDraft = nil
+  pushState()
+end
+
 function M.newRoute()
   if not guard() then return end
+  st.settingsDraft = nil
   st.session, st.route = nil, nil
   st.recorder = recorderMod.new()
-  -- the name, circuit and laps as typed: kept here, not only in the UI app,
+  -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
   st.recorder.form = { name = '', circuit = false }
   st.mode = 'recording'
@@ -420,6 +456,7 @@ function M.loadRoute(id)
   end
   st.recorder = nil
   st.message = nil
+  st.settingsDraft = nil
   cancelTurn()
   clearRunGps()
   startSession(route)

@@ -132,7 +132,8 @@ A UI app with:
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (New route, Start, Stop, Restart, Save) on the left;
-  Close route, Cancel, Abort and Refresh on the right
+  Close route, Cancel, Abort and, on the route list, a white gear button
+  that opens the settings (section 7) on the right
 - create new route button
 - load route button / list of recent routes
 
@@ -252,7 +253,7 @@ back to it, and later checkpoints don't count until it's passed.
 All game logic lives in one Game Engine (GE) Lua extension with internal
 modules. The UI is a thin view: it sends commands and shows the state it is
 told. Anything the player types in it (the route name and circuit box while
-making a route) is sent to the extension as it changes and comes back in the
+making a route, unsaved settings) is sent to the extension as it changes and comes back in the
 state, because the game can recreate the app at any time and it would lose
 anything kept only in the app. No vehicle-side Lua is needed for v1, since GE Lua can read the player
 vehicle's position, velocity and direction each frame.
@@ -512,9 +513,15 @@ saved with the route replaced both.
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
-fall back to the defaults). There is no settings page yet. In place now:
+fall back to the defaults). The gear button on the route list opens a
+settings dialog, centred on the screen like the one for making a route:
 
-- GPS to the next checkpoint during a run (on): `gpsToNextCheckpoint`
+- **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
+
+**Save** (left) is enabled only when something differs from what's saved; it
+saves and leaves the dialog open. **Close** (right) closes it, dropping
+unsaved changes. As with the route form, the unsaved values are kept in the
+extension, so opening the map or a menu doesn't lose them.
 
 Planned:
 
