@@ -226,7 +226,10 @@ Until then it's drawn at the car's height and counts at any height.
      with no delta. The same goes for the first lap record saved into a times
      file from before lap records were kept.
 
-   Press Restart (or the restart key) to go again, or close the route.
+   Press Restart (or the restart key) to go again, or close the route. After
+   a finished sprint, Restart teleports straight back to the start (as
+   **Teleport to start**, turning the car to the start's heading) for quick
+   repeats; after a stopped hot lap, it goes back to approaching the start.
 
 A run is **cancelled** (no time saved) if the player resets or recovers the
 vehicle, switches vehicles, teleports, or presses the abort key. In v1 we

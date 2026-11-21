@@ -501,11 +501,16 @@ function M.start()
   if st.session and st.session:start() then pushState() end
 end
 
+-- Restart (the button, or the restart key). After a finished sprint it
+-- teleports straight back to the start, for quick repeats; otherwise it just
+-- goes back to approaching the start.
 function M.restart()
   if st.session then
+    local quickRepeat = st.session.state == 'finished' and st.route and st.route.type ~= 'circuit'
     st.lastResult = nil
     st.session:restart()
     pushState()
+    if quickRepeat then M.teleportToStart() end
   end
 end
 
