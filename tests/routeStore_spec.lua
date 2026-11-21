@@ -50,6 +50,31 @@ describe('routes', function()
     assert.is_nil(store.loadRoute('../evil'))
   end)
 
+  it('gives every checkpoint a heading, 0 by default', function()
+    local r = route('aaaa0004', 'Headings')
+    r.checkpoints[1].heading = 36.0
+    r.checkpoints[2].heading = nil            -- an older route: no heading
+    assert.is_true((store.saveRoute(r)))
+    local back = store.loadRoute('aaaa0004')
+    assert.equal(36.0, back.checkpoints[1].heading)
+    assert.equal(0, back.checkpoints[2].heading)
+    assert.equal(0, store.listRoutes()[1].checkpoints[2].heading)
+  end)
+
+  it('wraps headings into 0..360 and rejects ones that are not numbers', function()
+    assert.equal(0, store.normalHeading(nil))
+    assert.equal(210, store.normalHeading(210))
+    assert.equal(359, store.normalHeading(359))
+    assert.equal(0, store.normalHeading(360))
+    assert.equal(350, store.normalHeading(-10))
+    assert.equal(10, store.normalHeading(370))
+    assert.is_nil(store.normalHeading('north'))
+    assert.is_nil(store.normalHeading(0 / 0))
+    local r = route('aaaa0005', 'Bad heading')
+    r.checkpoints[1].heading = 'north'
+    assert.is_false((store.saveRoute(r)))
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)

@@ -57,6 +57,25 @@ function M.isoNow()
   return os.date('!%Y-%m-%dT%H:%M:%SZ')
 end
 
+-- A checkpoint's heading: degrees clockwise from true north, 0 <= h < 360.
+-- Missing means 0. Stored for every checkpoint; nothing uses it yet (it's
+-- meant for the start).
+M.DEFAULT_HEADING = 0
+
+function M.normalHeading(h)
+  if h == nil then return M.DEFAULT_HEADING end
+  if type(h) ~= 'number' or h ~= h or h == math.huge or h == -math.huge then return nil end
+  h = h % 360
+  if h >= 360 then h = 0 end   -- (a tiny negative rounds up to 360)
+  return h
+end
+
+-- Fill in defaults in a valid route: every checkpoint gets a heading in range.
+local function withDefaults(r)
+  for _, c in ipairs(r.checkpoints) do c.heading = M.normalHeading(c.heading) end
+  return r
+end
+
 -- ok, err
 function M.validateRoute(r)
   if type(r) ~= 'table' then return false, 'not a table' end
@@ -69,6 +88,9 @@ function M.validateRoute(r)
     if type(g.lat) ~= 'number' or type(g.lon) ~= 'number' then
       return false, 'checkpoint ' .. i .. ' is missing lat or lon'
     end
+    if M.normalHeading(g.heading) == nil then
+      return false, 'checkpoint ' .. i .. ' has a bad heading'
+    end
   end
   return true
 end
@@ -80,7 +102,7 @@ function M.listRoutes()
     local r = io_().read(path)
     local ok, err = M.validateRoute(r)
     if ok then
-      out[#out + 1] = r
+      out[#out + 1] = withDefaults(r)
     elseif rawget(_G, 'log') then
       log('W', 'earthTimeTrial', 'Skipping route file ' .. tostring(path) .. ': ' .. tostring(err))
     end
@@ -92,13 +114,13 @@ function M.loadRoute(id)
   id = cleanId(id)
   if not id then return nil end
   local r = io_().read(routePath(id))
-  if M.validateRoute(r) then return r end
+  if M.validateRoute(r) then return withDefaults(r) end
 end
 
 function M.saveRoute(route)
   local ok, err = M.validateRoute(route)
   if not ok then return false, err end
-  io_().write(routePath(route.id), route)
+  io_().write(routePath(route.id), withDefaults(route))
   return true
 end
 

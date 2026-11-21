@@ -274,8 +274,8 @@ Route file:
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
   "checkpoints": [
-    { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "width": 8.0 },
-    { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "width": 8.0 }
+    { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "heading": 152.0, "width": 8.0 },
+    { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "heading": 0.0, "width": 8.0 }
   ]
 }
 ```
@@ -285,6 +285,11 @@ Route file:
   finish. For a circuit the first checkpoint is also the finish and the lap
   count comes from `laps`.
 - `width` is the checkpoint cylinder's diameter in metres.
+- `heading` is a direction in degrees clockwise from true north, from 0 up to
+  (not including) 360; 0 if missing. Every checkpoint has one, but for now
+  only the start's is meant to be used, and nothing acts on it yet. Values
+  outside the range are wrapped into it (360 reads as 0, -10 as 350); one
+  that isn't a number makes the route invalid.
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
   the car comes near and its altitude is measured (section 6.6).
 - `format` lets us migrate old files later.

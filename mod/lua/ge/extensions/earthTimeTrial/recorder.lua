@@ -33,6 +33,7 @@ function Recorder:addFromCar(pose)
     lon = round(pose.lon, 7),
     alt = round(pose.alt or 0, 2),
     width = self.defaultWidth,
+    heading = 0,   -- not set from anything yet (routeStore.DEFAULT_HEADING)
   }
   self.checkpoints[#self.checkpoints + 1] = g
   return g
@@ -48,6 +49,7 @@ function Recorder:addFromGps(gps)
     lon = round(gps.lon, 7),
     needsAlt = true,
     width = self.defaultWidth,
+    heading = 0,   -- not set from anything yet (routeStore.DEFAULT_HEADING)
   }
   self.checkpoints[#self.checkpoints + 1] = g
   return g
@@ -75,7 +77,8 @@ function Recorder:build(opts)
   local laps = circuit and math.max(1, math.floor(tonumber(opts.laps) or 1)) or 1
   local checkpoints = {}
   for i, g in ipairs(self.checkpoints) do
-    checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, width = g.width, needsAlt = g.needsAlt }
+    checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading or 0, width = g.width,
+                       needsAlt = g.needsAlt }
   end
   return {
     format = 1,
