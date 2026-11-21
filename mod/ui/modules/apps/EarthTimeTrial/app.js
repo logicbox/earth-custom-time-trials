@@ -113,6 +113,22 @@ angular.module('beamng.apps')
       }
       scope.isRecord = function () { return !!(scope.s.run && scope.s.run.isPB) }
 
+      // Hot lapping: a lap's last sector row carries the completed lap's time:
+      // bold; the fastest lap so far this run green, or purple if it beats the
+      // lap record as it stood when the run began (a first ever record too).
+      scope.lapTimeClass = function (r) {
+        if (!r || r.n !== r.total || typeof r.lapTime !== 'number') return ''
+        var best = null
+        var rows = (scope.s.run && scope.s.run.rows) || []
+        for (var i = 0; i < rows.length; i++) {
+          var x = rows[i]
+          if (x.n === x.total && typeof x.lapTime === 'number' && (best === null || x.lapTime < best)) best = x.lapTime
+        }
+        if (r.lapTime !== best) return 'lapdone'
+        var rec = scope.s.run.lapRecordAtStart
+        return (typeof rec !== 'number' || best < rec) ? 'lapdone laprecord' : 'lapdone sessionbest'
+      }
+
       // The passed rows, newest first (a copy; the state's list is oldest first).
       scope.newestFirst = function (rows) {
         return Array.isArray(rows) ? rows.slice().reverse() : []

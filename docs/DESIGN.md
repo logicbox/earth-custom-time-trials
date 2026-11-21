@@ -120,8 +120,12 @@ A UI app with:
   Circuits: "Lap 2 Sector 1 / 3", that sector's own time, the lap time so far,
   and the delta of that against the best lap time at the same point in any
   earlier lap this run (none in the first lap; on the last sector it's the
-  lap time against the best earlier lap). The list scrolls and keeps the
-  top, the newest rows, in view
+  lap time against the best earlier lap). On each lap's last sector row the
+  lap time so far is the completed lap's time, shown in bold with the row's
+  label; the fastest lap
+  so far this run is green there, or purple if it beats the lap record as it
+  stood when the run began (a first ever record too). The list scrolls and
+  keeps the top, the newest rows, in view
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - create new route button
 - load route button / list of recent routes

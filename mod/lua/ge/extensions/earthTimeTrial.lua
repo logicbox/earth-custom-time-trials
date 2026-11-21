@@ -135,6 +135,8 @@ local function buildState()
     s.run.isLapPB = st.lastResult and st.lastResult.isLapPB
     s.run.bestLap = st.lastResult and st.lastResult.bestLap
     s.run.prevBestLap = st.lastResult and st.lastResult.prevBestLap
+    -- hot lapping: the lap record as it stood when this run began (nil if none)
+    s.run.lapRecordAtStart = st.lapRecord and st.lapRecord.time
     local ci = st.session:nextCheckpointIndex()
     local veh = playerVehicle()
     if ci and veh then

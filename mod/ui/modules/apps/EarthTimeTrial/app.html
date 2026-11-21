@@ -29,6 +29,9 @@
     .ett .ett-rows tr.head td { border-bottom: 1px solid #2a2f38; }
     .ett .ett-rows tr.final td { color: #ffcf6b; }
     .ett .ett-rows tr.record td { color: #c387ff; }
+    .ett .ett-rows td.lapdone { font-weight: bold; }
+    .ett .ett-rows tr td.sessionbest { color: #4cd964; }
+    .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
     .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
@@ -175,9 +178,9 @@
             <td class="num" ng-class="{ ahead: totalDelta() < 0, behind: totalDelta() > 0 }">{{ fmtDelta(totalDelta()) }}</td>
           </tr>
           <tr ng-repeat="r in newestFirst(s.run.rows) track by $index">
-            <td>{{ rowLabel(r.lap, r.n, r.total) }}</td>
+            <td ng-class="{ lapdone: isCircuit() && r.n === r.total }">{{ rowLabel(r.lap, r.n, r.total) }}</td>
             <td class="num">{{ fmtTime(r.time) }}</td>
-            <td class="num" ng-if="isCircuit()">{{ fmtTime(r.lapTime) }}</td>
+            <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
           </tr>
         </table>
