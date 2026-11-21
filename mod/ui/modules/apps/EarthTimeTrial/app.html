@@ -88,10 +88,11 @@
     <div class="muted">{{ s.recorder.checkpoints.length }} checkpoints placed</div>
     <div class="ett-overlay">
       <h3>New route</h3>
-      <div class="muted">The first checkpoint is the start.</div>
+      <div class="muted">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
       <div>
         <button class="primary" ng-click="addFromCar()">Add from car</button>
-        <button class="primary" ng-click="addFromGps()">Add from GPS</button>
+        <button class="primary" ng-click="addFromGps()" ng-disabled="!s.recorder.checkpoints.length"
+                title="The start is added from the car">Add from GPS</button>
         <button ng-click="undo()" ng-disabled="!s.recorder.checkpoints.length">Undo</button>
       </div>
       <div class="msg" ng-if="s.message">{{ s.message }}</div>

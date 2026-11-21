@@ -33,7 +33,9 @@ function Recorder:addFromCar(pose)
     lon = round(pose.lon, 7),
     alt = round(pose.alt or 0, 2),
     width = self.defaultWidth,
-    heading = 0,   -- not set from anything yet (routeStore.DEFAULT_HEADING)
+    -- the car's heading: the start's is what the car faces after a teleport;
+    -- the others are stored but not used yet
+    heading = type(pose.heading) == 'number' and round(pose.heading % 360, 1) % 360 or 0,
   }
   self.checkpoints[#self.checkpoints + 1] = g
   return g
@@ -43,13 +45,15 @@ end
 -- gps: api.gps(). It has no altitude yet: that is measured when the car comes
 -- near (heights.lua), since the terrain there usually hasn't streamed in.
 function Recorder:addFromGps(gps)
+  -- the start needs a heading, which only the car gives
+  if #self.checkpoints == 0 then return nil, 'Add the start from the car' end
   if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
   local g = {
     lat = round(gps.lat, 7),
     lon = round(gps.lon, 7),
     needsAlt = true,
     width = self.defaultWidth,
-    heading = 0,   -- not set from anything yet (routeStore.DEFAULT_HEADING)
+    heading = 0,   -- a GPS point has no direction (and only the start's is used)
   }
   self.checkpoints[#self.checkpoints + 1] = g
   return g

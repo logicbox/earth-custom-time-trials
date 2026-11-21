@@ -32,7 +32,6 @@ local st = {
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
-  facingCheck = nil,   -- checking which way the car ended up: {wait, wanted}
   message = nil,
   lastResult = nil,
   uiTimer = 0,
@@ -240,6 +239,10 @@ end
 function M.addCheckpointFromCar()
   if st.mode ~= 'recording' then return end
   local g, err = st.recorder:addFromCar(geo.pose())
+  if g then
+    local n = #st.recorder.checkpoints - 1
+    logm('I', string.format('%s heading set to %.1f degrees', n == 0 and 'Start' or ('Checkpoint ' .. n), g.heading))
+  end
   st.message = err
   pushState()
   return g
@@ -309,9 +312,7 @@ end
 
 -- Turning the car after "Teleport to start" -------------------------------------
 -- Once the world is ready, turn the car to the start's heading (checkpoint
--- 0's; 0, north, if the route doesn't set one). A moment later it logs which
--- way it meant to face and which way the car reports (beamng.log only), so it
--- can be checked if it goes wrong.
+-- 0's, the car's heading when the start was added; 0, north, if missing).
 
 -- Turn the player's car to a game direction where it stands, the way
 -- BeamNG.Earth sets the car down after its own teleport.
@@ -329,12 +330,12 @@ local function faceDir(dir)
 end
 
 local function cancelTurn()
-  st.turnPending, st.facingCheck = false, nil
+  st.turnPending = false
 end
 
 local function startTurn()
   if not st.route then return end
-  st.turnPending, st.facingCheck = true, nil
+  st.turnPending = true
   st.message = "Turning the car to the start's heading..."
   pushState()
 end
@@ -350,19 +351,6 @@ local function turnToStart()
   local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
   local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
   if dir then faceDir(dir) end
-  st.facingCheck = { wait = 1.0, wanted = heading }
-  logm('I', string.format("Turning the car to the start's heading, %.1f degrees", heading))
-end
-
--- A moment after turning: log what was wanted and what the car reports, and
--- tell the player what to do next.
-local function reportFacing()
-  local c = st.facingCheck
-  st.facingCheck = nil
-  local pose = geo.pose()
-  local got = pose and pose.heading
-  logm('I', string.format("Facing the start's heading: wanted %.0f deg, car %s", c.wanted,
-    got and string.format('%.0f deg', got) or '?'))
   st.message = nil
   notify('Drive into the start checkpoint, stop and press Start', 4)
   pushState()
@@ -544,13 +532,8 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
 
   if st.mode ~= 'run' or not st.session then return end
 
-  -- after "Teleport to start": turn the car to the start's heading, then report
-  if st.turnPending and geo.ready() then
-    turnToStart()
-  elseif st.facingCheck then
-    st.facingCheck.wait = st.facingCheck.wait - dtReal
-    if st.facingCheck.wait <= 0 then reportFacing() end
-  end
+  -- after "Teleport to start": turn the car to the start's heading
+  if st.turnPending and geo.ready() then turnToStart() end
 
   local pos, speed = carState(veh)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })

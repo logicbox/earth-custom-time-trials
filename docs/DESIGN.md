@@ -129,12 +129,18 @@ fainter one for the checkpoint after it (section 6.5).
 1. Press **New route** in the Time Trial app.
 2. An overlay centred on the screen holds the route creation UI. Add checkpoints
    with either button:
-   - **Add from car**: a checkpoint at the car's current position.
+   - **Add from car**: a checkpoint at the car's current position, with the
+     car's heading.
    - **Add from GPS**: a checkpoint at the GPS position currently set on the
      BeamNG.Earth world map (M key), so checkpoints can be placed without driving
      there.
 
-   The first checkpoint is the start.
+   The first checkpoint is the start. It can only be added from the car (the
+   **Add from GPS** button stays disabled until there is one), because its
+   heading, the car's, is the way the car faces after **Teleport to start**.
+   Checkpoints added from the car later store the car's heading too, but it
+   isn't used or shown; GPS checkpoints get 0. Each heading saved is logged to
+   `beamng.log`.
 3. Name the route and press **Save**.
    - By default the route is a sprint, and the last checkpoint is the finish.
    - Tick **Make a circuit** and the start doubles as the finish, with a lap
@@ -284,10 +290,12 @@ Route file:
   count comes from `laps`.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
-  (not including) 360; 0 if missing. Every checkpoint has one, but only the
-  start's is used: after **Teleport to start** the car is turned to face it
-  (section 6.7). Values outside the range are wrapped into it (360 reads as
-  0, -10 as 350); one that isn't a number makes the route invalid.
+  (not including) 360; 0 if missing. The start's is the car's heading when it
+  was added, and after **Teleport to start** the car is turned to face it
+  (section 6.7). Other checkpoints store the car's heading too (0 for GPS
+  checkpoints), unused for now. Values outside the range are wrapped into it
+  (360 reads as 0, -10 as 350); one that isn't a number makes the route
+  invalid.
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
   the car comes near and its altitude is measured (section 6.6).
 - `format` lets us migrate old files later.
@@ -447,8 +455,8 @@ So, once a second while a route is loaded and the world is ready:
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
 start**, once `onBeamNGEarthWorldReady` says the world is there and it's
-ready, the mod turns the car itself to the start's `heading` (checkpoint 0's;
-0, north, if the route doesn't set one):
+ready, the mod turns the car itself to the start's `heading` (checkpoint 0's:
+the car's heading when the start was added; 0, north, if missing):
 
 1. Convert the heading to a direction in game space at the car (by converting
    the car's position and a point 10 m along the heading, which allows for
@@ -456,9 +464,7 @@ ready, the mod turns the car itself to the start's `heading` (checkpoint 0's;
    origin).
 2. Turn the car where it stands, the way BeamNG.Earth sets the car down after
    its own teleport (`spawn.safeTeleport` with `quatFromDir`).
-3. A second later, log (to `beamng.log` only, tagged `earthTimeTrial`) the
-   heading wanted and the one the car reports, so it can be checked if it goes
-   wrong. Then tell the player to drive into the start.
+3. Tell the player to drive into the start.
 
 Earlier versions worked the direction out instead: from the GPS route's
 departure direction (it usually faced the wrong way in game), then from the
