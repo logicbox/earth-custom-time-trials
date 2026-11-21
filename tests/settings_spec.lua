@@ -1,0 +1,44 @@
+local settings = require('earthTimeTrial/settings')
+
+local function memory(initial)
+  local files = { [settings.PATH] = initial }
+  return files, {
+    read = function(path) return files[path] end,
+    write = function(path, data) files[path] = data end,
+  }
+end
+
+describe('settings', function()
+  it('defaults to the GPS following the next checkpoint', function()
+    local _, b = memory(nil)
+    settings.setBackend(b)
+    assert.is_true(settings.get('gpsToNextCheckpoint'))
+  end)
+
+  it('reads a saved value', function()
+    local _, b = memory({ gpsToNextCheckpoint = false })
+    settings.setBackend(b)
+    assert.is_false(settings.get('gpsToNextCheckpoint'))
+  end)
+
+  it('ignores saved values of the wrong type, and a broken file', function()
+    local _, b = memory({ gpsToNextCheckpoint = 'no' })
+    settings.setBackend(b)
+    assert.is_true(settings.get('gpsToNextCheckpoint'))
+    settings.setBackend({ read = function() error('bad json') end, write = function() end })
+    assert.is_true(settings.get('gpsToNextCheckpoint'))
+  end)
+
+  it('saves a change, and refuses unknown settings or wrong types', function()
+    local files, b = memory(nil)
+    settings.setBackend(b)
+    assert.is_true(settings.set('gpsToNextCheckpoint', false))
+    assert.is_false(settings.get('gpsToNextCheckpoint'))
+    assert.is_false(files[settings.PATH].gpsToNextCheckpoint)
+    assert.is_false(settings.set('gpsToNextCheckpoint', 'off'))
+    assert.is_false(settings.set('noSuchSetting', true))
+    -- a fresh read of the file sees the saved value
+    settings.setBackend(b)
+    assert.is_false(settings.get('gpsToNextCheckpoint'))
+  end)
+end)

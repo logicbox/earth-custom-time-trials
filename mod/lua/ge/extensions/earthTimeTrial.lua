@@ -15,6 +15,7 @@ local routeStore = require('earthTimeTrial/routeStore')
 local recorderMod = require('earthTimeTrial/recorder')
 local sessionMod = require('earthTimeTrial/session')
 local heights = require('earthTimeTrial/heights')
+local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local version = require('earthTimeTrial/version')
 
@@ -32,6 +33,7 @@ local st = {
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
+  gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   message = nil,
   lastResult = nil,
   uiTimer = 0,
@@ -372,6 +374,31 @@ local function turnToStart()
   pushState()
 end
 
+-- The GPS during a run -----------------------------------------------------------
+-- With the gpsToNextCheckpoint setting (on by default), the GPS points at the
+-- next checkpoint from GO, moving on as each is passed (round and round when
+-- hot lapping), and is cleared when the run ends. A destination the player
+-- set themselves is only replaced once the run starts.
+
+local function gpsToNextCheckpoint()
+  if not settings.get('gpsToNextCheckpoint') or not st.session or not st.route then return end
+  local ci = st.session:nextCheckpointIndex()
+  local c = ci and st.route.checkpoints[ci]
+  if not c then return end
+  local name
+  if ci == 1 then name = 'start/finish'
+  elseif st.route.type ~= 'circuit' and ci == #st.route.checkpoints then name = 'finish'
+  else name = 'checkpoint ' .. (ci - 1) end
+  if geo.gpsSet(c.lat, c.lon, st.route.name .. ' (' .. name .. ')') then st.gpsSetByRun = true end
+end
+
+local function clearRunGps()
+  if st.gpsSetByRun then
+    st.gpsSetByRun = false
+    geo.gpsClear()
+  end
+end
+
 local function startSession(route)
   local veh = playerVehicle()
   st.vehicle = vehicleModel(veh)
@@ -394,12 +421,14 @@ function M.loadRoute(id)
   st.recorder = nil
   st.message = nil
   cancelTurn()
+  clearRunGps()
   startSession(route)
   pushState()
 end
 
 function M.closeRoute()
   cancelTurn()
+  clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
@@ -499,10 +528,16 @@ local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
       onFinished()
+      clearRunGps()
+    elseif e.event == 'split' then
+      gpsToNextCheckpoint()
     elseif e.event == 'lap' then
       onLap(e)
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
+      clearRunGps()
+    elseif e.event == 'restart' then
+      clearRunGps()
     elseif e.event == 'falseStart' then
       notify('False start: press Start to try again', 3)
     elseif e.event == 'go' then
@@ -511,6 +546,7 @@ local function handleEvents()
       if st.route.type == 'circuit' then
         st.lapRecord = st.vehicle and routeStore.lapRecordFor(st.route.id, st.vehicle) or nil
       end
+      gpsToNextCheckpoint()
     end
     pushState()
   end

@@ -79,7 +79,7 @@ additions are announced through `has(name)`. We need **1.7 or later** for
 | `onBeamNGEarthRebased` hook, `rebasing()` | Know when the floating origin moved (`purpose` is `'rebase'` when driving on, `'teleport'` for a teleport), and skip the frames in between. |
 | `onBeamNGEarthTeleported` hook | Cancel a run in progress. |
 | `gps()` | The GPS destination's `lat`/`lon` for **Add from GPS**. |
-| `gpsSet(lat, lon, name)` | **Navigate to start**: set the route's start as the GPS destination. |
+| `gpsSet(lat, lon, name)`, `gpsClear()` | **Navigate to start**: set the route's start as the GPS destination. During a run, point the GPS at the next checkpoint and clear it when the run ends (section 7). |
 | `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before turning the car (section 6.7). It takes no heading, so the mod turns the car itself. |
 | `notify(text, seconds)` | Short on-screen messages (run cancelled, route saved). |
 
@@ -187,7 +187,13 @@ Until then it's drawn at the car's height and counts at any height.
    **staged** state for a 3-2-1-GO countdown. Leaving the checkpoint during the
    countdown is a false start, and the player presses **Start** again.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
-   points to it when it's off screen.
+   points to it when it's off screen. With the **GPS to the next checkpoint**
+   setting (on by default), the BeamNG.Earth GPS points at the next checkpoint
+   from GO, moving on as each is passed (round and round when hot lapping),
+   and is cleared when the run ends: at the finish, Stop, a cancel, a restart,
+   or closing or loading a route. A destination the player set themselves is
+   replaced once the run starts, and only a destination the run set is
+   cleared.
 5. Each checkpoint passed adds a row to the list (see 4.1; green for ahead,
    red for behind).
 6. A sprint finishes at its last checkpoint. A circuit is hot lapped, lap
@@ -234,6 +240,7 @@ back to it, and later checkpoints don't count until it's passed.
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
+│    ├── settings       the player's settings (JSON)             │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -504,7 +511,12 @@ saved with the route replaced both.
 
 ## 7. Settings
 
-Kept in the app and saved alongside routes:
+Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
+fall back to the defaults). There is no settings page yet. In place now:
+
+- GPS to the next checkpoint during a run (on): `gpsToNextCheckpoint`
+
+Planned:
 
 - default checkpoint width (8 m)
 - countdown on/off and length (3 s)
@@ -520,7 +532,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  renderer.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -529,6 +541,7 @@ earth-time-trial/
     checkpointDetector_spec.lua
     heights_spec.lua
     session_spec.lua
+    settings_spec.lua
     geo_spec.lua
   tools/
     build.py                            # zips mod/ into dist/

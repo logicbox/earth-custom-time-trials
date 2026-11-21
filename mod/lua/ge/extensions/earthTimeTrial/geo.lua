@@ -168,6 +168,7 @@ function M.pose() local a = api(); return a and a.pose() end
 function M.gps() local a = api(); return a and a.gps() end
 function M.gpsRoute() local a = api(); return a and a.gpsRoute and a.gpsRoute() end
 function M.gpsSet(lat, lon, name) local a = api(); if not a then return false, 'no API' end; return a.gpsSet(lat, lon, name) end
+function M.gpsClear() local a = api(); if a and a.gpsClear then a.gpsClear() end end
 function M.teleport(lat, lon, name) local a = api(); if not a then return false, 'no API' end; return a.teleport(lat, lon, name) end
 function M.earthVersion() local a = api(); return a and a.earthVersion and a.earthVersion() end
 
