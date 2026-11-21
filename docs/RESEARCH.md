@@ -1,0 +1,202 @@
+# Research notes: BeamNG.drive and BeamNG.Earth
+
+What we've found out while building the mod that isn't in DESIGN.md: how
+the game and BeamNG.Earth actually behave, which calls work, and what didn't
+work. Each item says where it comes from:
+
+- **[game]**: checked in BeamNG.drive 0.40.x while testing the mod.
+- **[source]**: read in source code or docs (links at the end), not yet
+  confirmed in game.
+- **[guess]**: a likely explanation we haven't confirmed.
+
+## BeamNG.Earth
+
+### Its public API (`beamngEarth_api`)
+
+The full reference is BeamNG.Earth's `docs/ADDONS.md`. Points that matter to
+us, beyond the table in DESIGN.md section 3.1:
+
+- **[source]** Current version 1.8. Features announced through `has(name)`:
+  `pose`, `place`, `teleport`, `gps`, `notify`, `events`, `options` (1.1),
+  `gpsRoute` (1.2), `inTunnel`, `weather` (1.3), `places`, `buildings` (1.4),
+  `speedLimit` (1.5), `routeGeometry`, `transform` (1.6), `routeSteps`,
+  `rebase` (1.7), `cachedPlaces` (1.8). Fields change only with a new major
+  version.
+- **[source]** `pose()` is `{lat, lon, alt, heading, speed, ve, vn, vu,
+  camera, x, y, z, anchorLat, anchorLon}`. `heading` is degrees clockwise
+  from true north (nil with no car); `camera` is true when the free camera
+  stands in for a car; `x, y, z` are game coordinates: metres east, north and
+  up of the current anchor. `ve, vn, vu` are true-north velocities, which
+  differ from the game frame by up to about a degree far from the origin.
+- **[source]** `gps()` is `{lat, lon, name, remaining, eta, planning,
+  waypoints, legs, off, routeVersion}`. `planning` is true while a route is
+  being worked out; `routeVersion` changes with every new plan.
+- **[source]** `gpsRoute()` (1.6) is `{version, points = {{lat, lon}, ...},
+  dist, dur, elev, legs, steps}`. `steps` (1.7) are OSRM maneuvers: `type`
+  (`depart`, `turn`, `arrive`, ...), `modifier`, `name`, `location`,
+  `distance`, `duration`, `offset`, `leg`, `exit`, `bearingBefore`,
+  `bearingAfter`, `lanes` and more.
+- **[source]** `gpsSetRoute(points)` sets up to 11 waypoints; `gpsClear()`
+  removes the destination.
+- **[source]** `teleport(lat, lon, name)` takes **no heading**. Internally
+  BeamNG.Earth's `teleportTo` does take one, but only uses it for "where you
+  left off"; add-ons are told not to call internals.
+- **[source]** Events, as game hooks or `api.on`: `onBeamNGEarthWorldReady`
+  (after the level loads and after each teleport), `onBeamNGEarthTeleported`,
+  `onBeamNGEarthRouteArrived`, `onBeamNGEarthWaypointReached`,
+  `onBeamNGEarthRebased` (`purpose` is `'rebase'`, `'teleport'` or another of
+  the mod's moves), `onBeamNGEarthAddonOptions`.
+- **[source]** Also there, unused so far: `inTunnel()`, `weather()`,
+  `speedLimit()` (posted limit and unit), `places()` / `buildings()` (Overture
+  data round a point), `addonOptions(id)` (settings on the Add-ons page).
+
+### How it places the car
+
+- **[source]** After a teleport BeamNG.Earth sets the car down with
+  `spawn.safeTeleport(veh, vec3(x, y, z), quatFromDir(dir, vec3(0, 0, 1)),
+  nil, nil, false, nil, true)`, which resets the vehicle, drops its bounding
+  box onto the ground and zeroes its speed (`beamngEarth/core.lua`,
+  `placePlayer`). It may set the car down a second time (`floorCheck`),
+  keeping the car's heading.
+- **[game]** The same call, from our mod, turns the car to a direction where
+  it stands: `quatFromDir` with the car's forward direction is the right way
+  round.
+- **[source]** Teleports snap the world's anchor to a grid
+  (`SNAP_TELEPORTS`), so a place visited again loads from the server's cache.
+
+### The floating origin
+
+- **[source]** The game's origin moves with the player, so game coordinates
+  go stale at every rebase; convert again from lat/lon.
+- **[guess]** Because the car is always near the game's origin, right after a
+  teleport the game's road graph still holds the old place's roads, around
+  the same coordinates, so they can look as if they're under the car. Wait
+  for the graph to be rebuilt (`map.getMap().buildSerial` changes).
+
+### Add-ons page
+
+- **[source]** Since BeamNG.Earth 1.9.0 the add-on list is `addons.json` in
+  the BeamNG.Earth-data repository; an entry names the release, `minEarth`
+  and so on. The release zip must have the game folders (`lua/`, `ui/`,
+  `scripts/`) at its top level.
+
+## BeamNG.drive
+
+### Ground height
+
+- **[game]** `be:getSurfaceHeightBelow(vec3(x, y, z))` finds BeamNG.Earth's
+  terrain and roads.
+- **[game]** If the search starts below the surface it finds nothing usable
+  and returns the flat game floor, which converts to an altitude of about
+  0 m (0.09 m and 0.27 m in our test). Always start just above the car.
+
+### The road graph (`map`)
+
+- **[source]** `map.findClosestRoad(pos, searchRadius)` returns the two node
+  ids of the nearest road segment and the distance to its centre line (200 m
+  search by default).
+- **[source]** `map.findBestRoad(pos, dir)` prefers the segment most aligned
+  with a direction.
+- **[source]** `map.getMap()` is `{nodes, nodeAliases, buildSerial}`; a node
+  has `pos`, `radius` (half the road's width) and `links`.
+- **[source]** `map.getNodeLinkCount(id)`: more than 2 means a junction.
+- **[source]** `map.getPath(from, to, cutOffDrivability, dirMult, ...)` is
+  the shortest path as node ids (`{}` if none); `dirMult` penalises going the
+  wrong way up one-way roads. Also `getPointToPointPath`.
+- **[source]** The `onNavgraphReloaded` hook fires when the graph is
+  rebuilt.
+- **[game]** Facing along the road from the graph worked, but at a crossroads
+  the direction is ambiguous.
+- **[game]** Taking the direction from BeamNG.Earth's GPS route (the
+  `depart` step's `bearingAfter`) usually faced the wrong way. We didn't find
+  out why; the saved start heading replaced both approaches.
+
+### Vehicles
+
+- **[game]** `veh:getSpawnWorldOOBB()` gives the car's bounding box:
+  `getCenter()`, `getHalfExtents()`, `getAxis(i)`. The axes aren't
+  necessarily numbered forward/right/up, so project them onto the car's
+  forward and right directions. The box is a little bigger than the car
+  itself.
+- **[source]** `getInitialLength()`, `getInitialWidth()` and
+  `getInitialHeight()` also exist; `veh:getDirectionVector()` is forward.
+- **[source]** `veh.partConfig` is the path of the config the car was
+  spawned from (`vehicles/bastion/sport_gt_A.pc`), and isn't a `.pc` path
+  when parts were changed and not saved.
+- **[source]** `core_vehicles.getVehicleDetails(vehId)` returns:
+  - `current`: `{key, pc_file, position, color, config_key}`;
+  - `model`: includes `Name` and `Brand`;
+  - `configs`: includes `Configuration` and `Name`, which is model name plus
+    configuration, e.g. "Bastion Sport GT (A)".
+
+  Config keys are only unique within a model.
+- **[source]** `spawn.safeTeleport` resets the vehicle, so it fires
+  `onVehicleResetted`.
+
+### Drawing (`debugDrawer`)
+
+- **[game]** `drawCylinder(bottom, top, radius, ColorF(r, g, b, a))` draws
+  translucent cylinders; a 100 m one shows from about 1 km away, at night and
+  in fog.
+- **[source]** `drawSquarePrism(from, to, Point2F(a, b), Point2F(a, b),
+  colour)` draws a box between two points; which of `a` and `b` is the
+  height isn't confirmed (the game's road-graph drawing passes
+  `(0.6, roadWidth)`).
+- **[source]** `drawTextAdvanced(pos, String(text), ColorF, true, false,
+  ColorI)` draws a label.
+
+### UI apps (AngularJS)
+
+- **[source]** Apps are directives on the `beamng.apps` module, with
+  `app.json`, `app.html` and `app.js` in `ui/modules/apps/<Name>/`. They talk
+  to Lua with `bngApi.engineLua(...)` (arguments through
+  `bngApi.serializeToLua`) and get events from `guihooks.trigger` as
+  `scope.$on`.
+- **[game]** Opening the world map or the system menu takes the apps down,
+  and the game creates them afresh on return, losing anything kept only in
+  the app. Keep it in Lua.
+- **[source]** `UiUnits` is a global (`window.UiUnits`), not an injected
+  service. `UiUnits.buildString('length', metres, decimals)` follows the
+  game's Unit system → Length setting (`uiUnitLength`), and formats numbers
+  for the player's language.
+  - Metric: mm, cm, m, then km from 1000 m.
+  - Imperial: in, ft, then mi from 3 yards.
+
+  It also has a `unit` filter for templates.
+- **[game]** That `UiUnits` formatting works in game, for both metric and
+  imperial.
+- **[game]** An inline SVG icon renders fine in an app; we used it for the
+  gear button.
+
+### Files
+
+- **[source]** `jsonReadFile(path)` and `jsonWriteFile(path, data, pretty)`
+  work relative to the user folder (`settings/...`); `FS:findFiles(dir,
+  '*.json', 0, false, false)`, `FS:fileExists`, `FS:removeFile`.
+- **[game]** Files written under `settings/earthTimeTrial/` survive mod
+  updates.
+
+### Reloading during development
+
+- **[game]** Replacing the mod's zip while the game runs, then pressing F5,
+  leaves every app showing "Unknown app: ..."; a restart fixes it.
+- **[guess]** The game keeps the zip mounted and reads from where its files
+  were at mount time, so a replaced zip gives garbage. A mod in
+  `mods/unpacked/<name>/` is read from disk and shouldn't have this problem.
+  F5 reloads the UI and Ctrl+L reloads the game's Lua.
+
+## Sources
+
+- BeamNG.Earth: <https://github.com/TecnaGamer/BeamNG.Earth> (`docs/ADDONS.md`,
+  `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua` and `api.lua`)
+- A public copy of the game's UI code:
+  <https://github.com/SchankIND/ui> (`ui-vue/src/bridge/libs/UIUnits.js`,
+  `modules/apps/CameraDistance/app.js`, `lib/int/utilities.js`)
+- A public copy of the game's Lua: <https://github.com/SchankIND/lua>
+  (`ge/extensions/core/vehicles.lua`)
+- BeamNG 0.40.5 Lua stubs and docs:
+  <https://github.com/Tim0219800/beamng-lua-atlas> (`map.lua`, `vehicle.lua`,
+  `core/vehicles.md`)
+- Other mods' use of `getSpawnWorldOOBB`, `drawSquarePrism` and more:
+  <https://github.com/RLS-Modding/rls_career_overhaul>,
+  <https://github.com/my-name-is-samael/BeamJoy>
