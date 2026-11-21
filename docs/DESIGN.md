@@ -105,9 +105,13 @@ hardcodes metric or imperial, and has no units setting of its own. If
 
 A UI app with:
 
-- the main time, large (mm:ss.t: tenths only, cut off rather than rounded,
-  to keep the updates light; the list below shows milliseconds): for a
-  sprint the time since GO, for a circuit the current lap's time
+- the main time, large and right aligned (tenths only, cut off rather than
+  rounded, to keep the updates light; the list below shows milliseconds): for
+  a sprint the time since GO, for a circuit the current lap's time
+- times are shown short, with no leading zeros except one before the point
+  under a second: 1:10.343, 1:05.300, 12.345, 1.233, 0.999 (the big timer the
+  same in tenths: 1:10.3, 1.2, 0.9); time columns are right aligned with
+  even-width digits
 - `Checkpoint n / N` (sprints) or `Lap l Sector n / N` (circuits): the
   number of the checkpoint being driven towards, matching its in-world label.
   A sprint with a start, one checkpoint and a finish shows 1/2 from GO, then

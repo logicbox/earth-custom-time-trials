@@ -36,7 +36,9 @@
     .ett .behind { color: #ff5a4f; }
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
-    .ett td.num { text-align: right; white-space: nowrap; }
+    .ett td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    /* the big timer right aligned, so it doesn't shift as it grows (9.9 -> 10.0) */
+    .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums; }
     /* the checkpoint / sector log fills the space left and scrolls back */
     .ett .ett-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
     .ett .ett-rows table { font-family: sans-serif; }
@@ -194,7 +196,7 @@
 
     <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
          style="flex: 1; min-height: 0; display: flex; flex-direction: column">
-      <div class="big">{{ fmtTenths(s.run.time) }}</div>
+      <div class="big time">{{ fmtTenths(s.run.time) }}</div>
       <!-- Running: passed checkpoints (sprint: split since GO, delta on the best
            run) or sectors (circuit, hot lapping: sector time, lap time so far,
            delta of that on the best at the same point in any earlier lap this

@@ -107,15 +107,21 @@ angular.module('beamng.apps')
       scope.cancelEdit = function () { scope.edit.renameId = null; scope.edit.deleteId = null }
 
       // Formatting
+      // A time, short: no leading zeros but one before the point under a
+      // second. units: whole units of 1/scale s (1000: ms, 10: tenths).
+      // 70.343 -> 1:10.343, 65.3 -> 1:05.300, 1.233 -> 1.233, 0.999 -> 0.999.
+      function shortTime (units, scale, decs, neg) {
+        var perMinute = 60 * scale
+        var m = Math.floor(units / perMinute)
+        var ss = ((units % perMinute) / scale).toFixed(decs)
+        if (m > 0 && ss.length < decs + 3) ss = '0' + ss   // 1:05.3, not 1:5.3
+        return (neg ? '-' : '') + (m > 0 ? m + ':' : '') + ss
+      }
+
       scope.fmtTime = function (t) {
-        if (t === undefined || t === null) return '--:--.---'
-        var neg = t < 0
-        // round to whole milliseconds first, so 59.9996 shows as 01:00.000
-        var ms = Math.round(Math.abs(t) * 1000)
-        var m = Math.floor(ms / 60000)
-        var ss = ((ms % 60000) / 1000).toFixed(3)
-        if (ss.length < 6) ss = '0' + ss
-        return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
+        if (t === undefined || t === null) return '-.---'
+        // round to whole milliseconds first, so 59.9996 shows as 1:00.000
+        return shortTime(Math.round(Math.abs(t) * 1000), 1000, 3, t < 0)
       }
       scope.ceil = Math.ceil
 
@@ -195,15 +201,10 @@ angular.module('beamng.apps')
         }, 0)
       })
       // The big timer: tenths of a second, cut off (not rounded), so it reads
-      // the same as the clock it follows: 00:59.99 shows as 00:59.9.
+      // the same as the clock it follows: 59.99 shows as 59.9.
       scope.fmtTenths = function (t) {
-        if (t === undefined || t === null) return '--:--.-'
-        var neg = t < 0
-        var tenths = Math.floor(Math.abs(t) * 10 + 1e-6)
-        var m = Math.floor(tenths / 600)
-        var ss = ((tenths % 600) / 10).toFixed(1)
-        if (ss.length < 4) ss = '0' + ss
-        return (neg ? '-' : '') + (m < 10 ? '0' : '') + m + ':' + ss
+        if (t === undefined || t === null) return '-.-'
+        return shortTime(Math.floor(Math.abs(t) * 10 + 1e-6), 10, 1, t < 0)
       }
 
       scope.fmtDelta = function (d) {
