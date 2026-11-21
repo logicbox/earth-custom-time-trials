@@ -246,7 +246,8 @@
       <div class="msg">Run cancelled: {{ cancelText[s.run.cancelReason] || s.run.cancelReason }}</div>
     </div>
 
-    <div class="msg" ng-if="s.message && s.run.state !== 'running'">{{ s.message }}</div>
+    <!-- (not while the run shows as cancelled: its own line says why) -->
+    <div class="msg" ng-if="s.message && s.run.state !== 'running' && s.run.state !== 'cancelled'">{{ s.message }}</div>
     </div>
     <div class="ett-foot">
       <span class="left">
