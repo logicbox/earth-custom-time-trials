@@ -185,7 +185,7 @@ Until then it's drawn at the car's height and counts at any height.
 3. Drive into the start checkpoint and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. Across the front edge of the start stands the **start wall**:
-   a line at right angles to the start's heading, 50% wider than the start,
+   a line at right angles to the start's heading, twice as wide as the start,
    drawn as a very transparent white wall 1.25 m tall and 20 cm thick. The app's
    **Start** button is enabled only while the car is inside the start
    checkpoint, nearly stopped, and wholly behind the wall (if its nose is
@@ -466,6 +466,21 @@ counts. On a circuit, crossing the
 start/finish line to finish a lap uses the footprint like any other
 checkpoint.
 
+The finish of a sprint is the other exception: it's a line, not the
+cylinder. The **finish line** stands on the edge of the finish cylinder
+nearest the car, square to the direction from the car to the finish's centre
+(the car's own direction right on top of it), twice as wide as the finish
+(16 m for an 8 m finish) and 20 cm thick, so it turns to face the car as the
+car moves. Once the car is within 20 m of the cylinder's edge the line stops
+turning, so it doesn't look as if it's dodging the car; it turns again only
+if the car goes back beyond 30 m. The session keeps the line, so the barrier
+drawn (section 6.5) and the line tested are the same; it keeps only the
+line's direction, so a rebase doesn't move it. The run finishes when any
+part of the footprint touches the line's near face within its width
+(anywhere from there to the finish's centre counts, so a fast frame can't
+jump it), with no 10 cm allowance, timed within the frame, and with the same
+height check as a checkpoint.
+
 Only the next expected checkpoint is tested.
 
 ### 6.4 Origin shifts and teleports
@@ -500,12 +515,12 @@ green from GO until more than half the car is through it. Once Start is
 pressed the start itself is no longer drawn.
 
 **The finish of a sprint** is a chequered barrier instead of a column: the
-same size as the start wall (50% wider than the finish, 1.25 m tall, 20 cm
-thick), two rows of black and white boxes, standing on the edge of the finish
-cylinder nearest the car and square to it, so it always faces the car and
-swings round the finish's centre as the car moves (faint while it's the
-checkpoint after next). Passing the finish is tested as before (the circle);
-the barrier stands where the car enters it. `debugDrawer` has no objects to
+same size as the start wall (twice as wide as the finish, 1.25 m tall, 20 cm
+thick), two rows of black and white boxes, drawn on the finish line (section
+6.3): on the edge of the finish cylinder nearest the car and square to it, so
+it faces the car and swings round the finish's centre as the car moves, until
+the car is within 20 m and it stops turning (faint while it's the checkpoint
+after next). `debugDrawer` has no objects to
 parent, so it's a parent transform done by hand: the chequer is laid out once
 in the barrier's own frame (across and up), and each frame only that frame
 (its centre and across direction) is worked out. Circuits keep their

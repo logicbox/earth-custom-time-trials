@@ -124,17 +124,15 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
 end
 
 -- The finish of a sprint: a chequered barrier instead of a column, the same
--- size as the start wall, standing on the edge of the finish cylinder nearest
--- the car and square to it, so it always faces the car and swings round the
--- finish's centre as the car moves. Passing the finish is tested as before
--- (the circle); the barrier stands where the car enters it.
+-- size as the start wall, on the session's finish line (session:finishLine:
+-- on the edge of the finish cylinder nearest the car, square to it, frozen
+-- once the car is close). Touching the line is the finish.
 --
 -- debugDrawer draws immediately and has no objects to parent, so the barrier
 -- is done as a parent transform by hand: its chequer of boxes is laid out
 -- once, in the barrier's own frame (across, up), and each frame only the
 -- frame itself (its centre and across direction) is worked out; each box is
 -- then a couple of multiply-adds.
-M.FLAG_WIDTH = 1.5        -- times the finish's width (as the start wall)
 M.FLAG_HEIGHT = 1.25      -- m (as the start wall)
 M.FLAG_THICKNESS = 0.2    -- m
 M.FLAG_ROWS = 2           -- boxes up; across, as near square as fits
@@ -150,7 +148,7 @@ local flagCells = {}      -- laid-out boxes, by finish width: { across, up, w, h
 function M.flagLayout(finishWidth)
   local key = string.format('%.2f', finishWidth)
   if flagCells[key] then return flagCells[key] end
-  local width = finishWidth * M.FLAG_WIDTH
+  local width = finishWidth * checkpointDetector.WALL_WIDTH
   local h = M.FLAG_HEIGHT / M.FLAG_ROWS
   local cols = math.max(1, math.floor(width / h + 0.5))
   local w = width / cols
@@ -165,34 +163,19 @@ function M.flagLayout(finishWidth)
   return cells
 end
 
--- The barrier's frame for this frame: its centre on the finish circle's edge
--- nearest the car, and its across direction (the car's right). Right on top
--- of the finish, the car's own direction. nil when there's no direction.
-function M.flagFrame(finish, carPos, carDir)
-  local p = finish.pos
-  local fx, fy = p.x - carPos.x, p.y - carPos.y
-  local l = math.sqrt(fx * fx + fy * fy)
-  if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
-  if l < 1e-6 then return nil end
-  fx, fy = fx / l, fy / l
-  local r = finish.width / 2
-  return {
-    x = p.x - fx * r, y = p.y - fy * r, z = p.z - M.WALL_SINK,   -- on the near edge, the base
-    rx = fy, ry = -fx,                                            -- across: the car's right
-  }
-end
-
-function M.drawFinishFlag(finish, carPos, carDir, faint)
+-- line: the finish line (session:finishLine; its radius is the finish
+-- cylinder's); carPos: for the draw distance.
+function M.drawFinishFlag(line, carPos, faint)
   local dd = rawget(_G, 'debugDrawer')
-  if not dd or not finish or not carPos then return end
-  if checkpointDetector.horizontalDistance(finish.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
-  local f = M.flagFrame(finish, carPos, carDir)
-  if not f then return end
+  if not dd or not line or not carPos then return end
+  if checkpointDetector.horizontalDistance(line.center, carPos) > M.MAX_DRAW_DISTANCE then return end
+  local f = { x = line.center.x, y = line.center.y, z = line.center.z - M.WALL_SINK,
+              rx = line.dir.y, ry = -line.dir.x }                  -- across: the car's right
   local k = faint and M.FLAG_FAINT or 1
   pcall(function()
     local white = ColorF(M.FLAG_WHITE.r, M.FLAG_WHITE.g, M.FLAG_WHITE.b, M.FLAG_WHITE.a * k)
     local black = ColorF(M.FLAG_BLACK.r, M.FLAG_BLACK.g, M.FLAG_BLACK.b, M.FLAG_BLACK.a * k)
-    for _, c in ipairs(M.flagLayout(finish.width)) do
+    for _, c in ipairs(M.flagLayout(line.radius * 2)) do
       local a0, a1 = c.across - c.w / 2, c.across + c.w / 2
       local z = f.z + c.up
       -- a box along the barrier: cross-section (height, thickness)
@@ -235,7 +218,7 @@ function M.drawSession(session, carPos, showAfter, carDir)
       if session.route.type ~= 'circuit' and ci == n and ci ~= 1 then
         -- a sprint's finish: the chequered barrier, not a column (but the
         -- column too while debugging)
-        M.drawFinishFlag(session:checkpointFrame(ci), carPos, carDir, k ~= 1)
+        M.drawFinishFlag(session:finishLine(carPos, carDir), carPos, k ~= 1)
         if M.DEBUG_FINISH_CYLINDER then M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos) end
       else
         M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos)

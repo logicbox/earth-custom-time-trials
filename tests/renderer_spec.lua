@@ -32,33 +32,17 @@ describe('finish flag', function()
       left = math.min(left, c.across - c.w / 2); right = math.max(right, c.across + c.w / 2)
       if c.black then blacks = blacks + 1 end
     end
-    assert.near(-6, left, 1e-9); assert.near(6, right, 1e-9)   -- 12 m: 1.5 x the 8 m finish
+    assert.near(-8, left, 1e-9); assert.near(8, right, 1e-9)   -- 16 m: twice the 8 m finish
     assert.equal(#cells / 2, blacks)
     -- neighbours alternate, across and up
     assert.is_true(cells[1].black ~= cells[2].black)
     assert.is_true(cells[1].black ~= cells[3].black)
   end)
 
-  it('stands on the edge of the finish nearest the car, square to it', function()
-    local f = renderer.flagFrame(finish, p(0, -100), nil)
-    assert.near(0, f.x, 1e-9); assert.near(-4, f.y, 1e-9)   -- the near edge of the 4 m radius
-    assert.near(1, f.rx, 1e-9); assert.near(0, f.ry, 1e-9)  -- across: the car's right (east)
-  end)
-
-  it('swings round the finish as the car moves', function()
-    local f = renderer.flagFrame(finish, p(100, 0), nil)    -- the car to the east
-    assert.near(4, f.x, 1e-9); assert.near(0, f.y, 1e-9)
-    assert.near(0, f.rx, 1e-9); assert.near(1, f.ry, 1e-9)  -- facing west: right is north
-  end)
-
-  it('uses the car direction right on top of the finish', function()
-    local f = renderer.flagFrame(finish, p(0.1, 0), { x = 0, y = 1 })
-    assert.near(-4, f.y, 1e-9)
-  end)
-
   it('draws one box per cell, along the barrier', function()
     fakeDrawer()
-    renderer.drawFinishFlag(finish, p(0, -100), nil, false)
+    local gd = require('earthTimeTrial/checkpointDetector')
+    renderer.drawFinishFlag(gd.finishLine(finish, p(0, -100), nil, nil), p(0, -100), false)
     assert.equal(#renderer.flagLayout(8), #drawn.prisms)
     local b = drawn.prisms[1]
     assert.near(-4, b.a.y, 1e-9); assert.near(-4, b.b.y, 1e-9)   -- runs across (east-west) at the near edge
