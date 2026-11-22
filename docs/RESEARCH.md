@@ -152,6 +152,33 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[source]** `drawTextAdvanced(pos, String(text), ColorF, true, false,
   ColorI)` draws a label.
 
+### Sounds
+
+- **[source]** `Engine.Audio.playOnce('AudioGui', 'event:UI_CountdownGo')`
+  plays one of the game's own sounds once. `'AudioGui'` is the channel for
+  interface sounds; the second argument names the sound. An optional third
+  argument takes settings, e.g. `{volume = 1, pitch = 1, unique = true}`
+  (the editor's menu click). From a UI app, the same call can go through
+  `bngApi.engineLua(...)`.
+- **[source]** The countdown sounds are `event:UI_Countdown1`, `2`, `3` and
+  `event:UI_CountdownGo`. The game's scenarios
+  (`ge/extensions/scenario/scenarios.lua`) play them as the race countdown
+  shows each number, numbered upwards while the countdown goes down:
+
+  | Shown | Sound |
+  |---|---|
+  | 3 | `event:UI_Countdown1` |
+  | 2 | `event:UI_Countdown2` |
+  | 1 | `event:UI_Countdown3` |
+  | GO | `event:UI_CountdownGo` |
+
+  The scenario passes each call as a Lua string with its message to the
+  RaceCountdown app (`ScenarioFlashMessage`), which runs it as the number
+  appears. Other countdowns (the flowgraph and rally countdown nodes, the
+  crash test) play `UI_Countdown1` for every number and `UI_CountdownGo` at
+  the end, so the three are probably variations of one beep. Not yet heard
+  in game.
+
 ### UI apps (AngularJS)
 
 - **[source]** Apps are directives on the `beamng.apps` module, with
@@ -198,9 +225,12 @@ us, beyond the table in DESIGN.md section 3.1:
   `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua` and `api.lua`)
 - A public copy of the game's UI code:
   <https://github.com/SchankIND/ui> (`ui-vue/src/bridge/libs/UIUnits.js`,
-  `modules/apps/CameraDistance/app.js`, `lib/int/utilities.js`)
+  `modules/apps/CameraDistance/app.js`, `lib/int/utilities.js`,
+  `modules/apps/RaceCountdown/app.js`)
 - A public copy of the game's Lua: <https://github.com/SchankIND/lua>
-  (`ge/extensions/core/vehicles.lua`)
+  (`ge/extensions/core/vehicles.lua`, `ge/extensions/scenario/scenarios.lua`,
+  `ge/extensions/flowgraph/nodes/gameplay/countdown.lua`,
+  `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`)
 - BeamNG 0.40.5 Lua stubs and docs:
   <https://github.com/Tim0219800/beamng-lua-atlas> (`map.lua`, `vehicle.lua`,
   `core/vehicles.md`)
