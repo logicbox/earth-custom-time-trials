@@ -514,9 +514,12 @@ GO, or red after a false start until the car backs off it or is reset; then
 green from GO until more than half the car is through it. Once Start is
 pressed the start itself is no longer drawn.
 
-**The finish of a sprint** is a chequered barrier instead of a column: the
-same size as the start wall (twice as wide as the finish, 1.25 m tall, 20 cm
-thick), two rows of black and white boxes, drawn on the finish line (section
+**The finish of a sprint** is a chequered barrier, and its column too, so
+the finish can be seen from far off. The column fades out as the car closes
+in: whole until the car is 100 m from the cylinder's edge, gone by 50 m
+(`renderer.FINISH_FADE_START` and `FINISH_FADE_END`, in Lua), leaving the
+barrier. The barrier is the same size as the start wall (twice as wide as
+the finish, 1.25 m tall, 20 cm thick), two rows of black and white boxes, drawn on the finish line (section
 6.3): on the edge of the finish cylinder nearest the car and square to it, so
 it faces the car and swings round the finish's centre as the car moves, until
 the car is within 20 m and it stops turning (faint while it's the checkpoint

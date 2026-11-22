@@ -61,30 +61,34 @@ describe('drawing a run', function()
     return s, fake
   end
 
-  it('draws a sprint finish as the chequered barrier, not a column', function()
-    local debugCylinder = renderer.DEBUG_FINISH_CYLINDER
-    renderer.DEBUG_FINISH_CYLINDER = false
+  it('draws a sprint finish as the chequered barrier, its column fading out close up', function()
     local s, fake = running('sprint')
-    -- drive past checkpoint 1: the finish is next
+    -- drive past checkpoint 1: the finish (at 200 m) is next
     for i = 1, 400 do s:update({ pos = fake.carPos(0, i * 0.4, 0), speed = 24, dt = DT, dtReal = DT }) end
     assert.equal(3, s:nextCheckpointIndex())
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 160, 0), true, { x = 0, y = 1 })
+    renderer.drawSession(s, fake.carPos(0, 140, 0), true, { x = 0, y = 1 })   -- 56 m from its edge: faint
+    assert.equal(1, drawn.cylinders)
+    assert.is_true(#drawn.prisms >= #renderer.flagLayout(8))
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 150, 0), true, { x = 0, y = 1 })   -- 46 m: gone
     assert.equal(0, drawn.cylinders)
     assert.is_true(#drawn.prisms >= #renderer.flagLayout(8))
-    -- while debugging, the column is drawn too
-    renderer.DEBUG_FINISH_CYLINDER = true
-    fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 160, 0), true, { x = 0, y = 1 })
-    assert.equal(1, drawn.cylinders)
-    renderer.DEBUG_FINISH_CYLINDER = debugCylinder
+  end)
+
+  it('fades the finish column between 100 m and 50 m from its edge', function()
+    local finish = { pos = p(0, 0), width = 8 }
+    assert.equal(1, renderer.finishFade(finish, p(0, -104)))
+    assert.near(0.5, renderer.finishFade(finish, p(0, -79)), 1e-9)
+    assert.equal(0, renderer.finishFade(finish, p(0, -54)))
+    assert.equal(0, renderer.finishFade(finish, p(0, -10)))
   end)
 
   it('draws it faintly while it is the checkpoint after next', function()
     local s, fake = running('sprint')
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
-    assert.equal(renderer.DEBUG_FINISH_CYLINDER and 2 or 1, drawn.cylinders)   -- checkpoint 1, next
+    assert.equal(2, drawn.cylinders)   -- checkpoint 1, next, and the finish's column far off
     local faint = drawn.prisms[#drawn.prisms].colour.a
     assert.truthy(faint < 0.5)
   end)

@@ -30,9 +30,11 @@ M.WALL_SINK = 0.3 -- m of the wall below the start's altitude, so it doesn't flo
 local function v3(x, y, z) return vec3(x, y, z) end
 
 -- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
-function M.drawCheckpoint(checkpoint, style, label, carPos)
+function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   local dd = rawget(_G, 'debugDrawer')
   if not dd or not checkpoint then return end
+  fade = fade or 1
+  if fade <= 0 then return end
   if carPos and checkpointDetector.horizontalDistance(checkpoint.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
   local c = STYLES[style] or STYLES.next
   local p = checkpoint.pos
@@ -41,10 +43,10 @@ function M.drawCheckpoint(checkpoint, style, label, carPos)
   local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
   pcall(function()
     dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, base + M.HEIGHT),
-      checkpoint.width / 2, ColorF(c.r, c.g, c.b, c.a))
+      checkpoint.width / 2, ColorF(c.r, c.g, c.b, c.a * fade))
     if label then
       dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
-        ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
+        ColorF(1, 1, 1, fade), true, false, ColorI(0, 0, 0, math.floor(160 * fade + 0.5)))
     end
   end)
 end
@@ -123,8 +125,8 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
   end
 end
 
--- The finish of a sprint: a chequered barrier instead of a column, the same
--- size as the start wall, on the session's finish line (session:finishLine:
+-- The finish of a sprint: a chequered barrier (and, from afar, its column),
+-- the barrier the same size as the start wall, on the session's finish line (session:finishLine:
 -- on the edge of the finish cylinder nearest the car, square to it, frozen
 -- once the car is close). Touching the line is the finish.
 --
@@ -139,7 +141,20 @@ M.FLAG_ROWS = 2           -- boxes up; across, as near square as fits
 M.FLAG_WHITE = { r = 1.0, g = 1.0, b = 1.0, a = 0.9 }
 M.FLAG_BLACK = { r = 0.05, g = 0.05, b = 0.05, a = 0.9 }
 M.FLAG_FAINT = 0.3        -- alpha factor when it's the checkpoint after next
-M.DEBUG_FINISH_CYLINDER = true -- DEBUG: draw the finish's column too, behind the barrier
+-- The finish's column is drawn too, so the finish can be seen from far off,
+-- fading out as the car closes in: whole beyond FINISH_FADE_START, gone
+-- within FINISH_FADE_END (m from the cylinder's edge), leaving the barrier.
+M.FINISH_FADE_START = 100
+M.FINISH_FADE_END = 50
+
+-- Alpha factor for the finish's column with the car at carPos.
+function M.finishFade(finish, carPos)
+  if not finish or not carPos then return 1 end
+  local edge = checkpointDetector.horizontalDistance(finish.pos, carPos) - finish.width / 2
+  local span = M.FINISH_FADE_START - M.FINISH_FADE_END
+  if span <= 0 then return edge > M.FINISH_FADE_END and 1 or 0 end
+  return math.max(0, math.min(1, (edge - M.FINISH_FADE_END) / span))
+end
 
 local flagCells = {}      -- laid-out boxes, by finish width: { across, up, w, h, black }
 
@@ -216,10 +231,11 @@ function M.drawSession(session, carPos, showAfter, carDir)
         else label = string.format('%d / %d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
       if session.route.type ~= 'circuit' and ci == n and ci ~= 1 then
-        -- a sprint's finish: the chequered barrier, not a column (but the
-        -- column too while debugging)
+        -- a sprint's finish: the chequered barrier, and its column fading
+        -- out as the car gets close
+        local finish = session:checkpointFrame(ci)
         M.drawFinishFlag(session:finishLine(carPos, carDir), carPos, k ~= 1)
-        if M.DEBUG_FINISH_CYLINDER then M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos) end
+        M.drawCheckpoint(finish, style, label, carPos, M.finishFade(finish, carPos))
       else
         M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos)
       end
