@@ -198,7 +198,7 @@ Until then it's drawn at the car's height and counts at any height.
      every car's nose behind the same line;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
-   - after a 1 s pause (the app shows **Ready**; `startDelay` in the
+   - after a 1 s pause (the app shows nothing; `startDelay` in the
      session's defaults, in Lua), runs a 3-2-1-GO countdown with the car in
      **staged** state, with the game's own countdown sounds, as its
      scenarios play them: a beep for each of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
