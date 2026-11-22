@@ -34,6 +34,7 @@ local st = {
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
+  ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
   message = nil,
@@ -396,6 +397,9 @@ end
 -- set it down with the front of its footprint just behind the start wall
 -- (checkpointDetector.startPlacement), in the one call.
 
+-- s (real time) to treat a vehicle reset as the one our own placement causes
+local OWN_RESET_WAIT = 1.0
+
 -- Set the player's car down facing a game direction, at `at` ({x, y}; where
 -- it stands if nil), the way BeamNG.Earth sets the car down after its own
 -- teleport (which drops it onto the ground).
@@ -403,6 +407,8 @@ local function placeCar(dir, at)
   local veh = playerVehicle()
   local spawn_, vec3_, quatFromDir_ = rawget(_G, 'spawn'), rawget(_G, 'vec3'), rawget(_G, 'quatFromDir')
   if not veh or not spawn_ or not vec3_ or not quatFromDir_ then return false end
+  -- safeTeleport resets the car: that reset is ours, not the player's
+  st.ownResetLeft = OWN_RESET_WAIT
   local ok, err = pcall(function()
     local p = veh:getPosition()
     local x, y = at and at.x or p.x, at and at.y or p.y
@@ -424,6 +430,20 @@ local function startTurn()
   pushState()
 end
 
+-- Set the car down behind the start wall, along its heading
+-- (checkpointDetector.startPlacement). Returns false without the wall or the
+-- car's footprint.
+local function placeAtStart()
+  local wall = st.session and st.session:wallFrame()
+  local veh = playerVehicle()
+  local shape = wall and veh and carShape(veh, veh:getPosition())
+  if not shape then return false end
+  local at = checkpointDetector.startPlacement(wall, shape)
+  logm('I', string.format('Placing the car at the start: footprint %.2f m long, front %.2f m behind the wall',
+    shape.halfLength * 2, checkpointDetector.START_GAP))
+  return placeCar(wall.dir, at)
+end
+
 local function turnToStart()
   st.turnPending = false
   local route = st.route
@@ -434,15 +454,7 @@ local function turnToStart()
   end
   -- behind the start wall, along its heading; without the wall or the car's
   -- footprint, just turn where it stands
-  local wall = st.session and st.session:wallFrame()
-  local veh = playerVehicle()
-  local shape = wall and veh and carShape(veh, veh:getPosition())
-  if wall and shape then
-    local at = checkpointDetector.startPlacement(wall, shape)
-    logm('I', string.format('Placing the car at the start: footprint %.2f m long, front %.2f m behind the wall',
-      shape.halfLength * 2, checkpointDetector.START_GAP))
-    placeCar(wall.dir, at)
-  else
+  if not placeAtStart() then
     local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
     local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
     if dir then placeCar(dir) end
@@ -538,8 +550,12 @@ function M.teleportToStart()
   pushState()
 end
 
+-- The Start button. The car is put in the same spot as after Teleport to
+-- start, however it was driven in, then the countdown begins.
 function M.start()
-  if st.session and st.session:start() then pushState() end
+  if not st.session or not st.session.canStart then return end
+  placeAtStart()
+  if st.session:start() then pushState() end
 end
 
 -- Restart (the button, or the restart key). After a finished sprint it
@@ -694,6 +710,12 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     return
   end
 
+  -- stop waiting for the reset our own placement causes, if it never came
+  if st.ownResetLeft then
+    st.ownResetLeft = st.ownResetLeft - dtReal
+    if st.ownResetLeft <= 0 then st.ownResetLeft = nil end
+  end
+
   local veh = playerVehicle()
   if not veh then return end
 
@@ -763,7 +785,13 @@ end
 function M.onVehicleResetted(vehId)
   local veh = playerVehicle()
   if st.session and veh and veh:getID() == vehId then
-    st.session:onReset()   -- allowed during a run; cancels during the countdown
+    -- our own placement at the start isn't the player's reset (it would
+    -- cancel the countdown it comes with)
+    if st.ownResetLeft then
+      st.ownResetLeft = nil
+    else
+      st.session:onReset()   -- allowed during a run; cancels during the countdown
+    end
     handleEvents()
     refreshVehicle()   -- (changing parts resets the car)
     pushState()

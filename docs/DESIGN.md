@@ -191,6 +191,9 @@ Until then it's drawn at the car's height and counts at any height.
    **Start** button is enabled only while the car is inside the start
    checkpoint, nearly stopped, and wholly behind the wall (if its nose is
    already past it, the app says to back up). Pressing Start:
+   - puts the car in the same spot as after **Teleport to start**, just
+     behind the wall and centred (section 6.7), however it was driven in, so
+     every run starts from the same place;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
    - runs a 3-2-1-GO countdown with the car in **staged** state (the wall
@@ -585,12 +588,13 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
-### 6.7 Placing the car at the start after a teleport
+### 6.7 Placing the car at the start
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
 start** (and Restart after a sprint), once `onBeamNGEarthWorldReady` says the
-world is there and it's ready, the mod places the car itself, so every start
-is from the same spot:
+world is there and it's ready, the mod places the car itself. Pressing
+**Start** places the car the same way, after driving in too, before the
+countdown begins, so every start is from the same spot:
 
 1. Take the start wall (section 4.3: across the front edge of the start,
    square to the start's `heading`, checkpoint 0's: the car's heading when
@@ -607,6 +611,10 @@ is from the same spot:
    BeamNG.Earth sets the car down after its own teleport (`spawn.safeTeleport`
    with `quatFromDir`, which drops the car onto the ground). This is the call
    that only turned the car before, so there's no extra teleport.
+
+`safeTeleport` resets the car, which fires the game's reset hook. The reset
+that follows our own placement (within 1 s) isn't treated as the player's:
+it would cancel the countdown that pressing Start begins.
 
 If the wall or the footprint isn't available, the car is just turned where it
 stands (the heading converted to a game direction at the car, allowing for
