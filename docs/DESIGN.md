@@ -198,9 +198,10 @@ Until then it's drawn at the car's height and counts at any height.
      every car's nose behind the same line;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
-   - runs a 3-2-1-GO countdown with the car in **staged** state, with the
-     game's own countdown sounds, as its scenarios play them: a beep for each
-     of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
+   - after a 1 s pause (the app shows **Ready**; `startDelay` in the
+     session's defaults, in Lua), runs a 3-2-1-GO countdown with the car in
+     **staged** state, with the game's own countdown sounds, as its
+     scenarios play them: a beep for each of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
      `event:UI_CountdownGo` at GO, through `Engine.Audio.playOnce` on the
      interface channel. The countdown runs on game time, so pausing pauses
      it, and a countdown longer than 3 s is silent until 3;
@@ -424,8 +425,8 @@ the lap record if it's faster. A finished sprint adds a
   the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The car is set down behind the start line
-  and held still, the start is hidden, the first checkpoint is next, and the
-  countdown runs.
+  and held still, the start is hidden, the first checkpoint is next, and
+  after a 1 s pause the countdown runs.
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
   adds the reset penalty (0 s for now) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.

@@ -188,7 +188,7 @@
     </div>
 
     <div ng-if="s.run.state === 'staged'">
-      <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
+      <div class="big">{{ s.run.ready ? 'Ready' : (s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO') }}</div>
     </div>
 
     <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"

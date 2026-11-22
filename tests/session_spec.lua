@@ -1,4 +1,6 @@
 local sessionMod = require('earthTimeTrial/session')
+-- most tests count down straight from Start; the pause before it has its own test
+sessionMod.defaults.startDelay = 0
 local fakeGeo = require('fakeGeo')
 
 local DT = 1 / 60
@@ -144,6 +146,31 @@ describe('sprint', function()
       take()
     end
     assert.equal('3,2,1,go', table.concat(counts, ','))
+  end)
+
+  it('pauses a second after Start before the countdown begins', function()
+    s = sessionMod.new(route, fake, { countdown = 3, startDelay = 1 })
+    wait(s, fake, { 0, 0 }, 0.1)
+    s:popEvents()
+    assert.is_true(s:start())
+    assert.is_true(s:snapshot().ready)
+    local log = {}
+    local function take()
+      for _, e in ipairs(s:popEvents()) do
+        if e.event == 'count' then log[#log + 1] = tostring(e.n)
+        elseif e.event == 'go' then log[#log + 1] = 'go' end
+      end
+    end
+    take()
+    assert.equal('', table.concat(log, ','))          -- nothing yet
+    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0), speed = 0, dt = 0.25, dtReal = 0.25 }); take() end
+    assert.equal('', table.concat(log, ','))          -- 0.75 s: still waiting
+    s:update({ pos = fake.carPos(0, 0), speed = 0, dt = 0.25, dtReal = 0.25 }); take()
+    assert.equal('3', table.concat(log, ','))         -- 1 s: the 3
+    assert.is_nil(s:snapshot().ready)
+    for _ = 1, 12 do s:update({ pos = fake.carPos(0, 0), speed = 0, dt = 0.25, dtReal = 0.25 }); take() end
+    assert.equal('3,2,1,go', table.concat(log, ','))  -- GO 4 s after Start
+    assert.equal('running', s.state)
   end)
 
   it('has no false start: the countdown runs on wherever the car goes', function()

@@ -39,7 +39,8 @@ local S = {
 M.states = S
 
 M.defaults = {
-  countdown = 3,     -- s; 0 starts the clock as soon as the car is staged
+  countdown = 3,     -- s; 0 starts the clock as soon as the countdown would begin
+  startDelay = 1,    -- s between pressing Start and the countdown's 3 (the car settles)
   stageSpeed = 1.0,  -- m/s, below this the car counts as stopped
   cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
   jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels...
@@ -101,7 +102,7 @@ function Session:_resetRun()
   self.step = 1
   self.splits = {}
   self.lastSplit, self.lastDelta = nil, nil
-  self.countdownLeft = nil
+  self.countdownLeft, self.delayLeft = nil, nil
   self.result = nil
   self.cancelReason = nil
   self.canStart = false
@@ -296,7 +297,15 @@ function Session:update(input)
   end
 
   if st == S.STAGED then
-    -- the car is held still until GO: nothing to test
+    -- the car is held still until GO: nothing to test. First the pause
+    -- after Start, then the countdown (any time left over goes on to it).
+    if self.delayLeft then
+      self.delayLeft = self.delayLeft - dt
+      if self.delayLeft > 0 then return end
+      dt = -self.delayLeft
+      self.delayLeft = nil
+      if not self:_beginCount() then return end
+    end
     local shown = math.ceil(self.countdownLeft)
     self.countdownLeft = self.countdownLeft - dt
     if self.countdownLeft <= 0 then
@@ -328,7 +337,7 @@ end
 
 function Session:_go(leftover)
   self.state = S.RUNNING
-  self.countdownLeft = nil
+  self.countdownLeft, self.delayLeft = nil, nil
   self.clock = leftover or 0
   self.p0Time = self.clock
   self:_emit('go')
@@ -411,7 +420,7 @@ function Session:cancel(reason)
   self.state = S.CANCELLED
   self.cancelReason = reason
   self.cancelHold = self.opts.cancelHold
-  self.countdownLeft = nil
+  self.countdownLeft, self.delayLeft = nil, nil
   self.p0, self.p0Geo = nil, nil
   self.jumpPending = nil
   self:_emit('cancelled', { reason = reason })
@@ -440,11 +449,19 @@ function Session:start()
   self.state = S.STAGED
   self.countdownLeft = self.opts.countdown
   self:_emit('staged', { countdown = self.countdownLeft })
+  local delay = self.opts.startDelay or 0
+  if delay > 0 then self.delayLeft = delay else self:_beginCount() end
+  return true
+end
+
+-- The countdown proper begins (after startDelay): its first number, or GO
+-- straight away without a countdown. Returns whether it's still counting.
+function Session:_beginCount()
   if self.countdownLeft <= 0 then
     self:_go(0)
-  else
-    self:_emit('count', { n = math.ceil(self.countdownLeft) })
+    return false
   end
+  self:_emit('count', { n = math.ceil(self.countdownLeft) })
   return true
 end
 
@@ -544,6 +561,7 @@ function Session:snapshot()
     state = self.state,
     time = time,
     countdown = self.countdownLeft,
+    ready = self.delayLeft ~= nil or nil,   -- Start pressed, the countdown not begun yet
     canStart = self.canStart,
     step = self.step,
     steps = #self.seq,

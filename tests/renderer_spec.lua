@@ -17,6 +17,8 @@ end
 
 local renderer = require('earthTimeTrial/renderer')
 local sessionMod = require('earthTimeTrial/session')
+-- most tests count down straight from Start; the pause before it has its own test
+sessionMod.defaults.startDelay = 0
 local fakeGeo = require('fakeGeo')
 
 local function p(x, y, z) return { x = x, y = y, z = z or 0 } end
