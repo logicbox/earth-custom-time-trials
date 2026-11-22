@@ -501,14 +501,16 @@ is pressed the start itself is no longer drawn.
 
 **Which way next** (experimental): once the next checkpoint is within
 250 m, a sign is drawn inside its column at about cockpit height (its centre
-1.2 m above the checkpoint's altitude), in a plane that always faces the car:
-a filled arrow, a 0.7 m square with a 1.4 m wide, 0.8 m long triangle on it
-(`drawTriSolid`, both windings), pointing one of four ways for the turn after
-the checkpoint: up for ahead, left, right, or down for back. The turn is
-measured against the line the car is approaching on, so the sign reads the
-same from any direction of approach (`turnHint.lua`). It's hidden within 6 m
-of the checkpoint, so it doesn't flash across the windscreen, and there's
-none before a sprint's finish, whose label already says FINISH.
+1.2 m above the checkpoint's altitude): an arrow of a 0.7 m cube and a
+pyramid tapering from 1.4 m to a point, 0.8 m long (both `drawSquarePrism`,
+the call the columns and the wall use), so from the car it's a square with a
+triangle on it. It points one of four ways for the turn after the
+checkpoint, as the driver sees it: up for ahead, left, right, or down for
+back. The turn is measured against the line the car is approaching on, so
+the sign reads the same from any direction of approach (`turnHint.lua`). It
+goes with its checkpoint, and there's none before a sprint's finish, whose
+label already says FINISH. The first error drawing it is logged to
+`beamng.log`.
 
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like

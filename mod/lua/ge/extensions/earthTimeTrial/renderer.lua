@@ -66,20 +66,24 @@ function M.drawWall(wall, style, carPos)
   end)
 end
 
--- Which way next: a sign inside the next checkpoint's column, always facing
--- the car, about cockpit height: a filled arrow (a square and a triangle)
--- pointing one of four ways for the turn after the checkpoint (turnHint.lua):
--- up for ahead, left, right, or down for back. Hidden in the last few metres,
--- so it doesn't flash across the windscreen as the car drives through.
+-- Which way next: a sign inside the next checkpoint's column, about cockpit
+-- height, pointing one of four ways for the turn after the checkpoint
+-- (turnHint.lua): up for ahead, left, right, or down for back. It's an arrow
+-- of a cube (the square) and a pyramid tapering to a point (the triangle),
+-- both drawSquarePrism, the call the columns and the start wall use; seen
+-- from the car it's a square with a triangle on it, from any angle. Its
+-- "up" and "right" are as the driver sees them (the plane facing the car).
+-- It goes with its checkpoint.
 M.SIGN_HEIGHT = 1.2      -- m above the checkpoint's altitude, the arrow's centre
-M.SIGN_BODY = 0.7        -- m, the square's side
-M.SIGN_HEAD_WIDTH = 1.4  -- m, the triangle's base
-M.SIGN_HEAD_LENGTH = 0.8 -- m, the triangle's height
-M.SIGN_HIDE_WITHIN = 6   -- m from the checkpoint
-M.SIGN_COLOUR = { 255, 207, 107, 230 }
+M.SIGN_BODY = 0.7        -- m, the cube's side
+M.SIGN_HEAD_WIDTH = 1.4  -- m, the pyramid's base
+M.SIGN_HEAD_LENGTH = 0.8 -- m, the pyramid's height
+M.SIGN_COLOUR = { r = 1.0, g = 0.81, b = 0.42, a = 0.9 }
 
 -- the four ways the arrow points, as a rotation from up (degrees, + right)
 local SIGN_TURN = { ahead = 0, right = 90, back = 180, left = -90 }
+
+local signFailed = false   -- log the first drawing error only
 
 function M.drawTurnSign(frame, turn, carPos, carDir)
   local dd = rawget(_G, 'debugDrawer')
@@ -87,40 +91,33 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
   local rot = SIGN_TURN[turn.kind]
   if not rot then return end   -- (the finish: its label already says so)
   local p = frame.pos
-  -- the direction the car looks at the sign from (car -> checkpoint)
+  -- the direction the car looks at the sign from (car -> checkpoint); right
+  -- on top of it, the car's own direction
   local fx, fy = p.x - carPos.x, p.y - carPos.y
   local l = math.sqrt(fx * fx + fy * fy)
-  if l < M.SIGN_HIDE_WITHIN then return end
+  if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
+  if l < 1e-6 then return end
   fx, fy = fx / l, fy / l
   local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
   local a = math.rad(rot)
-  local ca, sa = math.cos(a), math.sin(a)
+  local dx, dy, dz = rx * math.sin(a), ry * math.sin(a), math.cos(a)   -- the way it points
   local cz = p.z + M.SIGN_HEIGHT
-  -- a point of the up-pointing arrow (x right, y up, about its middle),
-  -- rotated to point its way, on the sign's plane
-  local function pt(x, y)
-    local xr, yr = x * ca + y * sa, -x * sa + y * ca
-    return vec3(p.x + rx * xr, p.y + ry * xr, cz + yr)
-  end
-  local bw, hw = M.SIGN_BODY / 2, M.SIGN_HEAD_WIDTH / 2
   local total = M.SIGN_BODY + M.SIGN_HEAD_LENGTH
-  local y0 = -total / 2                 -- the square's bottom
-  local y1 = y0 + M.SIGN_BODY           -- the square's top, the triangle's base
-  local y2 = total / 2                  -- the tip
-  local tris = {
-    { pt(-bw, y0), pt(bw, y0), pt(bw, y1) },
-    { pt(-bw, y0), pt(bw, y1), pt(-bw, y1) },
-    { pt(-hw, y1), pt(hw, y1), pt(0, y2) },
-  }
+  local function at(k) return vec3(p.x + dx * k, p.y + dy * k, cz + dz * k) end
+  local y0 = -total / 2              -- the cube's back
+  local y1 = y0 + M.SIGN_BODY        -- the cube's front, the pyramid's base
+  local y2 = total / 2               -- the tip
   local c = M.SIGN_COLOUR
-  pcall(function()
-    local col = ColorI(c[1], c[2], c[3], c[4])
-    for _, t in ipairs(tris) do
-      -- both windings, so it shows whichever way the triangles face
-      dd:drawTriSolid(t[1], t[2], t[3], col)
-      dd:drawTriSolid(t[3], t[2], t[1], col)
-    end
+  local ok, err = pcall(function()
+    local col = ColorF(c.r, c.g, c.b, c.a)
+    local body = Point2F(M.SIGN_BODY, M.SIGN_BODY)
+    dd:drawSquarePrism(at(y0), at(y1), body, body, col)
+    dd:drawSquarePrism(at(y1), at(y2), Point2F(M.SIGN_HEAD_WIDTH, M.SIGN_HEAD_WIDTH), Point2F(0.01, 0.01), col)
   end)
+  if not ok and not signFailed then
+    signFailed = true
+    if rawget(_G, 'log') then log('W', 'earthTimeTrial', 'Could not draw the which-way-next sign: ' .. tostring(err)) end
+  end
 end
 
 -- Draw the next checkpoint and a faint one for the checkpoint after, and the
