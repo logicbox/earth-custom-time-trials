@@ -234,10 +234,16 @@ Until then it's drawn at the car's height and counts at any height.
    **Teleport to start**, turning the car to the start's heading) for quick
    repeats; after a stopped hot lap, it goes back to approaching the start.
 
-A run is **cancelled** (no time saved) if the player resets or recovers the
-vehicle, switches vehicles, teleports, or presses the abort key. In v1 we
-keep this strict and simple. A "recovery adds a penalty" option can come
-later.
+**Resets are allowed.** Resetting or recovering the vehicle during a run
+doesn't cancel it: the run carries on from wherever the car comes back, with
+a time penalty added to the clock for each reset. The penalty is 0 s for now
+(`resetPenalty` in the session's defaults, in Lua); a proper penalty system
+comes later. Nothing is passed across the move: a checkpoint between where
+the car was and where it comes back still has to be driven through. A reset
+during the countdown cancels, since the car may no longer be at the start.
+
+A run is **cancelled** (no time saved) if the player switches vehicles,
+teleports, or presses the abort key, or resets during the countdown.
 
 Missing a checkpoint does not cancel the run. The next-checkpoint marker keeps pointing
 back to it, and later checkpoints don't count until it's passed.
@@ -407,7 +413,7 @@ the lap record if it's faster. A finished sprint adds a
    │                                                        ▼
    │◀──────(close/abort)──── FINISHED ◀──(last checkpoint, or Stop)── RUNNING
    │                                                        │
-   └──────────────(reset, teleport, vehicle change)─── CANCELLED
+   └─────(teleport, vehicle change, reset in countdown)─ CANCELLED
 ```
 
 - **APPROACH**: start and the white start wall drawn; HUD shows distance and
@@ -416,7 +422,8 @@ the lap record if it's faster. A finished sprint adds a
 - **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
   next, and the countdown runs; touching the wall is a false start (back to
   APPROACH, the wall red until the car backs off it or is reset).
-- **RUNNING**: clock runs; we test the next checkpoint every frame. A circuit
+- **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
+  adds the reset penalty (0 s for now) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
   circuit was stopped (its laps are already saved); show the summary and offer
@@ -496,9 +503,14 @@ car jumped:
   frame (via `toGeo` before, `toGame` after). The run carries on.
 - On `onBeamNGEarthRebased` with any other `purpose`, or on
   `onBeamNGEarthTeleported`, cancel the run.
-- Also cancel on the game's vehicle reset/recovery and vehicle-switch hooks.
+- Also cancel on the game's vehicle-switch hook. Its vehicle reset/recovery
+  hook doesn't cancel a run (section 4.3: resets are allowed), but does
+  during the countdown.
 - As a backstop, if the car moves more than `max(50 m, speed × dt × 3)` in one
-  frame with no rebase in progress, cancel the run.
+  frame with no rebase in progress, nothing is tested across the move, and
+  the run is cancelled unless the game reports a reset within 0.5 s (the
+  reset hook can come just before or just after the frame that sees the car
+  move). The app reports it as a vehicle reset.
 
 ### 6.5 Drawing checkpoints
 
@@ -667,7 +679,7 @@ game's `mods` folder for quick testing.
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,
   timer in the HUD
 - splits, result screen, and personal bests per vehicle saved to disk
-- cancel rules (reset, recovery, vehicle switch, teleport) and rebase handling
+- cancel rules (vehicle switch, teleport), resets allowed, and rebase handling
 
 **M2: Polished v1.**
 - live split deltas against your best (green/red)
@@ -678,4 +690,4 @@ game's `mods` folder for quick testing.
 - share routes by copying a small JSON file or a code
 - snap checkpoints to the road using the AI road graph; draw the route on the
   minimap
-- penalty mode for recoveries instead of cancelling
+- a time penalty system for resets (the penalty is 0 s for now)

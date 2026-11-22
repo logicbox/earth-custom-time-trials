@@ -234,7 +234,7 @@ angular.module('beamng.apps')
         vehicle: 'Vehicle changed',
         teleport: 'Teleported',
         abort: 'Aborted',
-        jump: 'The car jumped'
+        jump: 'Vehicle reset'
       }
 
       call('requestState')

@@ -9,7 +9,7 @@
 --                                                                                  ▼
 --   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)────────────────────── RUNNING
 --                                                                                  │
---   APPROACH ◀──(after a moment)── CANCELLED ◀──(reset, teleport, switch, abort)
+--   APPROACH ◀──(after a moment)── CANCELLED ◀──(teleport, switch, abort, reset while staged)
 --
 -- Nothing starts on its own: the player presses Start (`start()`), which only
 -- works while the car is stopped inside the start cylinder and wholly behind
@@ -42,7 +42,9 @@ M.defaults = {
   countdown = 3,     -- s; 0 starts the clock as soon as the car is staged
   stageSpeed = 1.0,  -- m/s, below this the car counts as stopped
   cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
-  jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels
+  jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels...
+  jumpGrace = 0.5,   -- s (real time) ...unless the game reports a reset within this
+  resetPenalty = 0,  -- s added to the clock per vehicle reset during a run
 }
 
 local Session = {}
@@ -113,6 +115,8 @@ function Session:_resetRun()
   self.bestAt = {}        -- best lap time so far at each sector, over completed laps
   self.rows = {}          -- the HUD's rows, made as each checkpoint is passed
   self.finishHeld = nil   -- the finish line as last placed (finishLine)
+  self.resets = 0         -- vehicle resets this run
+  self.jumpPending = nil  -- s left to wait for a reset after a jump
 end
 
 -- The checkpoint index to pass at step k (circuits go round and round).
@@ -234,6 +238,16 @@ function Session:update(input)
   -- timed from the time of p0 (p0Time), so a skipped frame costs nothing.
   if st == S.RUNNING then self.clock = self.clock + dt end
 
+  -- A jump with no reset reported in time (a reset's hook can come before or
+  -- after the frame that sees the car move) cancels the run.
+  if self.jumpPending then
+    self.jumpPending = self.jumpPending - (input.dtReal or dt)
+    if self.jumpPending <= 0 then
+      self:cancel('jump')
+      return
+    end
+  end
+
   -- Between a rebase's two frames the car is in the new frame but the
   -- conversions are still in the old one: remember p0 in route coordinates
   -- now and bring it back in onRebased.
@@ -276,7 +290,13 @@ function Session:update(input)
     local span = (st == S.RUNNING and t0) and (self.clock - t0) or dt
     local limit = math.max(self.opts.jumpMin, speed * math.max(dt, span) * 3)
     if checkpointDetector.distance(p0, p1) > limit then
-      self:cancel('jump')
+      -- while running, wait a moment for the reset hook; nothing is tested
+      -- across the move (p0 is already the new position)
+      if st == S.RUNNING then
+        self.jumpPending = self.opts.jumpGrace
+      else
+        self:cancel('jump')
+      end
       return
     end
   end
@@ -407,13 +427,25 @@ function Session:cancel(reason)
   self.cancelHold = self.opts.cancelHold
   self.countdownLeft = nil
   self.p0, self.p0Geo = nil, nil
+  self.jumpPending = nil
   self:_emit('cancelled', { reason = reason })
   return true
 end
 
--- The car was reset (recovered): a false start's red wall goes back to normal.
+-- The car was reset (recovered). A false start's red wall goes back to
+-- normal. During a run the reset is allowed: the run carries on with
+-- resetPenalty added to the clock, and nothing is tested across the move.
+-- During the countdown the car may no longer be at the start, so it cancels.
 function Session:onReset()
   self.wallRed = false
+  if self.state == S.STAGED then return self:cancel('reset') end
+  if self.state ~= S.RUNNING then return end
+  self.jumpPending = nil
+  self.p0, self.p0Geo, self.p0Time = nil, nil, nil
+  self.resets = self.resets + 1
+  local penalty = self.opts.resetPenalty or 0
+  self.clock = self.clock + penalty
+  self:_emit('reset', { count = self.resets, penalty = penalty })
 end
 
 -- The Start button: begin the countdown. Only works while the car is

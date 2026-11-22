@@ -551,7 +551,7 @@ local CANCEL_TEXT = {
   vehicle = 'Run cancelled: vehicle changed',
   teleport = 'Run cancelled: teleported',
   abort = 'Run aborted',
-  jump = 'Run cancelled: the car jumped',
+  jump = 'Run cancelled: vehicle reset',
 }
 
 local function onFinished()
@@ -741,13 +741,12 @@ function M.onBeamNGEarthWorldReady(_info)
   end
 end
 
--- Game hooks for the cancel rules ------------------------------------------------
+-- Game hooks for the cancel rules (and resets) ------------------------------------------------
 
 function M.onVehicleResetted(vehId)
   local veh = playerVehicle()
   if st.session and veh and veh:getID() == vehId then
-    st.session:onReset()
-    st.session:cancel('reset')
+    st.session:onReset()   -- allowed during a run; cancels during the countdown
     handleEvents()
     refreshVehicle()   -- (changing parts resets the car)
     pushState()

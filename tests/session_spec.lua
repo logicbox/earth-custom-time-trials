@@ -303,11 +303,56 @@ describe('sprint', function()
     assert.equal('approach', s.state)
   end)
 
-  it('cancels on a big jump with no rebase', function()
+  it('cancels on a big jump with no rebase and no reset', function()
     begin(s, fake, 3.5)
     s:update({ pos = fake.carPos(0, 400), speed = 0, dt = DT, dtReal = DT })
+    assert.equal('running', s.state)        -- waits a moment for a reset
+    wait(s, fake, { 0, 400 }, 0.6)
     assert.equal('cancelled', s.state)
     assert.equal('jump', s.cancelReason)
+  end)
+
+  it('lets a run carry on through a reset, adding no time by default', function()
+    begin(s, fake, 3.5)
+    drive(s, fake, { 0, 0 }, { 0, 50 }, 20)
+    local before = s.clock
+    s:onReset()
+    assert.equal('running', s.state)
+    assert.equal(before, s.clock)
+    assert.equal(1, s.resets)
+    -- the car comes back 30 m down the road: no jump, and nothing passed across the move
+    s:update({ pos = fake.carPos(0, 20), speed = 0, dt = DT, dtReal = DT })
+    wait(s, fake, { 0, 20 }, 1)
+    assert.equal('running', s.state)
+    assert.equal(2, s:nextCheckpointIndex())
+    drive(s, fake, { 0, 20 }, { 0, 210 }, 20)
+    assert.equal('finished', s.state)
+  end)
+
+  it('accepts a reset reported after the frame that sees the car move', function()
+    begin(s, fake, 3.5)
+    drive(s, fake, { 0, 0 }, { 0, 90 }, 20)
+    s:update({ pos = fake.carPos(0, 150), speed = 0, dt = DT, dtReal = DT })   -- moved past checkpoint 1
+    s:onReset()
+    wait(s, fake, { 0, 150 }, 1)
+    assert.equal('running', s.state)
+    assert.equal(2, s:nextCheckpointIndex())   -- checkpoint 1 wasn't passed across the move
+  end)
+
+  it('adds the reset penalty to the clock', function()
+    s = sessionMod.new(route, fake, { countdown = 3, resetPenalty = 5 })
+    begin(s, fake, 3.5)
+    local before = s.clock
+    s:onReset()
+    assert.near(before + 5, s.clock, 1e-9)
+  end)
+
+  it('cancels when the car is reset during the countdown', function()
+    wait(s, fake, { 0, 0 }, 0.1)
+    assert.is_true(s:start())
+    s:onReset()
+    assert.equal('cancelled', s.state)
+    assert.equal('reset', s.cancelReason)
   end)
 
   it('ignores cancel requests when no run is going', function()
