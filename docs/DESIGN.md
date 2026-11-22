@@ -602,8 +602,8 @@ countdown begins, so every start is from the same spot:
    heading first.
 3. Set the car down there, turned to the heading, in one call, the way
    BeamNG.Earth sets the car down after its own teleport (`spawn.safeTeleport`
-   with `quatFromDir`, which drops the car onto the ground). This is the call
-   that only turned the car before, so there's no extra teleport.
+   with `quatFromDir`, which drops the car onto the ground). After a
+   teleport, that's the only move besides BeamNG.Earth's own.
 
 From Start until GO the car is held still with the game's own countdown
 freeze: the vehicle controller's `setFreeze(1)`, as the game's scenarios use
@@ -625,18 +625,6 @@ origin).
 
 No message follows: the car is at the start, and the app's own hint says what
 to do next.
-
-Earlier versions worked the direction out instead: from the GPS route's
-departure direction (it usually faced the wrong way in game), then from the
-game's AI road graph, facing along the road towards the first checkpoint or
-the start-to-checkpoint-1 direction where the road was ambiguous. A heading
-saved with the route replaced both. Until the car was placed behind the
-start line, it was only turned where BeamNG.Earth's teleport left it.
-
-There used to be a drawn **start wall** on the start line: the car had to be
-behind it to press Start, touching it during the countdown was a false
-start (it turned red), and it turned green at GO. Now that the car is set
-down behind the line and held still until GO, it isn't needed.
 
 ## 7. Settings
 
