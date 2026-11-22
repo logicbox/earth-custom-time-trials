@@ -261,6 +261,7 @@ back to it, and later checkpoints don't count until it's passed.
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
 │    ├── settings       the player's settings (JSON)             │
+│    ├── turnHint       the turn after the next checkpoint       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -580,6 +581,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
+      turnHint.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -589,6 +591,7 @@ earth-time-trial/
     heights_spec.lua
     session_spec.lua
     settings_spec.lua
+    turnHint_spec.lua
     geo_spec.lua
   tools/
     build.py                            # zips mod/ into dist/

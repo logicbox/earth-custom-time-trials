@@ -336,6 +336,59 @@ describe('sprint', function()
   end)
 end)
 
+describe('turn hint', function()
+  -- a sprint with a right-angle turn: up to (0,100), then east to (150,100)
+  local function sprintRoute()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 150, 100 } })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+  end
+  local north = { x = 0, y = 1 }
+
+  it('gives nothing until Start is pressed', function()
+    sprintRoute()
+    wait(s, fake, { 0, 0 }, 0.1)
+    assert.is_nil(s:turnHint(fake.carPos(0, 0), north))
+  end)
+
+  it('says which way after the next checkpoint, within range of it', function()
+    sprintRoute()
+    begin(s, fake, 0.1)
+    local h = s:turnHint(fake.carPos(0, 20), north)
+    assert.equal('right', h.kind)
+    assert.near(90, h.angle, 1e-6)
+    assert.near(80, h.distance, 1e-6)
+  end)
+
+  it('says finish before the last checkpoint of a sprint', function()
+    sprintRoute()
+    begin(s, fake, 0.1)
+    drive(s, fake, { 0, 0 }, { 0, 100 }, 20)
+    local h = s:turnHint(fake.carPos(0, 100), { x = 1, y = 0 })
+    assert.equal('finish', h.kind)
+  end)
+
+  it('gives nothing when the next checkpoint is beyond range', function()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 600 }, { 100, 600 } })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+    begin(s, fake, 0.1)
+    assert.is_nil(s:turnHint(fake.carPos(0, 0), north))
+  end)
+
+  it('carries on round a circuit: after the line comes checkpoint 1 again', function()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 150 }, { 100, 100 } }, { type = 'circuit' })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+    begin(s, fake, 0.1)
+    local LAP = { { 0, 0 }, { 0, 200 }, { 100, 200 }, { 100, -50 }, { 0, -50 } }
+    for i = 1, #LAP - 1 do drive(s, fake, LAP[i], LAP[i + 1], 25) end
+    -- heading west along y = -50 towards the line at (0,0): then north to (0,150)
+    local h = s:turnHint(fake.carPos(20, -50), { x = -1, y = 0 })
+    assert.truthy(h and h.kind ~= 'finish')
+  end)
+end)
+
 describe('circuit (hot lapping)', function()
   -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back;
   -- 700 m a lap. Checkpoint 1 at (0,150), 2 at (100,100), the line at (0,0).

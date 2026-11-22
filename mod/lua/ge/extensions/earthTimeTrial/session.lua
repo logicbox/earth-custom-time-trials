@@ -24,6 +24,7 @@
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
+local turnHintMod = require('earthTimeTrial/turnHint')
 
 local M = {}
 
@@ -392,6 +393,27 @@ function Session:start()
   self:_emit('staged', { countdown = self.countdownLeft })
   if self.countdownLeft <= 0 then self:_go(0) end
   return true
+end
+
+-- Which way to go after the next checkpoint (turnHint.lua), while it's
+-- coming up: Start pressed or running, and the car within SHOW_WITHIN m of
+-- it. { angle, kind, distance }, { kind = 'finish', distance } before a
+-- sprint's finish, or nil. carPos, carDir: the car's position and forward
+-- direction in game coordinates.
+function Session:turnHint(carPos, carDir)
+  if self.state ~= S.STAGED and self.state ~= S.RUNNING then return nil end
+  local idx = self:upcoming(2)
+  local nextFrame = idx[1] and self:checkpointFrame(idx[1])
+  if not nextFrame or not carPos then return nil end
+  local dx, dy = nextFrame.pos.x - carPos.x, nextFrame.pos.y - carPos.y
+  local distance = math.sqrt(dx * dx + dy * dy)
+  if distance > turnHintMod.SHOW_WITHIN then return nil end
+  if not idx[2] then return { kind = 'finish', distance = distance } end
+  local afterFrame = self:checkpointFrame(idx[2])
+  if not afterFrame then return nil end
+  local h = turnHintMod.hint(carPos, carDir, nextFrame.pos, afterFrame.pos)
+  if h then h.distance = distance end
+  return h
 end
 
 -- Back to the start of the same route (restart key, result screen).
