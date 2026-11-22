@@ -18,9 +18,6 @@ The core loop:
 3. **Improve.** See your split at each checkpoint compared with your best run,
    and keep a personal-best table per route and per vehicle.
 
-Anything beyond that loop (ghosts, online leaderboards, sharing) is later work
-and is listed in section 9 so it does not shape v1 more than it should.
-
 ## 2. Goals and non-goals
 
 ### Goals for v1
@@ -499,7 +496,7 @@ too, as a box (`drawSquarePrism`) along the wall, 1 m tall and 20 cm thick,
 or red after a false start until the car backs off it or is reset. Once Start
 is pressed the start itself is no longer drawn.
 
-**Which way next** (experimental): once the next checkpoint is within
+**Which way next**: once the next checkpoint is within
 250 m, a sign is drawn inside its column, low enough to see from the cockpit
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
 up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
@@ -644,11 +641,8 @@ game's `mods` folder for quick testing.
 - settings (countdown, key bindings for abort/restart)
 - run history and a splits table per route
 - packaged zip with install steps
-
-**M3: Later (not committed).**
-- Ghost car recording.
-- Share routes by copying a small JSON file or a code.
-- Snap checkpoints to the road using the AI road graph; draw the route on the
-  minimap.
-- Import routes from GPX or a list of coordinates.
-- Penalty mode for recoveries instead of cancelling.
+- share routes by copying a small JSON file or a code
+- snap checkpoints to the road using the AI road graph; draw the route on the
+  minimap
+- import routes from a list of coordinates
+- penalty mode for recoveries instead of cancelling
