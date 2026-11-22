@@ -499,6 +499,14 @@ too, as a box (`drawSquarePrism`) along the wall, 1 m tall and 20 cm thick,
 or red after a false start until the car backs off it or is reset. Once Start
 is pressed the start itself is no longer drawn.
 
+**Which way next** (experimental): once the next checkpoint is within
+250 m, a sign is drawn inside its column, 9 m up: an arrow made of three bars
+(a 4 m shaft and a head), in a plane that always faces the car, rotated by the
+turn after the checkpoint: up is straight on, sideways left or right, down is
+back. The turn is measured against the line the car is approaching on, so the
+sign reads the same from any direction of approach (`turnHint.lua`). None
+before a sprint's finish, whose label already says FINISH.
+
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like
 a debug tool, v2 can spawn real objects.

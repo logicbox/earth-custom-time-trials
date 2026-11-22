@@ -703,7 +703,8 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
   handleEvents()
 
   if geo.ready() then
-    renderer.drawSession(st.session, pos, true)
+    local okDir, dir = pcall(function() return veh:getDirectionVector() end)
+    renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil)
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0

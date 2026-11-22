@@ -66,11 +66,60 @@ function M.drawWall(wall, style, carPos)
   end)
 end
 
+-- Which way next: a sign inside the next checkpoint's column, always facing
+-- the car, with an arrow rotated by the turn after it (turnHint.lua): up is
+-- straight on, sideways left or right, down back. Drawn from bars, like a
+-- road sign seen from wherever the car approaches.
+M.SIGN_HEIGHT = 9    -- m above the checkpoint's base, the arrow's centre
+M.SIGN_LENGTH = 4    -- m, the arrow's shaft
+M.SIGN_HEAD = 1.6    -- m, each side of the arrow head
+M.SIGN_BAR = 0.35    -- m, the bars' thickness
+M.SIGN_COLOUR = { r = 1.0, g = 0.81, b = 0.42, a = 0.9 }
+
+function M.drawTurnSign(frame, turn, carPos, carDir)
+  local dd = rawget(_G, 'debugDrawer')
+  if not dd or not frame or not turn or turn.kind == 'finish' or not carPos then return end
+  local p = frame.pos
+  -- the direction the car looks at the sign from (car -> checkpoint); right
+  -- next to it, the car's own direction
+  local fx, fy = p.x - carPos.x, p.y - carPos.y
+  local l = math.sqrt(fx * fx + fy * fy)
+  if l < 3 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
+  if l < 1e-6 then return end
+  fx, fy = fx / l, fy / l
+  local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
+  local a = math.rad(turn.angle or 0)
+  local ca, sa = math.cos(a), math.sin(a)
+  -- in the sign's plane: d along the arrow, n across it (up is z)
+  local d = { x = rx * sa, y = ry * sa, z = ca }
+  local n = { x = rx * ca, y = ry * ca, z = -sa }
+  local c = { x = p.x, y = p.y, z = p.z + M.SIGN_HEIGHT }
+  local function at(base, v, k) return { x = base.x + v.x * k, y = base.y + v.y * k, z = base.z + v.z * k } end
+  local tail, tip = at(c, d, -M.SIGN_LENGTH / 2), at(c, d, M.SIGN_LENGTH / 2)
+  local k30, s30 = math.cos(math.rad(35)), math.sin(math.rad(35))
+  local back1 = { x = -d.x * k30 + n.x * s30, y = -d.y * k30 + n.y * s30, z = -d.z * k30 + n.z * s30 }
+  local back2 = { x = -d.x * k30 - n.x * s30, y = -d.y * k30 - n.y * s30, z = -d.z * k30 - n.z * s30 }
+  local col = M.SIGN_COLOUR
+  local w = Point2F(M.SIGN_BAR, M.SIGN_BAR)
+  pcall(function()
+    local cf = ColorF(col.r, col.g, col.b, col.a)
+    for _, bar in ipairs({ { tail, tip }, { tip, at(tip, back1, M.SIGN_HEAD) }, { tip, at(tip, back2, M.SIGN_HEAD) } }) do
+      dd:drawSquarePrism(v3(bar[1].x, bar[1].y, bar[1].z), v3(bar[2].x, bar[2].y, bar[2].z), w, w, cf)
+    end
+  end)
+end
+
 -- Draw the next checkpoint and a faint one for the checkpoint after, and the
 -- start wall until GO (the start itself is hidden once Start is pressed).
-function M.drawSession(session, carPos, showAfter)
+-- carDir: the car's forward direction, for the which-way-next sign.
+function M.drawSession(session, carPos, showAfter, carDir)
   if session.state == 'approach' or session.state == 'staged' then
     M.drawWall(session:wallFrame(), session.wallRed and 'wallFalseStart' or 'wall', carPos)
+  end
+  -- which way after the next checkpoint, once it's coming up (running only)
+  if session.state == 'running' then
+    local nextIdx = session:upcoming(1)[1]
+    M.drawTurnSign(nextIdx and session:checkpointFrame(nextIdx), session:turnHint(carPos, carDir), carPos, carDir)
   end
   local idx = session:upcoming(2)
   local n = #session.route.checkpoints
