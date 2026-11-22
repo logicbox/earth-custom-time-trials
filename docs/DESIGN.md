@@ -644,5 +644,4 @@ game's `mods` folder for quick testing.
 - share routes by copying a small JSON file or a code
 - snap checkpoints to the road using the AI road graph; draw the route on the
   minimap
-- import routes from a list of coordinates
 - penalty mode for recoveries instead of cancelling
