@@ -35,6 +35,7 @@ local st = {
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
+  frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
   message = nil,
@@ -397,6 +398,39 @@ end
 -- set it down with the front of its footprint just behind the start wall
 -- (checkpointDetector.startPlacement), in the one call.
 
+-- Holding the car still for the countdown ------------------------------------------
+-- From Start until GO the car is held where it was set down, so it can't
+-- false start; the engine still revs. This is the game's own countdown freeze
+-- (the vehicle controller's setFreeze, as in its scenarios). It follows the
+-- run's state each frame, so every way out of the countdown (GO, a cancel,
+-- closing the route) lets the car go.
+
+local function setFreeze(veh, on)
+  pcall(function() veh:queueLuaCommand('controller.setFreeze(' .. (on and 1 or 0) .. ')') end)
+end
+
+local function vehicleById(id)
+  local be_ = rawget(_G, 'be')
+  local ok, veh = pcall(function() return be_ and be_:getObjectByID(id) end)
+  return ok and veh or nil
+end
+
+-- force: freeze again even if it already is (our placement's reset clears it)
+local function syncFreeze(force)
+  local veh = playerVehicle()
+  local want = st.session and st.session.state == 'staged' and veh or nil
+  local id = want and want:getID() or nil
+  if st.frozenVehId and st.frozenVehId ~= id then
+    local old = vehicleById(st.frozenVehId)
+    if old then setFreeze(old, false) end
+    st.frozenVehId = nil
+  end
+  if want and (force or st.frozenVehId ~= id) then
+    setFreeze(want, true)
+    st.frozenVehId = id
+  end
+end
+
 -- s (real time) to treat a vehicle reset as the one our own placement causes
 local OWN_RESET_WAIT = 1.0
 
@@ -521,6 +555,7 @@ function M.closeRoute()
   cancelTurn()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
+  syncFreeze()
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
   st.message = nil
@@ -555,7 +590,10 @@ end
 function M.start()
   if not st.session or not st.session.canStart then return end
   placeAtStart()
-  if st.session:start() then pushState() end
+  if st.session:start() then
+    syncFreeze()
+    pushState()
+  end
 end
 
 -- Restart (the button, or the restart key). After a finished sprint it
@@ -740,6 +778,7 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
   local pos, speed = carState(veh)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
   handleEvents()
+  syncFreeze()
 
   if geo.ready() then
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
@@ -789,6 +828,7 @@ function M.onVehicleResetted(vehId)
     -- cancel the countdown it comes with)
     if st.ownResetLeft then
       st.ownResetLeft = nil
+      syncFreeze(true)   -- the reset undid the freeze
     else
       st.session:onReset()   -- allowed during a run; cancels during the countdown
     end
@@ -798,10 +838,19 @@ function M.onVehicleResetted(vehId)
   end
 end
 
+function M.onExtensionUnloaded()
+  if st.frozenVehId then
+    local veh = vehicleById(st.frozenVehId)
+    if veh then setFreeze(veh, false) end
+    st.frozenVehId = nil
+  end
+end
+
 function M.onVehicleSwitched(_oldId, _newId, _player)
   if st.session then
     st.session:cancel('vehicle')
     handleEvents()
+    syncFreeze()   -- let the old car go
     -- records are per car (model and config): the new car's from now on
     refreshVehicle()
     st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle)

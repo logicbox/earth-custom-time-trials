@@ -132,6 +132,13 @@ us, beyond the table in DESIGN.md section 3.1:
   Config keys are only unique within a model.
 - **[source]** `spawn.safeTeleport` resets the vehicle, so it fires
   `onVehicleResetted`.
+- **[source]** The vehicle controller's `setFreeze` "enables the transmission
+  lock"; the wiki says that during a scenario countdown the drivetrain is
+  held so the car can't move forward or back even with throttle and brake,
+  while most other actions still work. We use `controller.setFreeze(1)` /
+  `(0)` (queued on the vehicle) to hold the car from Start to GO.
+  **[guess]** a vehicle reset clears it, so it's set again after our own
+  placement's reset. Not yet checked in game.
 
 ### Drawing (`debugDrawer`)
 
@@ -200,3 +207,7 @@ us, beyond the table in DESIGN.md section 3.1:
 - Other mods' use of `getSpawnWorldOOBB`, `drawSquarePrism` and more:
   <https://github.com/RLS-Modding/rls_career_overhaul>,
   <https://github.com/my-name-is-samael/BeamJoy>
+- The vehicle controller's `setFreeze`:
+  <https://documentation.beamng.com/modding/vehicle/vehicle_system/controller/main/vehiclecontroller>
+  and the wiki's countdown freeze:
+  <https://wiki.beamng.com/Freezing_the_vehicle_during_countdown>

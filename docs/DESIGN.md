@@ -201,9 +201,12 @@ Until then it's drawn at the car's height and counts at any height.
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
    - runs a 3-2-1-GO countdown with the car in **staged** state (the wall
-     stays the same colour).
-   Any part of the car touching the wall before GO is a false start (rolling
-   back or sideways out of the start isn't): the wall turns red, and the run
+     stays the same colour);
+   - holds the car still until GO, so it can't false start, while the
+     engine still revs (section 6.7).
+   If the car does get onto the wall before GO (the hold failed, say), any
+   part of it touching the wall is a false start (rolling back or sideways
+   out of the start isn't): the wall turns red, and the run
    goes back to approaching the start. The wall stays red until the car backs
    up off it, is reset, or the player presses **Start** again (stopped in
    the start). At GO the
@@ -622,6 +625,15 @@ countdown begins, so every start is from the same spot:
    BeamNG.Earth sets the car down after its own teleport (`spawn.safeTeleport`
    with `quatFromDir`, which drops the car onto the ground). This is the call
    that only turned the car before, so there's no extra teleport.
+
+From Start until GO the car is held still with the game's own countdown
+freeze: the vehicle controller's `setFreeze(1)`, as the game's scenarios use
+for their countdowns, which locks the transmission so the car can't move
+while the engine still revs. It follows the run's state every frame, so
+every way out of the countdown (GO, a cancel, closing the route, switching
+cars) lets the car go (`setFreeze(0)`), and so does unloading the mod. Our
+placement's reset clears the freeze, so it's applied again when that reset
+comes in.
 
 `safeTeleport` resets the car, which fires the game's reset hook. The reset
 that follows our own placement (within 1 s) isn't treated as the player's:
