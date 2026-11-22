@@ -12,13 +12,14 @@
 --   APPROACH ◀──(after a moment)── CANCELLED ◀──(teleport, switch, abort, reset while staged)
 --
 -- Nothing starts on its own: the player presses Start (`start()`), which only
--- works while the car is stopped inside the start cylinder and wholly behind
--- the start wall (`canStart`, so the UI can enable the button; `atWall` says
--- it's in the start but touching the wall). The wall is a line across the
--- front edge of the start, at right angles to its heading; touching it during
+-- works while the car is stopped inside the start cylinder (`canStart`, so
+-- the UI can enable the button); the game side then sets the car down just
+-- behind the start wall. The wall is a line across the front edge of the
+-- start, at right angles to its heading, shown from Start; touching it during
 -- the countdown is a false start, and at GO it goes. A false start turns the
--- wall red (`wallRed`) until the car backs up off it or is reset. After a
--- cancel, false start or restart the player presses Start again.
+-- wall red (`wallRed`) until the car backs up off it, is reset, or Start is
+-- pressed again. After a cancel, false start or restart the player presses
+-- Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
@@ -105,7 +106,6 @@ function Session:_resetRun()
   self.result = nil
   self.cancelReason = nil
   self.canStart = false
-  self.atWall = false
   self.wallRed = false     -- a false start: the wall shows red until the car backs off it
   self.wallPassed = false  -- after GO: more than half the car is through the wall (it goes)
   -- hot lapping (circuits)
@@ -252,7 +252,7 @@ function Session:update(input)
   -- conversions are still in the old one: remember p0 in route coordinates
   -- now and bring it back in onRebased.
   if self.geo.rebasing() then
-    self.canStart, self.atWall = false, false
+    self.canStart = false
     if self.p0 and not self.p0Geo then
       local lat, lon, alt = self.geo.toGeo(self.p0)
       if lat then self.p0Geo = { lat, lon, alt } end
@@ -260,7 +260,7 @@ function Session:update(input)
     return
   end
   if not self.geo.ready() then
-    self.canStart, self.atWall = false, false
+    self.canStart = false
     -- While running, keep p0: the segment from it is tested once the world
     -- is back, so a checkpoint passed during a streaming hiccup still counts (the
     -- jump backstop catches a real teleport). Elsewhere just start afresh.
@@ -276,8 +276,9 @@ function Session:update(input)
     local start, wall = self:checkpointFrame(1), self:wallFrame()
     local inStart = start ~= nil and wall ~= nil and speed < self.opts.stageSpeed
       and checkpointDetector.inside(start, p1)
-    self.atWall = inStart and checkpointDetector.touchesWall(wall, p1, input.shape)
-    self.canStart = inStart and not self.atWall
+    -- the car is set down behind the wall when Start is pressed, so where
+    -- its nose is doesn't matter here
+    self.canStart = inStart
     -- after a false start: back to normal once the car has backed off the wall
     if self.wallRed and wall and not checkpointDetector.touchesWall(wall, p1, input.shape) then
       self.wallRed = false
@@ -454,6 +455,7 @@ end
 function Session:start()
   if self.state ~= S.APPROACH or not self.canStart then return false end
   self.canStart = false
+  self.wallRed = false
   self.state = S.STAGED
   self.countdownLeft = self.opts.countdown
   self:_emit('staged', { countdown = self.countdownLeft })
@@ -462,12 +464,12 @@ function Session:start()
 end
 
 -- Which way to go after the next checkpoint (turnHint.lua), while it's
--- coming up: Start pressed or running, and the car within SHOW_WITHIN m of
--- it. { angle, kind, distance }, { kind = 'finish', distance } before a
+-- coming up: the car within SHOW_WITHIN m of it. Before Start the next
+-- checkpoint is the start itself, and the hint is for the way out of it. { angle, kind, distance }, { kind = 'finish', distance } before a
 -- sprint's finish, or nil. carPos, carDir: the car's position and forward
 -- direction in game coordinates.
 function Session:turnHint(carPos, carDir)
-  if self.state ~= S.STAGED and self.state ~= S.RUNNING then return nil end
+  if self.state ~= S.APPROACH and self.state ~= S.STAGED and self.state ~= S.RUNNING then return nil end
   local idx = self:upcoming(2)
   local nextFrame = idx[1] and self:checkpointFrame(idx[1])
   if not nextFrame or not carPos then return nil end
@@ -558,7 +560,6 @@ function Session:snapshot()
     time = time,
     countdown = self.countdownLeft,
     canStart = self.canStart,
-    atWall = self.atWall,
     wallRed = self.wallRed,
     wallPassed = self.wallPassed,
     step = self.step,

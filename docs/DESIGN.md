@@ -183,17 +183,20 @@ Until then it's drawn at the car's height and counts at any height.
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
    car is turned to the start's heading and set down just behind the start
    wall (section 6.7).
-3. Drive into the start checkpoint and stop. Nothing starts on its own: after
+3. Drive into the start and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
-   when to go. Across the front edge of the start stands the **start wall**:
-   a line at right angles to the start's heading, twice as wide as the start,
-   drawn as a very transparent white wall 1.25 m tall and 20 cm thick. The app's
-   **Start** button is enabled only while the car is inside the start
-   checkpoint, nearly stopped, and wholly behind the wall (if its nose is
-   already past it, the app says to back up). Pressing Start:
+   when to go. In the app it's only ever called the **Start**, never the
+   start checkpoint. Inside it, a sign shows which way to go out of it
+   (section 6.5). The app's **Start** button is enabled while the car is
+   inside the start, nearly stopped; where its nose is doesn't matter.
+   Pressing Start:
    - puts the car in the same spot as after **Teleport to start**, just
-     behind the wall and centred (section 6.7), however it was driven in, so
-     every run starts from the same place;
+     behind the start wall and centred (section 6.7), however it was driven
+     in, so every run starts from the same place;
+   - shows the **start wall**, across the front edge of the start: a line at
+     right angles to the start's heading, twice as wide as the start, drawn
+     as a very transparent white wall 1.25 m tall and 20 cm thick. It isn't
+     drawn before Start: the car is put behind it then;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
    - runs a 3-2-1-GO countdown with the car in **staged** state (the wall
@@ -201,7 +204,8 @@ Until then it's drawn at the car's height and counts at any height.
    Any part of the car touching the wall before GO is a false start (rolling
    back or sideways out of the start isn't): the wall turns red, and the run
    goes back to approaching the start. The wall stays red until the car backs
-   up off it or is reset, and the player presses **Start** again. At GO the
+   up off it, is reset, or the player presses **Start** again (stopped in
+   the start). At GO the
    wall turns green, and it goes once more than half the car is through it
    (the centre of the car's footprint past the wall's centre line). It makes
    starts fairer: every car's nose starts behind the same line.
@@ -420,12 +424,14 @@ the lap record if it's faster. A finished sprint adds a
    └─────(teleport, vehicle change, reset in countdown)─ CANCELLED
 ```
 
-- **APPROACH**: start and the white start wall drawn; HUD shows distance and
+- **APPROACH**: the start drawn, with the which-way sign inside it (no
+  start wall, unless it's red after a false start); HUD shows distance and
   direction to it. The **Start** button is enabled while the car is inside
-  the start cylinder with speed under 1 m/s and not touching the wall.
+  the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
   next, and the countdown runs; touching the wall is a false start (back to
-  APPROACH, the wall red until the car backs off it or is reset).
+  APPROACH, the wall red until the car backs off it, is reset or Start is
+  pressed again).
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
   adds the reset penalty (0 s for now) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
@@ -470,10 +476,10 @@ Testing the whole move, not just where the car ends up, catches a fast car at
 a low frame rate that goes right through the cylinder in one frame. If the
 game can't give the car's size, the car's position alone has to enter.
 
-The start is the exception: to stage and press **Start**, the car's position
-itself must be inside the start checkpoint, and its footprint wholly behind
-the start wall (section 4.3), whose test has no allowance: touching it
-counts. On a circuit, crossing the
+The start is the exception: to press **Start**, the car's position itself
+must be inside the start (it's then set down behind the start wall). During
+the countdown the start wall's test has no allowance: touching it counts
+(section 4.3). On a circuit, crossing the
 start/finish line to finish a lap uses the footprint like any other
 checkpoint.
 
@@ -523,11 +529,12 @@ Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 about 1 km away and the road stays visible through it. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
-green, and the one after it a fainter white. The start wall is drawn too, as
-a box (`drawSquarePrism`) along the wall, 1.25 m tall and 20 cm thick, 30 cm
-below the start's altitude so it doesn't float: very transparent white until
-GO, or red after a false start until the car backs off it or is reset; then
-green from GO until more than half the car is through it. Once Start is
+green, and the one after it a fainter white. From Start, the start wall is
+drawn too, as a box (`drawSquarePrism`) along the wall, 1.25 m tall and 20 cm
+thick, 30 cm below the start's altitude so it doesn't float: very
+transparent white until GO, then green from GO until more than half the car
+is through it. After a false start it's red until the car backs off it, is
+reset, or Start is pressed again. Once Start is
 pressed the start itself is no longer drawn.
 
 **The finish of a sprint** is a chequered barrier, and its column too, so
@@ -546,7 +553,8 @@ in the barrier's own frame (across and up), and each frame only that frame
 start/finish column.
 
 **Which way next**: once the next checkpoint is within
-250 m, a sign is drawn inside its column, low enough to see from the cockpit
+250 m, a sign is drawn inside its column (the start's too, before Start,
+for the way out of it; none during the countdown), low enough to see from the cockpit
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
 up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
 1.6 m long (both `drawSquarePrism`,

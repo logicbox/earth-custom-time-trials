@@ -645,7 +645,7 @@ local function handleEvents()
     elseif e.event == 'falseStart' then
       -- the game's own notification only: the app shows its own line while
       -- the wall is red (notify() would repeat it as the app's message)
-      geo.notify('False start: back up behind the red line, then press Start', 3)
+      geo.notify('False start: stop in the start and press Start to go again', 3)
       clearRunGps()
     elseif e.event == 'staged' then
       -- Start pressed: checkpoint 1 is next, the GPS too

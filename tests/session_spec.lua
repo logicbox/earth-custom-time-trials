@@ -109,17 +109,21 @@ describe('sprint', function()
     assert.is_false(s:start())
   end)
 
-  it('will not allow Start while the car touches the start wall', function()
+  it('allows Start with the nose past the start wall (the car is set down behind it)', function()
     -- a long car stopped near the front of the start: its nose is past the wall
     local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.4, halfWidth = 0.9 }
     for _ = 1, 5 do s:update({ pos = fake.carPos(0, 2.5, 0), speed = 0, dt = DT, dtReal = DT, shape = car }) end
-    assert.is_true(s.atWall)
-    assert.is_false(s.canStart)
-    assert.is_false(s:start())
-    -- backed up behind it: fine
-    for _ = 1, 5 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT, shape = car }) end
-    assert.is_false(s.atWall)
+    assert.is_true(s.canStart)
     assert.is_true(s:start())
+  end)
+
+  it('lets Start clear a false start', function()
+    begin(s, fake, 1)
+    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)      -- into the wall
+    assert.is_true(s.wallRed)
+    wait(s, fake, { 0, 0 }, 0.1)
+    assert.is_true(s:start())
+    assert.is_false(s.wallRed)
   end)
 
   it('makes checkpoint 1 the next one as soon as Start is pressed', function()
@@ -419,10 +423,14 @@ describe('turn hint', function()
   end
   local north = { x = 0, y = 1 }
 
-  it('gives nothing until Start is pressed', function()
-    sprintRoute()
-    wait(s, fake, { 0, 0 }, 0.1)
-    assert.is_nil(s:turnHint(fake.carPos(0, 0), north))
+  it('says which way out of the start before Start is pressed', function()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 100, 0 }, { 200, 0 } })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+    wait(s, fake, { 0, -1 }, 0.1)
+    -- in the start facing north; checkpoint 1 is off to the east
+    local h = s:turnHint(fake.carPos(0, -1), north)
+    assert.equal('right', h.kind)
   end)
 
   it('says which way after the next checkpoint, within range of it', function()

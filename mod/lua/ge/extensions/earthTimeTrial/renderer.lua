@@ -202,17 +202,22 @@ function M.drawFinishFlag(line, carPos, faint)
 end
 
 -- Draw the next checkpoint and a faint one for the checkpoint after, and the
--- start wall: white (red after a false start) until GO, then green until more
--- than half the car is through it (the start itself is hidden once Start is
--- pressed). carDir: the car's forward direction, for the which-way-next sign.
+-- start wall: only from Start (the car is set down behind it then), white
+-- until GO, then green until more than half the car is through it; red after
+-- a false start until the car backs off it, is reset or Start is pressed
+-- again. The start itself is hidden once Start is pressed. carDir: the car's
+-- forward direction, for the which-way-next sign.
 function M.drawSession(session, carPos, showAfter, carDir)
-  if session.state == 'approach' or session.state == 'staged' then
-    M.drawWall(session:wallFrame(), session.wallRed and 'wallFalseStart' or 'wall', carPos)
+  if session.wallRed then
+    M.drawWall(session:wallFrame(), 'wallFalseStart', carPos)
+  elseif session.state == 'staged' then
+    M.drawWall(session:wallFrame(), 'wall', carPos)
   elseif session.state == 'running' and not session.wallPassed then
     M.drawWall(session:wallFrame(), 'wallGo', carPos)
   end
-  -- which way after the next checkpoint, once it's coming up (running only)
-  if session.state == 'running' then
+  -- which way after the next checkpoint, once it's coming up: in the start
+  -- before Start, the way out of it; not during the countdown
+  if session.state == 'running' or session.state == 'approach' then
     local nextIdx = session:upcoming(1)[1]
     M.drawTurnSign(nextIdx and session:checkpointFrame(nextIdx), session:turnHint(carPos, carDir), carPos, carDir)
   end

@@ -93,6 +93,25 @@ describe('drawing a run', function()
     assert.truthy(faint < 0.5)
   end)
 
+  it('shows the start wall only from Start, and the sign in the start before it', function()
+    local fake = fakeGeo.new(43.97, 7.39)
+    local route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
+    local s = sessionMod.new(route, fake, { countdown = 3 })
+    for _ = 1, 6 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
+    local walls, signs = 0, 0
+    local drawWall, drawTurnSign = renderer.drawWall, renderer.drawTurnSign
+    renderer.drawWall = function() walls = walls + 1 end
+    renderer.drawTurnSign = function(frame, turn) if frame and turn then signs = signs + 1 end end
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
+    assert.equal(0, walls); assert.equal(1, signs)       -- approaching: no wall, the way out of the start
+    s:start()
+    walls, signs = 0, 0
+    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
+    assert.equal(1, walls); assert.equal(0, signs)       -- the countdown: the wall, no sign
+    renderer.drawWall, renderer.drawTurnSign = drawWall, drawTurnSign
+  end)
+
   it('leaves circuits alone', function()
     local s, fake = running('circuit')
     fakeDrawer()

@@ -183,10 +183,9 @@
           <button ng-click="teleport()">Teleport to start</button>
         </div>
       </div>
-      <div class="muted" ng-if="!s.run.canStart && !s.run.atWall && !s.run.wallRed">Drive into the green start checkpoint and stop, behind the white line, then press Start.</div>
-      <div class="msg" ng-if="s.run.atWall && !s.run.wallRed">Back up behind the white line, then press Start.</div>
-      <div class="msg" ng-if="s.run.wallRed">False start: back up behind the red line, then press Start.</div>
-      <div ng-if="s.run.canStart">In the start checkpoint. Press Start when you're ready.</div>
+      <div class="muted" ng-if="!s.run.canStart && !s.run.wallRed">Drive into the green start and stop, then press Start.</div>
+      <div class="msg" ng-if="s.run.wallRed">False start: stop in the start and press Start to go again.</div>
+      <div ng-if="s.run.canStart && !s.run.wallRed">In the start. Press Start when you're ready.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged'">
