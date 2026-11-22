@@ -106,6 +106,7 @@ function Session:_resetRun()
   self.result = nil
   self.cancelReason = nil
   self.canStart = false
+  self.inStart = false     -- approaching: the car's position is inside the start
   self.wallRed = false     -- a false start: the wall shows red until the car backs off it
   self.wallPassed = false  -- after GO: more than half the car is through the wall (it goes)
   -- hot lapping (circuits)
@@ -274,8 +275,8 @@ function Session:update(input)
 
   if st == S.APPROACH then
     local start, wall = self:checkpointFrame(1), self:wallFrame()
-    local inStart = start ~= nil and wall ~= nil and speed < self.opts.stageSpeed
-      and checkpointDetector.inside(start, p1)
+    self.inStart = start ~= nil and checkpointDetector.inside(start, p1)
+    local inStart = self.inStart and wall ~= nil and speed < self.opts.stageSpeed
     -- the car is set down behind the wall when Start is pressed, so where
     -- its nose is doesn't matter here
     self.canStart = inStart
@@ -454,7 +455,7 @@ end
 -- update). Returns ok.
 function Session:start()
   if self.state ~= S.APPROACH or not self.canStart then return false end
-  self.canStart = false
+  self.canStart, self.inStart = false, false
   self.wallRed = false
   self.state = S.STAGED
   self.countdownLeft = self.opts.countdown

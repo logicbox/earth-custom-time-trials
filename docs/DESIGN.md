@@ -186,8 +186,9 @@ Until then it's drawn at the car's height and counts at any height.
 3. Drive into the start and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. In the app it's only ever called the **Start**, never the
-   start checkpoint. Inside it, a sign shows which way to go out of it
-   (section 6.5). The app's **Start** button is enabled while the car is
+   start checkpoint. On the way to it, a sign inside it shows which way to
+   go out of it (section 6.5); it goes once the car is in the start, where
+   it would block the view. The app's **Start** button is enabled while the car is
    inside the start, nearly stopped; where its nose is doesn't matter.
    Pressing Start:
    - puts the car in the same spot as after **Teleport to start**, just
@@ -424,8 +425,8 @@ the lap record if it's faster. A finished sprint adds a
    └─────(teleport, vehicle change, reset in countdown)─ CANCELLED
 ```
 
-- **APPROACH**: the start drawn, with the which-way sign inside it (no
-  start wall, unless it's red after a false start); HUD shows distance and
+- **APPROACH**: the start drawn, with the which-way sign inside it until
+  the car is in the start (no start wall, unless it's red after a false start); HUD shows distance and
   direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
@@ -554,7 +555,9 @@ start/finish column.
 
 **Which way next**: once the next checkpoint is within
 250 m, a sign is drawn inside its column (the start's too, before Start,
-for the way out of it; none during the countdown), low enough to see from the cockpit
+for the way out of it, until the car is inside the start, where it would
+block the view; none during the countdown; on a circuit it's back at the
+start/finish each lap, as for any checkpoint), low enough to see from the cockpit
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
 up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
 1.6 m long (both `drawSquarePrism`,

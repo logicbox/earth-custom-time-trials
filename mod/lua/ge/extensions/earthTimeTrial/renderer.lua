@@ -215,9 +215,11 @@ function M.drawSession(session, carPos, showAfter, carDir)
   elseif session.state == 'running' and not session.wallPassed then
     M.drawWall(session:wallFrame(), 'wallGo', carPos)
   end
-  -- which way after the next checkpoint, once it's coming up: in the start
-  -- before Start, the way out of it; not during the countdown
-  if session.state == 'running' or session.state == 'approach' then
+  -- which way after the next checkpoint, once it's coming up: the start's
+  -- before Start, the way out of it, until the car is in it (it would block
+  -- the view); not during the countdown. On a circuit it's back at the
+  -- start/finish each lap.
+  if session.state == 'running' or (session.state == 'approach' and not session.inStart) then
     local nextIdx = session:upcoming(1)[1]
     M.drawTurnSign(nextIdx and session:checkpointFrame(nextIdx), session:turnHint(carPos, carDir), carPos, carDir)
   end

@@ -93,7 +93,7 @@ describe('drawing a run', function()
     assert.truthy(faint < 0.5)
   end)
 
-  it('shows the start wall only from Start, and the sign in the start before it', function()
+  it('shows the start wall only from Start, and the start\'s sign only until the car is in it', function()
     local fake = fakeGeo.new(43.97, 7.39)
     local route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
     local s = sessionMod.new(route, fake, { countdown = 3 })
@@ -104,7 +104,11 @@ describe('drawing a run', function()
     renderer.drawTurnSign = function(frame, turn) if frame and turn then signs = signs + 1 end end
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
-    assert.equal(0, walls); assert.equal(1, signs)       -- approaching: no wall, the way out of the start
+    assert.equal(0, walls); assert.equal(0, signs)       -- in the start: no wall, and no sign in the way
+    for _ = 1, 3 do s:update({ pos = fake.carPos(0, -20, 0), speed = 0, dt = DT, dtReal = DT }) end
+    renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 })
+    assert.equal(0, walls); assert.equal(1, signs)       -- approaching it: the way out of the start
+    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
     s:start()
     walls, signs = 0, 0
     renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
