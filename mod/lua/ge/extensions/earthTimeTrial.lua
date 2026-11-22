@@ -14,6 +14,7 @@ local geo = require('earthTimeTrial/geo')
 local routeStore = require('earthTimeTrial/routeStore')
 local recorderMod = require('earthTimeTrial/recorder')
 local sessionMod = require('earthTimeTrial/session')
+local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local heights = require('earthTimeTrial/heights')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
@@ -389,19 +390,23 @@ end
 
 -- Running -------------------------------------------------------------------------
 
--- Turning the car after "Teleport to start" -------------------------------------
+-- Placing the car after "Teleport to start" --------------------------------------
 -- Once the world is ready, turn the car to the start's heading (checkpoint
--- 0's, the car's heading when the start was added; 0, north, if missing).
+-- 0's, the car's heading when the start was added; 0, north, if missing) and
+-- set it down with the front of its footprint just behind the start wall
+-- (checkpointDetector.startPlacement), in the one call.
 
--- Turn the player's car to a game direction where it stands, the way
--- BeamNG.Earth sets the car down after its own teleport.
-local function faceDir(dir)
+-- Set the player's car down facing a game direction, at `at` ({x, y}; where
+-- it stands if nil), the way BeamNG.Earth sets the car down after its own
+-- teleport (which drops it onto the ground).
+local function placeCar(dir, at)
   local veh = playerVehicle()
   local spawn_, vec3_, quatFromDir_ = rawget(_G, 'spawn'), rawget(_G, 'vec3'), rawget(_G, 'quatFromDir')
   if not veh or not spawn_ or not vec3_ or not quatFromDir_ then return false end
   local ok, err = pcall(function()
     local p = veh:getPosition()
-    spawn_.safeTeleport(veh, vec3_(p.x, p.y, p.z), quatFromDir_(vec3_(dir.x, dir.y, 0), vec3_(0, 0, 1)),
+    local x, y = at and at.x or p.x, at and at.y or p.y
+    spawn_.safeTeleport(veh, vec3_(x, y, p.z), quatFromDir_(vec3_(dir.x, dir.y, 0), vec3_(0, 0, 1)),
       nil, nil, false, nil, true)
   end)
   if not ok then logm('W', 'Could not turn the car: ' .. tostring(err)) end
@@ -415,7 +420,7 @@ end
 local function startTurn()
   if not st.route then return end
   st.turnPending = true
-  st.message = "Turning the car to the start's heading..."
+  st.message = "Placing the car at the start..."
   pushState()
 end
 
@@ -427,9 +432,21 @@ local function turnToStart()
     st.message = nil
     return
   end
-  local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
-  local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
-  if dir then faceDir(dir) end
+  -- behind the start wall, along its heading; without the wall or the car's
+  -- footprint, just turn where it stands
+  local wall = st.session and st.session:wallFrame()
+  local veh = playerVehicle()
+  local shape = wall and veh and carShape(veh, veh:getPosition())
+  if wall and shape then
+    local at = checkpointDetector.startPlacement(wall, shape)
+    logm('I', string.format('Placing the car at the start: footprint %.2f m long, front %.2f m behind the wall',
+      shape.halfLength * 2, checkpointDetector.START_GAP))
+    placeCar(wall.dir, at)
+  else
+    local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
+    local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, heading)
+    if dir then placeCar(dir) end
+  end
   -- no message: the car is in the start now, and the app's own hint says
   -- what to do next
   st.message = nil

@@ -77,7 +77,7 @@ additions are announced through `has(name)`. We need **1.7 or later** for
 | `onBeamNGEarthTeleported` hook | Cancel a run in progress. |
 | `gps()` | The GPS destination's `lat`/`lon` for **Add from GPS**. |
 | `gpsSet(lat, lon, name)`, `gpsClear()` | **Navigate to start**: set the route's start as the GPS destination. During a run, point the GPS at the next checkpoint and clear it when the run ends (section 7). |
-| `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before turning the car (section 6.7). It takes no heading, so the mod turns the car itself. |
+| `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before placing the car (section 6.7). It takes no heading, so the mod turns and places the car itself. |
 | `notify(text, seconds)` | Short on-screen messages (run cancelled, route saved). |
 
 Things we might use later: `gpsSetRoute` (up to 11 waypoints) to show a whole
@@ -181,7 +181,8 @@ Until then it's drawn at the car's height and counts at any height.
 2. If you're far from the start, the app says how far and in which direction,
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
-   car is turned to the start's heading (section 6.7).
+   car is turned to the start's heading and set down just behind the start
+   wall (section 6.7).
 3. Drive into the start checkpoint and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. Across the front edge of the start stands the **start wall**:
@@ -231,7 +232,7 @@ Until then it's drawn at the car's height and counts at any height.
 
    Press Restart (or the restart key) to go again, or close the route. After
    a finished sprint, Restart teleports straight back to the start (as
-   **Teleport to start**, turning the car to the start's heading) for quick
+   **Teleport to start**, placing the car behind the start wall) for quick
    repeats; after a stopped hot lap, it goes back to approaching the start.
 
 **Resets are allowed.** Resetting or recovering the vehicle during a run
@@ -346,7 +347,7 @@ Route file:
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
-  was added, and after **Teleport to start** the car is turned to face it
+  was added, and after **Teleport to start** the car is set down facing it
   (section 6.7). Other checkpoints store the car's heading too (0 for GPS
   checkpoints), unused for now. Values outside the range are wrapped into it
   (360 reads as 0, -10 as 350); one that isn't a number makes the route
@@ -584,28 +585,43 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
-### 6.7 Facing the start's heading after a teleport
+### 6.7 Placing the car at the start after a teleport
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
-start**, once `onBeamNGEarthWorldReady` says the world is there and it's
-ready, the mod turns the car itself to the start's `heading` (checkpoint 0's:
-the car's heading when the start was added; 0, north, if missing):
+start** (and Restart after a sprint), once `onBeamNGEarthWorldReady` says the
+world is there and it's ready, the mod places the car itself, so every start
+is from the same spot:
 
-1. Convert the heading to a direction in game space at the car (by converting
-   the car's position and a point 10 m along the heading, which allows for
-   the small angle between true north and the game's north away from the
-   origin).
-2. Turn the car where it stands, the way BeamNG.Earth sets the car down after
-   its own teleport (`spawn.safeTeleport` with `quatFromDir`).
+1. Take the start wall (section 4.3: across the front edge of the start,
+   square to the start's `heading`, checkpoint 0's: the car's heading when
+   the start was added; 0, north, if missing) and the car's footprint (its
+   bounding box from above, section 6.3).
+2. Work out where the car goes: facing along the heading, centred across the
+   start, with the front of its footprint 15 cm behind the wall's back face
+   (`checkpointDetector.START_GAP`, in Lua). The footprint is a little bigger
+   than the car, so the bumper itself is a bit further back; the gap leaves
+   room for the car to settle without touching the wall. The footprint's
+   centre isn't at the car's position, so its offset is turned to the new
+   heading first.
+3. Set the car down there, turned to the heading, in one call, the way
+   BeamNG.Earth sets the car down after its own teleport (`spawn.safeTeleport`
+   with `quatFromDir`, which drops the car onto the ground). This is the call
+   that only turned the car before, so there's no extra teleport.
 
-No message follows: the car is in the start, and the app's own hint says what
+If the wall or the footprint isn't available, the car is just turned where it
+stands (the heading converted to a game direction at the car, allowing for
+the small angle between true north and the game's north away from the
+origin).
+
+No message follows: the car is at the start, and the app's own hint says what
 to do next.
 
 Earlier versions worked the direction out instead: from the GPS route's
 departure direction (it usually faced the wrong way in game), then from the
 game's AI road graph, facing along the road towards the first checkpoint or
 the start-to-checkpoint-1 direction where the road was ambiguous. A heading
-saved with the route replaced both.
+saved with the route replaced both. Until the car was placed behind the
+wall, it was only turned where BeamNG.Earth's teleport left it.
 
 ## 7. Settings
 

@@ -242,6 +242,30 @@ function M.lineCrossing(line, p0, p1, shape)
   return best
 end
 
+-- Where to set the car down at the start after a teleport: facing along the
+-- start's heading, centred across the start, the front of its footprint
+-- START_GAP behind the wall's back face (the footprint is a little bigger than
+-- the car, so the bumper itself is a bit further back). Leaves room for the
+-- car to settle without touching the wall.
+M.START_GAP = 0.15   -- m
+
+-- wall: M.wall; shape: the car's footprint (see crossing) as it stands now,
+-- in any direction; gap: m, or nil for START_GAP. Returns the position {x, y}
+-- for the car (the point shape is relative to) once turned to wall.dir.
+function M.startPlacement(wall, shape, gap)
+  gap = gap or M.START_GAP
+  local fx, fy = wall.dir.x, wall.dir.y
+  local rx, ry = fy, -fx
+  -- the footprint's centre relative to the car, in the car's own frame
+  local ax, ay = shape.fwd.x, shape.fwd.y
+  local dx, dy = shape.dx or 0, shape.dy or 0
+  local along, side = dx * ax + dy * ay, dx * ay - dy * ax
+  -- where the footprint's centre goes, and the car from it once turned
+  local back = wall.thickness / 2 + gap + (shape.halfLength or 0)
+  local cx, cy = wall.center.x - fx * back, wall.center.y - fy * back
+  return { x = cx - (fx * along + rx * side), y = cy - (fy * along + ry * side) }
+end
+
 -- Is more than half the car past the wall: its footprint's centre (or its
 -- position, without a footprint) beyond the wall's centre line?
 function M.halfThroughWall(wall, p, shape)
