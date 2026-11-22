@@ -183,14 +183,12 @@
           <button ng-click="teleport()">Teleport to start</button>
         </div>
       </div>
-      <div class="muted" ng-if="!s.run.canStart && !s.run.wallRed">Drive into the green start and stop, then press Start.</div>
-      <div class="msg" ng-if="s.run.wallRed">False start: stop in the start and press Start to go again.</div>
-      <div ng-if="s.run.canStart && !s.run.wallRed">In the start. Press Start when you're ready.</div>
+      <div class="muted" ng-if="!s.run.canStart">Drive into the green start and stop, then press Start.</div>
+      <div ng-if="s.run.canStart">In the start. Press Start when you're ready.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged'">
       <div class="big">{{ s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO' }}</div>
-      <div class="muted" style="text-align: center">Touching the white line now is a false start</div>
     </div>
 
     <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"

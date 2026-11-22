@@ -120,52 +120,15 @@ describe('inside', function()
   end)
 end)
 
-describe('start wall', function()
-  -- an 8 m start at the origin, heading north: the wall runs across y = 4,
-  -- 16 m wide, 20 cm thick
+describe('start line', function()
   local start = { pos = p(0, 0), width = 8 }
-  local wall = gd.wall(start, { x = 0, y = 1 })
-  local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
 
-  it('sits at the front edge of the start, twice as wide as it', function()
-    assert.near(4, wall.center.y, 1e-9)
-    assert.near(8, wall.halfWidth, 1e-9)
-  end)
-
-  it('is touched once any part of the car reaches its back face', function()
-    -- bumper 2.2 m ahead of the centre; the back face is at 4 - 0.1
-    assert.is_false(gd.touchesWall(wall, p(0, 3.9 - 2.2 - 0.01), car))
-    assert.is_true(gd.touchesWall(wall, p(0, 3.9 - 2.2 + 0.01), car))
-    -- a car past the wall is touching it too
-    assert.is_true(gd.touchesWall(wall, p(0, 10), car))
-  end)
-
-  it('counts the car corners, and only within its width', function()
-    -- turned 90 degrees, the car's side faces the wall: its half width counts
-    local side = { dx = 0, dy = 0, fwd = { x = 1, y = 0 }, halfLength = 2.2, halfWidth = 0.9 }
-    assert.is_false(gd.touchesWall(wall, p(0, 3.9 - 0.9 - 0.01), side))
-    assert.is_true(gd.touchesWall(wall, p(0, 3.9 - 0.9 + 0.01), side))
-    -- beyond the wall's ends, nothing to touch
-    assert.is_false(gd.touchesWall(wall, p(9, 5), car))
-  end)
-
-  it('is 1.25 m tall', function()
-    assert.near(1.25, wall.height, 1e-9)
-  end)
-
-  it('knows when more than half the car is through it', function()
-    -- the wall's centre line is y = 4
-    assert.is_false(gd.halfThroughWall(wall, p(0, 3.9), car))
-    assert.is_true(gd.halfThroughWall(wall, p(0, 4.1), car))
-    -- measured from the footprint's centre, not the car's position
-    local offset = { dx = 0, dy = 1, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
-    assert.is_true(gd.halfThroughWall(wall, p(0, 3.5), offset))
-  end)
-
-  it('follows the start heading', function()
-    local east = gd.wall(start, { x = 1, y = 0 })
-    assert.is_true(gd.touchesWall(east, p(4, 0)))
-    assert.is_false(gd.touchesWall(east, p(0, 4)))
+  it('runs across the front edge of the start, along its heading', function()
+    local line = gd.startLine(start, { x = 0, y = 1 })
+    assert.near(0, line.center.x, 1e-9); assert.near(4, line.center.y, 1e-9)
+    local east = gd.startLine(start, { x = 1, y = 0 })
+    assert.near(4, east.center.x, 1e-9); assert.near(0, east.center.y, 1e-9)
+    assert.near(1, east.dir.x, 1e-9)
   end)
 end)
 
@@ -229,26 +192,24 @@ describe('finish line', function()
 end)
 
 describe('placing the car at the start', function()
-  -- an 8 m start at the origin heading north: the wall's back face at y = 3.9
-  local wall = gd.wall({ pos = p(0, 0), width = 8 }, { x = 0, y = 1 })
+  -- an 8 m start at the origin heading north: the start line at y = 4
+  local line = gd.startLine({ pos = p(0, 0), width = 8 }, { x = 0, y = 1 })
 
-  it('puts the front of the footprint just behind the wall, centred', function()
+  it('puts the front of the footprint just behind the start line, centred', function()
     local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
-    local at = gd.startPlacement(wall, car, 0.15)
+    local at = gd.startPlacement(line, car, 0.25)
     assert.near(0, at.x, 1e-9)
-    assert.near(3.9 - 0.15 - 2.2, at.y, 1e-9)
+    assert.near(4 - 0.25 - 2.2, at.y, 1e-9)
+    assert.near(4 - gd.START_GAP - 2.2, gd.startPlacement(line, car).y, 1e-9)
   end)
 
   it('allows for the footprint being off the car position, whichever way the car faces now', function()
     -- the box centre 0.5 m ahead of and 0.1 m right of the car's position, the car facing east
     local car = { dx = 0.5, dy = -0.1, fwd = { x = 1, y = 0 }, halfLength = 2.2, halfWidth = 0.9 }
-    local at = gd.startPlacement(wall, car, 0.15)
-    -- turned north: the box centre is 0.5 m north and 0.1 m east of the car
+    local at = gd.startPlacement(line, car, 0.25)
+    -- turned north: the box centre is 0.5 m north and 0.1 m east of the car,
+    -- so the front of the box is 0.25 m behind the line, centred
     assert.near(-0.1, at.x, 1e-9)
-    assert.near(3.9 - 0.15 - 2.2 - 0.5, at.y, 1e-9)
-    -- and the car set down there doesn't touch the wall
-    local placed = { dx = 0.1, dy = 0.5, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
-    assert.is_false(gd.touchesWall(wall, at, placed))
-    assert.is_true(gd.touchesWall(wall, { x = at.x, y = at.y + 0.16 }, placed))
+    assert.near(4 - 0.25 - 2.2 - 0.5, at.y, 1e-9)
   end)
 end)

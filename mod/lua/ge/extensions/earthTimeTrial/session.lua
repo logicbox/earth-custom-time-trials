@@ -4,8 +4,8 @@
 --
 --            load route
 --   IDLE ───────────────▶ APPROACH ──(Start pressed: in start cylinder, slow)──▶ STAGED
---                            ▲                                                   │ │
---                            └──(touched the start wall: false start)────────────┘ │ countdown done
+--                                                                                  │
+--                                                                                  │ countdown done
 --                                                                                  ▼
 --   IDLE ◀──(close)──── FINISHED ◀──────(last checkpoint)────────────────────── RUNNING
 --                                                                                  │
@@ -14,12 +14,9 @@
 -- Nothing starts on its own: the player presses Start (`start()`), which only
 -- works while the car is stopped inside the start cylinder (`canStart`, so
 -- the UI can enable the button); the game side then sets the car down just
--- behind the start wall. The wall is a line across the front edge of the
--- start, at right angles to its heading, shown from Start; touching it during
--- the countdown is a false start, and at GO it goes. A false start turns the
--- wall red (`wallRed`) until the car backs up off it, is reset, or Start is
--- pressed again. After a cancel, false start or restart the player presses
--- Start again.
+-- behind the start line (`startLine`, across the front edge of the start) and
+-- holds it still until GO, so there's no false start. After a cancel or
+-- restart the player presses Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
 -- time step. Read what happened from `popEvents()` and `snapshot()`.
@@ -107,8 +104,6 @@ function Session:_resetRun()
   self.cancelReason = nil
   self.canStart = false
   self.inStart = false     -- approaching: the car's position is inside the start
-  self.wallRed = false     -- a false start: the wall shows red until the car backs off it
-  self.wallPassed = false  -- after GO: more than half the car is through the wall (it goes)
   -- hot lapping (circuits)
   self.lapStart = 0       -- clock when the current lap began
   self.lapTimes = {}      -- completed laps this run
@@ -159,17 +154,17 @@ end
 -- Forget cached game positions (a checkpoint's altitude was filled in, say).
 function Session:invalidate() self.cache = {} end
 
--- The start wall in game space (checkpointDetector.wall), cached with the
--- checkpoint frames. nil while the world isn't there.
-function Session:wallFrame()
+-- The start line in game space (checkpointDetector.startLine), cached with
+-- the checkpoint frames. nil while the world isn't there.
+function Session:startLine()
   local start = self:checkpointFrame(1)
   if not start then return nil end
-  if self.cache.wall then return self.cache.wall end
+  if self.cache.startLine then return self.cache.startLine end
   local c = self.route.checkpoints[1]
   local dir = self.geo.headingToGame(c.lat, c.lon, c.alt or 0, c.heading or 0)
   if not dir then return nil end
-  self.cache.wall = checkpointDetector.wall(start, dir)
-  return self.cache.wall
+  self.cache.startLine = checkpointDetector.startLine(start, dir)
+  return self.cache.startLine
 end
 
 -- Is checkpoint i the finish of a sprint (a line, not a cylinder)?
@@ -274,16 +269,11 @@ function Session:update(input)
   self.p0, self.p0Time = p1, self.clock
 
   if st == S.APPROACH then
-    local start, wall = self:checkpointFrame(1), self:wallFrame()
+    local start = self:checkpointFrame(1)
     self.inStart = start ~= nil and checkpointDetector.inside(start, p1)
-    local inStart = self.inStart and wall ~= nil and speed < self.opts.stageSpeed
-    -- the car is set down behind the wall when Start is pressed, so where
-    -- its nose is doesn't matter here
-    self.canStart = inStart
-    -- after a false start: back to normal once the car has backed off the wall
-    if self.wallRed and wall and not checkpointDetector.touchesWall(wall, p1, input.shape) then
-      self.wallRed = false
-    end
+    -- the car is set down behind the start line when Start is pressed, so
+    -- where its nose is doesn't matter here
+    self.canStart = self.inStart and self:startLine() ~= nil and speed < self.opts.stageSpeed
     return
   end
   if not p0 then return end
@@ -304,24 +294,11 @@ function Session:update(input)
   end
 
   if st == S.STAGED then
-    -- only touching the start wall is a false start
-    local wall = self:wallFrame()
-    if wall and checkpointDetector.touchesWall(wall, p1, input.shape) then
-      self.state = S.APPROACH
-      self.countdownLeft = nil
-      self.wallRed = true
-      self:_emit('falseStart')
-      return
-    end
+    -- the car is held still until GO: nothing to test
     self.countdownLeft = self.countdownLeft - dt
     if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
 
   elseif st == S.RUNNING then
-    -- the wall, green from GO, goes once more than half the car is through it
-    if not self.wallPassed then
-      local wall = self:wallFrame()
-      if wall and checkpointDetector.halfThroughWall(wall, p1, input.shape) then self.wallPassed = true end
-    end
     local ci = self:target(self.step)
     local checkpoint = self:checkpointFrame(ci)
     if checkpoint then
@@ -434,12 +411,10 @@ function Session:cancel(reason)
   return true
 end
 
--- The car was reset (recovered). A false start's red wall goes back to
--- normal. During a run the reset is allowed: the run carries on with
+-- The car was reset (recovered). During a run the reset is allowed: the run carries on with
 -- resetPenalty added to the clock, and nothing is tested across the move.
 -- During the countdown the car may no longer be at the start, so it cancels.
 function Session:onReset()
-  self.wallRed = false
   if self.state == S.STAGED then return self:cancel('reset') end
   if self.state ~= S.RUNNING then return end
   self.jumpPending = nil
@@ -451,12 +426,10 @@ function Session:onReset()
 end
 
 -- The Start button: begin the countdown. Only works while the car is
--- stopped inside the start cylinder and behind the start wall (as of the last
--- update). Returns ok.
+-- stopped inside the start cylinder (as of the last update). Returns ok.
 function Session:start()
   if self.state ~= S.APPROACH or not self.canStart then return false end
   self.canStart, self.inStart = false, false
-  self.wallRed = false
   self.state = S.STAGED
   self.countdownLeft = self.opts.countdown
   self:_emit('staged', { countdown = self.countdownLeft })
@@ -561,8 +534,6 @@ function Session:snapshot()
     time = time,
     countdown = self.countdownLeft,
     canStart = self.canStart,
-    wallRed = self.wallRed,
-    wallPassed = self.wallPassed,
     step = self.step,
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"

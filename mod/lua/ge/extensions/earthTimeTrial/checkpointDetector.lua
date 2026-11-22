@@ -113,59 +113,26 @@ function M.crossing(checkpoint, p0, p1, shape)
   return best
 end
 
--- The start wall: a line across the front edge of the start cylinder, at
--- right angles to the start's heading, WALL_WIDTH times the start's width
--- wide. The car must be behind it to press Start, and touching it during the
--- countdown is a false start.
-M.WALL_WIDTH = 2        -- times the start's width (the finish line too)
-M.WALL_HEIGHT = 1.25    -- m (for drawing)
-M.WALL_THICKNESS = 0.2  -- m
+-- The start line: across the front edge of the start cylinder, at right
+-- angles to the start's heading. It isn't drawn or tested; the car is set
+-- down just behind it when Start is pressed (startPlacement).
+--
+-- The finish line of a sprint (finishLine) is LINE_WIDTH times the finish's
+-- width wide and LINE_THICKNESS thick.
+M.LINE_WIDTH = 2         -- times the finish's width
+M.LINE_THICKNESS = 0.2   -- m
 
 -- start: the start's frame (checkpointFrame(1)); dir: unit game direction of
--- its heading. Returns { center, dir, halfWidth, thickness, height }.
-function M.wall(start, dir)
+-- its heading. Returns { center, dir }.
+function M.startLine(start, dir)
   local r = start.width / 2
   return {
     center = { x = start.pos.x + dir.x * r, y = start.pos.y + dir.y * r, z = start.pos.z },
     dir = { x = dir.x, y = dir.y },
-    halfWidth = start.width * M.WALL_WIDTH / 2,
-    thickness = M.WALL_THICKNESS,
-    height = M.WALL_HEIGHT,
   }
 end
 
--- Is any part of the car at p touching the wall or past it? shape: the car's
--- footprint (see crossing), or nil for its position alone. Only the part of
--- the wall's width counts; height is ignored (the car is on the ground at the
--- start).
-function M.touchesWall(wall, p, shape)
-  local fx, fy = wall.dir.x, wall.dir.y
-  local rx, ry = fy, -fx
-  local back = -wall.thickness / 2
-  local points
-  if shape then
-    local cx, cy = p.x + (shape.dx or 0), p.y + (shape.dy or 0)
-    local ax, ay = shape.fwd.x, shape.fwd.y
-    local bx, by = ay, -ax
-    local hl, hw = shape.halfLength or 0, shape.halfWidth or 0
-    points = {}
-    for _, sl in ipairs({ -1, 1 }) do
-      for _, sw in ipairs({ -1, 1 }) do
-        points[#points + 1] = { x = cx + ax * hl * sl + bx * hw * sw, y = cy + ay * hl * sl + by * hw * sw }
-      end
-    end
-  else
-    points = { p }
-  end
-  for _, q in ipairs(points) do
-    local dx, dy = q.x - wall.center.x, q.y - wall.center.y
-    local along, across = dx * fx + dy * fy, dx * rx + dy * ry
-    if along >= back and math.abs(across) <= wall.halfWidth then return true end
-  end
-  return false
-end
-
--- The finish line of a sprint: a line like the start wall, standing on the
+-- The finish line of a sprint: a line standing on the
 -- edge of the finish cylinder nearest the car and square to it, so it faces
 -- the car and swings round the finish as the car moves. Once the car is
 -- within FINISH_FREEZE of the cylinder it stops turning (otherwise it seems to
@@ -176,8 +143,9 @@ M.FINISH_UNFREEZE = 30   -- m
 -- finish: the finish's frame; carPos, carDir: the car (carDir, its unit
 -- direction, is used right on top of the finish; may be nil); held: the line
 -- this returned last time, or nil (only its dir and frozen are used, so it
--- survives a rebase). Returns the line (as wall, plus z and
--- heightTol for the height check, and frozen) or nil without a direction.
+-- survives a rebase). Returns the line { center, dir, halfWidth, thickness,
+-- radius (the finish's), z and heightTol (for the height check), frozen }, or
+-- nil without a direction.
 function M.finishLine(finish, carPos, carDir, held)
   local p, r = finish.pos, finish.width / 2
   local edge = M.horizontalDistance(p, carPos) - r
@@ -194,9 +162,8 @@ function M.finishLine(finish, carPos, carDir, held)
   return {
     center = { x = p.x - fx * r, y = p.y - fy * r, z = p.z },
     dir = { x = fx, y = fy },
-    halfWidth = finish.width * M.WALL_WIDTH / 2,
-    thickness = M.WALL_THICKNESS,
-    height = M.WALL_HEIGHT,
+    halfWidth = finish.width * M.LINE_WIDTH / 2,
+    thickness = M.LINE_THICKNESS,
     radius = r,
     z = p.z,
     heightTol = finish.heightTol,
@@ -242,36 +209,28 @@ function M.lineCrossing(line, p0, p1, shape)
   return best
 end
 
--- Where to set the car down at the start after a teleport: facing along the
--- start's heading, centred across the start, the front of its footprint
--- START_GAP behind the wall's back face (the footprint is a little bigger than
--- the car, so the bumper itself is a bit further back). Leaves room for the
--- car to settle without touching the wall.
-M.START_GAP = 0.15   -- m
+-- Where to set the car down at the start when Start is pressed (and after
+-- Teleport to start): facing along the start's heading, centred across the
+-- start, the front of its footprint START_GAP behind the start line (the
+-- footprint is a little bigger than the car, so the bumper itself is a bit
+-- further back).
+M.START_GAP = 0.25   -- m
 
--- wall: M.wall; shape: the car's footprint (see crossing) as it stands now,
--- in any direction; gap: m, or nil for START_GAP. Returns the position {x, y}
--- for the car (the point shape is relative to) once turned to wall.dir.
-function M.startPlacement(wall, shape, gap)
+-- line: M.startLine; shape: the car's footprint (see crossing) as it stands
+-- now, in any direction; gap: m, or nil for START_GAP. Returns the position
+-- {x, y} for the car (the point shape is relative to) once turned to line.dir.
+function M.startPlacement(line, shape, gap)
   gap = gap or M.START_GAP
-  local fx, fy = wall.dir.x, wall.dir.y
+  local fx, fy = line.dir.x, line.dir.y
   local rx, ry = fy, -fx
   -- the footprint's centre relative to the car, in the car's own frame
   local ax, ay = shape.fwd.x, shape.fwd.y
   local dx, dy = shape.dx or 0, shape.dy or 0
   local along, side = dx * ax + dy * ay, dx * ay - dy * ax
   -- where the footprint's centre goes, and the car from it once turned
-  local back = wall.thickness / 2 + gap + (shape.halfLength or 0)
-  local cx, cy = wall.center.x - fx * back, wall.center.y - fy * back
+  local back = gap + (shape.halfLength or 0)
+  local cx, cy = line.center.x - fx * back, line.center.y - fy * back
   return { x = cx - (fx * along + rx * side), y = cy - (fy * along + ry * side) }
-end
-
--- Is more than half the car past the wall: its footprint's centre (or its
--- position, without a footprint) beyond the wall's centre line?
-function M.halfThroughWall(wall, p, shape)
-  local cx, cy = p.x, p.y
-  if shape then cx, cy = cx + (shape.dx or 0), cy + (shape.dy or 0) end
-  return (cx - wall.center.x) * wall.dir.x + (cy - wall.center.y) * wall.dir.y > 0
 end
 
 return M

@@ -395,15 +395,15 @@ end
 -- Placing the car after "Teleport to start" --------------------------------------
 -- Once the world is ready, turn the car to the start's heading (checkpoint
 -- 0's, the car's heading when the start was added; 0, north, if missing) and
--- set it down with the front of its footprint just behind the start wall
+-- set it down with the front of its footprint just behind the start line
 -- (checkpointDetector.startPlacement), in the one call.
 
 -- Holding the car still for the countdown ------------------------------------------
 -- From Start until GO the car is held where it was set down, so it can't
--- false start; the engine still revs. This is the game's own countdown freeze
--- (the vehicle controller's setFreeze, as in its scenarios). It follows the
--- run's state each frame, so every way out of the countdown (GO, a cancel,
--- closing the route) lets the car go.
+-- creep forward (there's no false start); the engine still revs. This is the
+-- game's own countdown freeze (the vehicle controller's setFreeze, as in its
+-- scenarios). It follows the run's state each frame, so every way out of the
+-- countdown (GO, a cancel, closing the route) lets the car go.
 
 local function setFreeze(veh, on)
   pcall(function() veh:queueLuaCommand('controller.setFreeze(' .. (on and 1 or 0) .. ')') end)
@@ -464,18 +464,18 @@ local function startTurn()
   pushState()
 end
 
--- Set the car down behind the start wall, along its heading
--- (checkpointDetector.startPlacement). Returns false without the wall or the
--- car's footprint.
+-- Set the car down behind the start line, along its heading
+-- (checkpointDetector.startPlacement). Returns false without the start line
+-- or the car's footprint.
 local function placeAtStart()
-  local wall = st.session and st.session:wallFrame()
+  local line = st.session and st.session:startLine()
   local veh = playerVehicle()
-  local shape = wall and veh and carShape(veh, veh:getPosition())
+  local shape = line and veh and carShape(veh, veh:getPosition())
   if not shape then return false end
-  local at = checkpointDetector.startPlacement(wall, shape)
-  logm('I', string.format('Placing the car at the start: footprint %.2f m long, front %.2f m behind the wall',
+  local at = checkpointDetector.startPlacement(line, shape)
+  logm('I', string.format('Placing the car at the start: footprint %.2f m long, front %.2f m behind the start line',
     shape.halfLength * 2, checkpointDetector.START_GAP))
-  return placeCar(wall.dir, at)
+  return placeCar(line.dir, at)
 end
 
 local function turnToStart()
@@ -486,7 +486,7 @@ local function turnToStart()
     st.message = nil
     return
   end
-  -- behind the start wall, along its heading; without the wall or the car's
+  -- behind the start line, along its heading; without the line or the car's
   -- footprint, just turn where it stands
   if not placeAtStart() then
     local heading = routeStore.normalHeading(route.checkpoints[1].heading) or routeStore.DEFAULT_HEADING
@@ -679,11 +679,6 @@ local function handleEvents()
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
       clearRunGps()
     elseif e.event == 'restart' then
-      clearRunGps()
-    elseif e.event == 'falseStart' then
-      -- the game's own notification only: the app shows its own line while
-      -- the wall is red (notify() would repeat it as the app's message)
-      geo.notify('False start: stop in the start and press Start to go again', 3)
       clearRunGps()
     elseif e.event == 'staged' then
       -- Start pressed: checkpoint 1 is next, the GPS too

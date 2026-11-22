@@ -24,7 +24,7 @@ local function p(x, y, z) return { x = x, y = y, z = z or 0 } end
 describe('finish flag', function()
   local finish = { pos = p(0, 0), width = 8 }
 
-  it('is a chequer of boxes, two rows, as wide as the start wall', function()
+  it('is a chequer of boxes, two rows, twice as wide as the finish', function()
     local cells = renderer.flagLayout(8)
     assert.equal(0, #cells % 2)
     local left, right, blacks = math.huge, -math.huge, 0
@@ -93,27 +93,27 @@ describe('drawing a run', function()
     assert.truthy(faint < 0.5)
   end)
 
-  it('shows the start wall only from Start, and the start\'s sign only until the car is in it', function()
+  it('shows the start\'s sign only until the car is in it, and none in the countdown', function()
     local fake = fakeGeo.new(43.97, 7.39)
     local route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
     local s = sessionMod.new(route, fake, { countdown = 3 })
     for _ = 1, 6 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
-    local walls, signs = 0, 0
-    local drawWall, drawTurnSign = renderer.drawWall, renderer.drawTurnSign
-    renderer.drawWall = function() walls = walls + 1 end
+    local signs = 0
+    local drawTurnSign = renderer.drawTurnSign
     renderer.drawTurnSign = function(frame, turn) if frame and turn then signs = signs + 1 end end
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
-    assert.equal(0, walls); assert.equal(0, signs)       -- in the start: no wall, and no sign in the way
+    assert.equal(0, signs)                               -- in the start: no sign in the way
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, -20, 0), speed = 0, dt = DT, dtReal = DT }) end
     renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 })
-    assert.equal(0, walls); assert.equal(1, signs)       -- approaching it: the way out of the start
+    assert.equal(1, signs)                               -- approaching it: the way out of the start
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
     s:start()
-    walls, signs = 0, 0
+    signs = 0
     renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
-    assert.equal(1, walls); assert.equal(0, signs)       -- the countdown: the wall, no sign
-    renderer.drawWall, renderer.drawTurnSign = drawWall, drawTurnSign
+    assert.equal(0, signs)                               -- the countdown: no sign
+    assert.is_nil(renderer.drawWall)                     -- and no start line to draw
+    renderer.drawTurnSign = drawTurnSign
   end)
 
   it('leaves circuits alone', function()

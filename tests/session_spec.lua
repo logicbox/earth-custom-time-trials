@@ -109,21 +109,12 @@ describe('sprint', function()
     assert.is_false(s:start())
   end)
 
-  it('allows Start with the nose past the start wall (the car is set down behind it)', function()
-    -- a long car stopped near the front of the start: its nose is past the wall
+  it('allows Start with the nose past the start line (the car is set down behind it)', function()
+    -- a long car stopped near the front of the start: its nose is past the line
     local car = { dx = 0, dy = 0, fwd = { x = 0, y = 1 }, halfLength = 2.4, halfWidth = 0.9 }
     for _ = 1, 5 do s:update({ pos = fake.carPos(0, 2.5, 0), speed = 0, dt = DT, dtReal = DT, shape = car }) end
     assert.is_true(s.canStart)
     assert.is_true(s:start())
-  end)
-
-  it('lets Start clear a false start', function()
-    begin(s, fake, 1)
-    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)      -- into the wall
-    assert.is_true(s.wallRed)
-    wait(s, fake, { 0, 0 }, 0.1)
-    assert.is_true(s:start())
-    assert.is_false(s.wallRed)
   end)
 
   it('makes checkpoint 1 the next one as soon as Start is pressed', function()
@@ -135,60 +126,13 @@ describe('sprint', function()
     assert.equal('2,3', table.concat(s:upcoming(2), ','))
   end)
 
-  it('only counts touching the wall as a false start, not leaving the start', function()
-    begin(s, fake, 1)
-    -- roll back out of the start cylinder during the countdown: still staged
-    drive(s, fake, { 0, 0 }, { 0, -8 }, 10)   -- 0.8 s, inside the 3 s countdown
-    assert.equal('staged', s.state)
-    wait(s, fake, { 0, -8 }, 3)
-    assert.equal('running', s.state)
-  end)
-
-  it('treats touching the start wall during the countdown as a false start', function()
+  it('has no false start: the countdown runs on wherever the car goes', function()
     begin(s, fake, 1)
     assert.equal('staged', s.state)
-    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)
-    assert.equal('approach', s.state)
-    assert.truthy(events(s):find('falseStart'))
-    -- and it needs Start again
-    wait(s, fake, { 0, 0 }, 5)
-    assert.equal('approach', s.state)
-  end)
-
-  it('turns the wall red on a false start, not when Start is pressed', function()
-    begin(s, fake, 1)
-    assert.is_false(s.wallRed)                 -- staged: still the usual colour
-    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)      -- into the wall
-    assert.truthy(events(s):find('falseStart'))
-    assert.is_true(s.wallRed)
-    assert.is_true(s:snapshot().wallRed)
-    -- still on the wall: stays red
-    wait(s, fake, { 0, 5 }, 0.5)
-    assert.is_true(s.wallRed)
-    -- backed off it: back to normal
-    drive(s, fake, { 0, 5 }, { 0, 0 }, 3)
-    assert.is_false(s.wallRed)
-  end)
-
-  it('puts a red wall back to normal when the car is reset', function()
-    begin(s, fake, 1)
-    drive(s, fake, { 0, 0 }, { 0, 5 }, 5)
-    assert.is_true(s.wallRed)
-    s:onReset()
-    assert.is_false(s.wallRed)
-  end)
-
-  it('keeps the wall after GO until more than half the car is through it', function()
-    begin(s, fake, 3.5)
+    drive(s, fake, { 0, 0 }, { 0, 6 }, 5)      -- over the front edge of the start
+    assert.equal('staged', s.state)
+    wait(s, fake, { 0, 6 }, 3)
     assert.equal('running', s.state)
-    assert.is_false(s.wallPassed)
-    drive(s, fake, { 0, 0 }, { 0, 3.5 }, 5)    -- the wall's centre line is y = R
-    assert.is_false(s.wallPassed)
-    drive(s, fake, { 0, 3.5 }, { 0, 5 }, 5)
-    assert.is_true(s.wallPassed)
-    assert.is_true(s:snapshot().wallPassed)
-    s:restart()
-    assert.is_false(s.wallPassed)
   end)
 
   it('needs Start again after a restart', function()

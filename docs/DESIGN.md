@@ -182,7 +182,7 @@ Until then it's drawn at the car's height and counts at any height.
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
    car is turned to the start's heading and set down just behind the start
-   wall (section 6.7).
+   line (section 6.7).
 3. Drive into the start and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. In the app it's only ever called the **Start**, never the
@@ -192,27 +192,15 @@ Until then it's drawn at the car's height and counts at any height.
    inside the start, nearly stopped; where its nose is doesn't matter.
    Pressing Start:
    - puts the car in the same spot as after **Teleport to start**, just
-     behind the start wall and centred (section 6.7), however it was driven
-     in, so every run starts from the same place;
-   - shows the **start wall**, across the front edge of the start: a line at
-     right angles to the start's heading, twice as wide as the start, drawn
-     as a very transparent white wall 1.25 m tall and 20 cm thick. It isn't
-     drawn before Start: the car is put behind it then;
+     behind the **start line** (across the front edge of the start, at
+     right angles to its heading; not drawn) and centred (section 6.7),
+     however it was driven in, so every run starts from the same place and
+     every car's nose behind the same line;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
-   - runs a 3-2-1-GO countdown with the car in **staged** state (the wall
-     stays the same colour);
-   - holds the car still until GO, so it can't false start, while the
+   - runs a 3-2-1-GO countdown with the car in **staged** state;
+   - holds the car still until GO, so there's no false start, while the
      engine still revs (section 6.7).
-   If the car does get onto the wall before GO (the hold failed, say), any
-   part of it touching the wall is a false start (rolling back or sideways
-   out of the start isn't): the wall turns red, and the run
-   goes back to approaching the start. The wall stays red until the car backs
-   up off it, is reset, or the player presses **Start** again (stopped in
-   the start). At GO the
-   wall turns green, and it goes once more than half the car is through it
-   (the centre of the car's footprint past the wall's centre line). It makes
-   starts fairer: every car's nose starts behind the same line.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen. With the **GPS to the next checkpoint**
    setting (on by default), the BeamNG.Earth GPS points at the next checkpoint
@@ -243,7 +231,7 @@ Until then it's drawn at the car's height and counts at any height.
 
    Press Restart (or the restart key) to go again, or close the route. After
    a finished sprint, Restart teleports straight back to the start (as
-   **Teleport to start**, placing the car behind the start wall) for quick
+   **Teleport to start**, placing the car behind the start line) for quick
    repeats; after a stopped hot lap, it goes back to approaching the start.
 
 **Resets are allowed.** Resetting or recovering the vehicle during a run
@@ -419,8 +407,7 @@ the lap record if it's faster. A finished sprint adds a
 ```
             load route
   IDLE ───────────────────▶ APPROACH ──(Start pressed)──▶ STAGED
-   ▲                            ▲                         │ │
-   │                            └──(left it early)────────┘ │
+   ▲                                                        │
    │                                                        │ countdown done
    │                                                        ▼
    │◀──────(close/abort)──── FINISHED ◀──(last checkpoint, or Stop)── RUNNING
@@ -429,13 +416,11 @@ the lap record if it's faster. A finished sprint adds a
 ```
 
 - **APPROACH**: the start drawn, with the which-way sign inside it until
-  the car is in the start (no start wall, unless it's red after a false start); HUD shows distance and
-  direction to it. The **Start** button is enabled while the car is inside
+  the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
-- **STAGED**: Start was pressed. The start is hidden, the first checkpoint is
-  next, and the countdown runs; touching the wall is a false start (back to
-  APPROACH, the wall red until the car backs off it, is reset or Start is
-  pressed again).
+- **STAGED**: Start was pressed. The car is set down behind the start line
+  and held still, the start is hidden, the first checkpoint is next, and the
+  countdown runs.
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
   adds the reset penalty (0 s for now) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
@@ -481,9 +466,8 @@ a low frame rate that goes right through the cylinder in one frame. If the
 game can't give the car's size, the car's position alone has to enter.
 
 The start is the exception: to press **Start**, the car's position itself
-must be inside the start (it's then set down behind the start wall). During
-the countdown the start wall's test has no allowance: touching it counts
-(section 4.3). On a circuit, crossing the
+must be inside the start (it's then set down behind the start line). On a
+circuit, crossing the
 start/finish line to finish a lap uses the footprint like any other
 checkpoint.
 
@@ -533,20 +517,16 @@ Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 about 1 km away and the road stays visible through it. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
-green, and the one after it a fainter white. From Start, the start wall is
-drawn too, as a box (`drawSquarePrism`) along the wall, 1.25 m tall and 20 cm
-thick, 30 cm below the start's altitude so it doesn't float: very
-transparent white until GO, then green from GO until more than half the car
-is through it. After a false start it's red until the car backs off it, is
-reset, or Start is pressed again. Once Start is
-pressed the start itself is no longer drawn.
+green, and the one after it a fainter white. Once Start is pressed the start
+itself is no longer drawn.
 
 **The finish of a sprint** is a chequered barrier, and its column too, so
 the finish can be seen from far off. The column fades out as the car closes
 in: whole until the car is 100 m from the cylinder's edge, gone by 50 m
 (`renderer.FINISH_FADE_START` and `FINISH_FADE_END`, in Lua), leaving the
-barrier. The barrier is the same size as the start wall (twice as wide as
-the finish, 1.25 m tall, 20 cm thick), two rows of black and white boxes, drawn on the finish line (section
+barrier. The barrier is twice as wide as the finish, 1.25 m tall and 20 cm
+thick (its base 30 cm below the finish's altitude so it doesn't float), two
+rows of black and white boxes, drawn on the finish line (section
 6.3): on the edge of the finish cylinder nearest the car and square to it, so
 it faces the car and swings round the finish's centre as the car moves, until
 the car is within 20 m and it stops turning (faint while it's the checkpoint
@@ -564,7 +544,7 @@ start/finish each lap, as for any checkpoint), low enough to see from the cockpi
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
 up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
 1.6 m long (both `drawSquarePrism`,
-the call the columns and the wall use), so from the car it's a square with a
+the call the columns and the finish barrier use), so from the car it's a square with a
 triangle on it. It points one of four ways for the turn after the
 checkpoint, as the driver sees it: up for ahead, left, right, or down for
 back. The turn is measured against the line the car is approaching on, so
@@ -610,15 +590,14 @@ world is there and it's ready, the mod places the car itself. Pressing
 **Start** places the car the same way, after driving in too, before the
 countdown begins, so every start is from the same spot:
 
-1. Take the start wall (section 4.3: across the front edge of the start,
+1. Take the start line (section 4.3: across the front edge of the start,
    square to the start's `heading`, checkpoint 0's: the car's heading when
    the start was added; 0, north, if missing) and the car's footprint (its
    bounding box from above, section 6.3).
 2. Work out where the car goes: facing along the heading, centred across the
-   start, with the front of its footprint 15 cm behind the wall's back face
+   start, with the front of its footprint 25 cm behind the start line
    (`checkpointDetector.START_GAP`, in Lua). The footprint is a little bigger
-   than the car, so the bumper itself is a bit further back; the gap leaves
-   room for the car to settle without touching the wall. The footprint's
+   than the car, so the bumper itself is a bit further back. The footprint's
    centre isn't at the car's position, so its offset is turned to the new
    heading first.
 3. Set the car down there, turned to the heading, in one call, the way
@@ -639,7 +618,7 @@ comes in.
 that follows our own placement (within 1 s) isn't treated as the player's:
 it would cancel the countdown that pressing Start begins.
 
-If the wall or the footprint isn't available, the car is just turned where it
+If the start line or the footprint isn't available, the car is just turned where it
 stands (the heading converted to a game direction at the car, allowing for
 the small angle between true north and the game's north away from the
 origin).
@@ -652,7 +631,12 @@ departure direction (it usually faced the wrong way in game), then from the
 game's AI road graph, facing along the road towards the first checkpoint or
 the start-to-checkpoint-1 direction where the road was ambiguous. A heading
 saved with the route replaced both. Until the car was placed behind the
-wall, it was only turned where BeamNG.Earth's teleport left it.
+start line, it was only turned where BeamNG.Earth's teleport left it.
+
+There used to be a drawn **start wall** on the start line: the car had to be
+behind it to press Start, touching it during the countdown was a false
+start (it turned red), and it turned green at GO. Now that the car is set
+down behind the line and held still until GO, it isn't needed.
 
 ## 7. Settings
 

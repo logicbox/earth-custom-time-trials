@@ -17,15 +17,7 @@ local STYLES = {
   after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
   start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
   recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
-  -- the start wall: very transparent white, red after a false start until the
-  -- car backs off it or is reset
-  wall          = { r = 1.0, g = 1.0, b = 1.0, a = 0.15 },
-  wallFalseStart = { r = 1.0, g = 0.15, b = 0.1, a = 0.6 },
-  -- from GO until more than half the car is through it
-  wallGo         = { r = 0.2, g = 0.9, b = 0.3, a = 0.6 },
 }
-
-M.WALL_SINK = 0.3 -- m of the wall below the start's altitude, so it doesn't float
 
 local function v3(x, y, z) return vec3(x, y, z) end
 
@@ -51,30 +43,11 @@ function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   end)
 end
 
--- The start wall (checkpointDetector.wall): a box WALL_HEIGHT tall and
--- WALL_THICKNESS thick across its width.
-function M.drawWall(wall, style, carPos)
-  local dd = rawget(_G, 'debugDrawer')
-  if not dd or not wall then return end
-  if carPos and checkpointDetector.horizontalDistance(wall.center, carPos) > M.MAX_DRAW_DISTANCE then return end
-  local c = STYLES[style] or STYLES.wall
-  local rx, ry = wall.dir.y, -wall.dir.x
-  local z = wall.center.z - M.WALL_SINK + wall.height / 2
-  local hw = wall.halfWidth
-  pcall(function()
-    -- along the wall from end to end; the cross-section is (height, thickness)
-    dd:drawSquarePrism(v3(wall.center.x - rx * hw, wall.center.y - ry * hw, z),
-      v3(wall.center.x + rx * hw, wall.center.y + ry * hw, z),
-      Point2F(wall.height, wall.thickness), Point2F(wall.height, wall.thickness),
-      ColorF(c.r, c.g, c.b, c.a))
-  end)
-end
-
 -- Which way next: a sign inside the next checkpoint's column, about cockpit
 -- height, pointing one of four ways for the turn after the checkpoint
 -- (turnHint.lua): up for ahead, left, right, or down for back. It's an arrow
 -- of a cube (the square) and a pyramid tapering to a point (the triangle),
--- both drawSquarePrism, the call the columns and the start wall use; seen
+-- both drawSquarePrism, the call the columns and the finish barrier use; seen
 -- from the car it's a square with a triangle on it, from any angle. Its
 -- "up" and "right" are as the driver sees them (the plane facing the car).
 -- It goes with its checkpoint.
@@ -126,7 +99,7 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
 end
 
 -- The finish of a sprint: a chequered barrier (and, from afar, its column),
--- the barrier the same size as the start wall, on the session's finish line (session:finishLine:
+-- the barrier twice as wide as the finish, on the session's finish line (session:finishLine:
 -- on the edge of the finish cylinder nearest the car, square to it, frozen
 -- once the car is close). Touching the line is the finish.
 --
@@ -135,8 +108,9 @@ end
 -- once, in the barrier's own frame (across, up), and each frame only the
 -- frame itself (its centre and across direction) is worked out; each box is
 -- then a couple of multiply-adds.
-M.FLAG_HEIGHT = 1.25      -- m (as the start wall)
-M.FLAG_THICKNESS = 0.2    -- m
+M.FLAG_HEIGHT = 1.25      -- m
+M.FLAG_THICKNESS = checkpointDetector.LINE_THICKNESS   -- m
+M.FLAG_SINK = 0.3         -- m below the finish's altitude, so it doesn't float
 M.FLAG_ROWS = 2           -- boxes up; across, as near square as fits
 M.FLAG_WHITE = { r = 1.0, g = 1.0, b = 1.0, a = 0.9 }
 M.FLAG_BLACK = { r = 0.05, g = 0.05, b = 0.05, a = 0.9 }
@@ -163,7 +137,7 @@ local flagCells = {}      -- laid-out boxes, by finish width: { across, up, w, h
 function M.flagLayout(finishWidth)
   local key = string.format('%.2f', finishWidth)
   if flagCells[key] then return flagCells[key] end
-  local width = finishWidth * checkpointDetector.WALL_WIDTH
+  local width = finishWidth * checkpointDetector.LINE_WIDTH
   local h = M.FLAG_HEIGHT / M.FLAG_ROWS
   local cols = math.max(1, math.floor(width / h + 0.5))
   local w = width / cols
@@ -184,7 +158,7 @@ function M.drawFinishFlag(line, carPos, faint)
   local dd = rawget(_G, 'debugDrawer')
   if not dd or not line or not carPos then return end
   if checkpointDetector.horizontalDistance(line.center, carPos) > M.MAX_DRAW_DISTANCE then return end
-  local f = { x = line.center.x, y = line.center.y, z = line.center.z - M.WALL_SINK,
+  local f = { x = line.center.x, y = line.center.y, z = line.center.z - M.FLAG_SINK,
               rx = line.dir.y, ry = -line.dir.x }                  -- across: the car's right
   local k = faint and M.FLAG_FAINT or 1
   pcall(function()
@@ -201,20 +175,10 @@ function M.drawFinishFlag(line, carPos, faint)
   end)
 end
 
--- Draw the next checkpoint and a faint one for the checkpoint after, and the
--- start wall: only from Start (the car is set down behind it then), white
--- until GO, then green until more than half the car is through it; red after
--- a false start until the car backs off it, is reset or Start is pressed
--- again. The start itself is hidden once Start is pressed. carDir: the car's
--- forward direction, for the which-way-next sign.
+-- Draw the next checkpoint and a faint one for the checkpoint after (the
+-- start itself is hidden once Start is pressed). carDir: the car's forward
+-- direction, for the which-way-next sign.
 function M.drawSession(session, carPos, showAfter, carDir)
-  if session.wallRed then
-    M.drawWall(session:wallFrame(), 'wallFalseStart', carPos)
-  elseif session.state == 'staged' then
-    M.drawWall(session:wallFrame(), 'wall', carPos)
-  elseif session.state == 'running' and not session.wallPassed then
-    M.drawWall(session:wallFrame(), 'wallGo', carPos)
-  end
   -- which way after the next checkpoint, once it's coming up: the start's
   -- before Start, the way out of it, until the car is in it (it would block
   -- the view); not during the countdown. On a circuit it's back at the
