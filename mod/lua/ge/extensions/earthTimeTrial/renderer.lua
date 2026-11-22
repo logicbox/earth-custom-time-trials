@@ -141,6 +141,7 @@ M.FLAG_ROWS = 2           -- boxes up; across, as near square as fits
 M.FLAG_WHITE = { r = 1.0, g = 1.0, b = 1.0, a = 0.9 }
 M.FLAG_BLACK = { r = 0.05, g = 0.05, b = 0.05, a = 0.9 }
 M.FLAG_FAINT = 0.3        -- alpha factor when it's the checkpoint after next
+M.DEBUG_FINISH_CYLINDER = true -- DEBUG: draw the finish's column too, behind the barrier
 
 local flagCells = {}      -- laid-out boxes, by finish width: { across, up, w, h, black }
 
@@ -232,8 +233,10 @@ function M.drawSession(session, carPos, showAfter, carDir)
         else label = string.format('%d / %d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
       if session.route.type ~= 'circuit' and ci == n and ci ~= 1 then
-        -- a sprint's finish: the chequered barrier, not a column
+        -- a sprint's finish: the chequered barrier, not a column (but the
+        -- column too while debugging)
         M.drawFinishFlag(session:checkpointFrame(ci), carPos, carDir, k ~= 1)
+        if M.DEBUG_FINISH_CYLINDER then M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos) end
       else
         M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos)
       end

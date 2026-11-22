@@ -78,6 +78,8 @@ describe('drawing a run', function()
   end
 
   it('draws a sprint finish as the chequered barrier, not a column', function()
+    local debugCylinder = renderer.DEBUG_FINISH_CYLINDER
+    renderer.DEBUG_FINISH_CYLINDER = false
     local s, fake = running('sprint')
     -- drive past checkpoint 1: the finish is next
     for i = 1, 400 do s:update({ pos = fake.carPos(0, i * 0.4, 0), speed = 24, dt = DT, dtReal = DT }) end
@@ -86,13 +88,19 @@ describe('drawing a run', function()
     renderer.drawSession(s, fake.carPos(0, 160, 0), true, { x = 0, y = 1 })
     assert.equal(0, drawn.cylinders)
     assert.is_true(#drawn.prisms >= #renderer.flagLayout(8))
+    -- while debugging, the column is drawn too
+    renderer.DEBUG_FINISH_CYLINDER = true
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 160, 0), true, { x = 0, y = 1 })
+    assert.equal(1, drawn.cylinders)
+    renderer.DEBUG_FINISH_CYLINDER = debugCylinder
   end)
 
   it('draws it faintly while it is the checkpoint after next', function()
     local s, fake = running('sprint')
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
-    assert.equal(1, drawn.cylinders)          -- checkpoint 1, next
+    assert.equal(renderer.DEBUG_FINISH_CYLINDER and 2 or 1, drawn.cylinders)   -- checkpoint 1, next
     local faint = drawn.prisms[#drawn.prisms].colour.a
     assert.truthy(faint < 0.5)
   end)
