@@ -500,9 +500,10 @@ or red after a false start until the car backs off it or is reset. Once Start
 is pressed the start itself is no longer drawn.
 
 **Which way next** (experimental): once the next checkpoint is within
-250 m, a sign is drawn inside its column at about cockpit height (its centre
-1.2 m above the checkpoint's altitude): an arrow of a 0.7 m cube and a
-pyramid tapering from 1.4 m to a point, 0.8 m long (both `drawSquarePrism`,
+250 m, a sign is drawn inside its column, low enough to see from the cockpit
+(its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
+up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
+1.6 m long (both `drawSquarePrism`,
 the call the columns and the wall use), so from the car it's a square with a
 triangle on it. It points one of four ways for the turn after the
 checkpoint, as the driver sees it: up for ahead, left, right, or down for

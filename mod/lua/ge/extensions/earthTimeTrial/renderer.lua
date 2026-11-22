@@ -74,10 +74,11 @@ end
 -- from the car it's a square with a triangle on it, from any angle. Its
 -- "up" and "right" are as the driver sees them (the plane facing the car).
 -- It goes with its checkpoint.
-M.SIGN_HEIGHT = 1.2      -- m above the checkpoint's altitude, the arrow's centre
-M.SIGN_BODY = 0.7        -- m, the cube's side
-M.SIGN_HEAD_WIDTH = 1.4  -- m, the pyramid's base
-M.SIGN_HEAD_LENGTH = 0.8 -- m, the pyramid's height
+M.SIGN_HEIGHT = 2.3      -- m above the checkpoint's altitude, the arrow's centre
+                         -- (its lowest point 0.8 m up, pointing up or down)
+M.SIGN_BODY = 1.4        -- m, the cube's side
+M.SIGN_HEAD_WIDTH = 2.8  -- m, the pyramid's base
+M.SIGN_HEAD_LENGTH = 1.6 -- m, the pyramid's height
 M.SIGN_COLOUR = { r = 1.0, g = 0.81, b = 0.42, a = 0.9 }
 
 -- the four ways the arrow points, as a rotation from up (degrees, + right)
