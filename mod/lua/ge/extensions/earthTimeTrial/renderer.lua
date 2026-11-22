@@ -21,6 +21,8 @@ local STYLES = {
   -- car backs off it or is reset
   wall          = { r = 1.0, g = 1.0, b = 1.0, a = 0.15 },
   wallFalseStart = { r = 1.0, g = 0.15, b = 0.1, a = 0.6 },
+  -- from GO until more than half the car is through it
+  wallGo         = { r = 0.2, g = 0.9, b = 0.3, a = 0.6 },
 }
 
 M.WALL_SINK = 0.3 -- m of the wall below the start's altitude, so it doesn't float
@@ -122,11 +124,14 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
 end
 
 -- Draw the next checkpoint and a faint one for the checkpoint after, and the
--- start wall until GO (the start itself is hidden once Start is pressed).
--- carDir: the car's forward direction, for the which-way-next sign.
+-- start wall: white (red after a false start) until GO, then green until more
+-- than half the car is through it (the start itself is hidden once Start is
+-- pressed). carDir: the car's forward direction, for the which-way-next sign.
 function M.drawSession(session, carPos, showAfter, carDir)
   if session.state == 'approach' or session.state == 'staged' then
     M.drawWall(session:wallFrame(), session.wallRed and 'wallFalseStart' or 'wall', carPos)
+  elseif session.state == 'running' and not session.wallPassed then
+    M.drawWall(session:wallFrame(), 'wallGo', carPos)
   end
   -- which way after the next checkpoint, once it's coming up (running only)
   if session.state == 'running' then

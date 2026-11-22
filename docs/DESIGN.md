@@ -186,7 +186,7 @@ Until then it's drawn at the car's height and counts at any height.
    a teleport the world can take a while to stream in, so the player decides
    when to go. Across the front edge of the start stands the **start wall**:
    a line at right angles to the start's heading, 50% wider than the start,
-   drawn as a very transparent white wall 1 m tall and 20 cm thick. The app's
+   drawn as a very transparent white wall 1.25 m tall and 20 cm thick. The app's
    **Start** button is enabled only while the car is inside the start
    checkpoint, nearly stopped, and wholly behind the wall (if its nose is
    already past it, the app says to back up). Pressing Start:
@@ -197,8 +197,10 @@ Until then it's drawn at the car's height and counts at any height.
    Any part of the car touching the wall before GO is a false start (rolling
    back or sideways out of the start isn't): the wall turns red, and the run
    goes back to approaching the start. The wall stays red until the car backs
-   up off it or is reset, and the player presses **Start** again. At GO the wall goes. It
-   makes starts fairer: every car's nose starts behind the same line.
+   up off it or is reset, and the player presses **Start** again. At GO the
+   wall turns green, and it goes once more than half the car is through it
+   (the centre of the car's footprint past the wall's centre line). It makes
+   starts fairer: every car's nose starts behind the same line.
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
    points to it when it's off screen. With the **GPS to the next checkpoint**
    setting (on by default), the BeamNG.Earth GPS points at the next checkpoint
@@ -490,11 +492,12 @@ Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 about 1 km away and the road stays visible through it. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
-green, and the one after it a fainter white. Until GO the start wall is drawn
-too, as a box (`drawSquarePrism`) along the wall, 1 m tall and 20 cm thick,
-30 cm below the start's altitude so it doesn't float: very transparent white,
-or red after a false start until the car backs off it or is reset. Once Start
-is pressed the start itself is no longer drawn.
+green, and the one after it a fainter white. The start wall is drawn too, as
+a box (`drawSquarePrism`) along the wall, 1.25 m tall and 20 cm thick, 30 cm
+below the start's altitude so it doesn't float: very transparent white until
+GO, or red after a false start until the car backs off it or is reset; then
+green from GO until more than half the car is through it. Once Start is
+pressed the start itself is no longer drawn.
 
 **Which way next**: once the next checkpoint is within
 250 m, a sign is drawn inside its column, low enough to see from the cockpit

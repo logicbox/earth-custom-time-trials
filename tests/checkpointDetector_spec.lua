@@ -149,6 +149,19 @@ describe('start wall', function()
     assert.is_false(gd.touchesWall(wall, p(9, 5), car))
   end)
 
+  it('is 1.25 m tall', function()
+    assert.near(1.25, wall.height, 1e-9)
+  end)
+
+  it('knows when more than half the car is through it', function()
+    -- the wall's centre line is y = 4
+    assert.is_false(gd.halfThroughWall(wall, p(0, 3.9), car))
+    assert.is_true(gd.halfThroughWall(wall, p(0, 4.1), car))
+    -- measured from the footprint's centre, not the car's position
+    local offset = { dx = 0, dy = 1, fwd = { x = 0, y = 1 }, halfLength = 2.2, halfWidth = 0.9 }
+    assert.is_true(gd.halfThroughWall(wall, p(0, 3.5), offset))
+  end)
+
   it('follows the start heading', function()
     local east = gd.wall(start, { x = 1, y = 0 })
     assert.is_true(gd.touchesWall(east, p(4, 0)))

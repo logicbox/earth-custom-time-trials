@@ -118,7 +118,7 @@ end
 -- wide. The car must be behind it to press Start, and touching it during the
 -- countdown is a false start.
 M.WALL_WIDTH = 1.5      -- times the start's width
-M.WALL_HEIGHT = 1       -- m (for drawing)
+M.WALL_HEIGHT = 1.25    -- m (for drawing)
 M.WALL_THICKNESS = 0.2  -- m
 
 -- start: the start's frame (checkpointFrame(1)); dir: unit game direction of
@@ -163,6 +163,14 @@ function M.touchesWall(wall, p, shape)
     if along >= back and math.abs(across) <= wall.halfWidth then return true end
   end
   return false
+end
+
+-- Is more than half the car past the wall: its footprint's centre (or its
+-- position, without a footprint) beyond the wall's centre line?
+function M.halfThroughWall(wall, p, shape)
+  local cx, cy = p.x, p.y
+  if shape then cx, cy = cx + (shape.dx or 0), cy + (shape.dy or 0) end
+  return (cx - wall.center.x) * wall.dir.x + (cy - wall.center.y) * wall.dir.y > 0
 end
 
 return M

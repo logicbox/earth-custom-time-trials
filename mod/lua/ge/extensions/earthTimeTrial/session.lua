@@ -105,6 +105,7 @@ function Session:_resetRun()
   self.canStart = false
   self.atWall = false
   self.wallRed = false     -- a false start: the wall shows red until the car backs off it
+  self.wallPassed = false  -- after GO: more than half the car is through the wall (it goes)
   -- hot lapping (circuits)
   self.lapStart = 0       -- clock when the current lap began
   self.lapTimes = {}      -- completed laps this run
@@ -273,6 +274,11 @@ function Session:update(input)
     if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
 
   elseif st == S.RUNNING then
+    -- the wall, green from GO, goes once more than half the car is through it
+    if not self.wallPassed then
+      local wall = self:wallFrame()
+      if wall and checkpointDetector.halfThroughWall(wall, p1, input.shape) then self.wallPassed = true end
+    end
     local ci = self:target(self.step)
     local checkpoint = self:checkpointFrame(ci)
     if checkpoint then
@@ -494,6 +500,7 @@ function Session:snapshot()
     canStart = self.canStart,
     atWall = self.atWall,
     wallRed = self.wallRed,
+    wallPassed = self.wallPassed,
     step = self.step,
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"
