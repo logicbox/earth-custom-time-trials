@@ -666,6 +666,18 @@ local function onLap(e)
   })
 end
 
+-- The game's own countdown sounds, as its scenarios play them: the names
+-- count up while the countdown goes down (3 plays UI_Countdown1).
+local COUNT_SOUNDS = { [3] = 'event:UI_Countdown1', [2] = 'event:UI_Countdown2', [1] = 'event:UI_Countdown3' }
+local GO_SOUND = 'event:UI_CountdownGo'
+
+local function playSound(event)
+  local engine = rawget(_G, 'Engine')
+  if not event or not engine or not engine.Audio then return end
+  local ok, err = pcall(function() engine.Audio.playOnce('AudioGui', event) end)
+  if not ok then logm('W', 'Could not play ' .. event .. ': ' .. tostring(err)) end
+end
+
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
@@ -683,7 +695,10 @@ local function handleEvents()
     elseif e.event == 'staged' then
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
+    elseif e.event == 'count' then
+      playSound(COUNT_SOUNDS[e.n])   -- a longer countdown is silent until 3
     elseif e.event == 'go' then
+      playSound(GO_SOUND)
       st.message = nil
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against

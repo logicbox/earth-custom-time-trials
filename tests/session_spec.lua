@@ -126,6 +126,26 @@ describe('sprint', function()
     assert.equal('2,3', table.concat(s:upcoming(2), ','))
   end)
 
+  it('counts down 3, 2, 1, then GO, one event per whole second', function()
+    wait(s, fake, { 0, 0 }, 0.1)
+    s:popEvents()
+    assert.is_true(s:start())
+    local counts = {}
+    local function take()
+      for _, e in ipairs(s:popEvents()) do
+        if e.event == 'count' then counts[#counts + 1] = tostring(e.n)
+        elseif e.event == 'go' then counts[#counts + 1] = 'go' end
+      end
+    end
+    take()
+    assert.equal('3', table.concat(counts, ','))   -- 3 as soon as Start is pressed
+    for _ = 1, 4 / 0.25 do
+      s:update({ pos = fake.carPos(0, 0), speed = 0, dt = 0.25, dtReal = 0.25 })
+      take()
+    end
+    assert.equal('3,2,1,go', table.concat(counts, ','))
+  end)
+
   it('has no false start: the countdown runs on wherever the car goes', function()
     begin(s, fake, 1)
     assert.equal('staged', s.state)

@@ -198,7 +198,12 @@ Until then it's drawn at the car's height and counts at any height.
      every car's nose behind the same line;
    - hides the start, and makes the first checkpoint the next one (green,
      and the GPS points at it if that setting is on);
-   - runs a 3-2-1-GO countdown with the car in **staged** state;
+   - runs a 3-2-1-GO countdown with the car in **staged** state, with the
+     game's own countdown sounds, as its scenarios play them: a beep for each
+     of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
+     `event:UI_CountdownGo` at GO, through `Engine.Audio.playOnce` on the
+     interface channel. The countdown runs on game time, so pausing pauses
+     it, and a countdown longer than 3 s is silent until 3;
    - holds the car still until GO, so there's no false start, while the
      engine still revs (section 6.7).
 4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow

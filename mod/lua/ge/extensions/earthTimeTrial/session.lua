@@ -19,7 +19,9 @@
 -- restart the player presses Start again.
 --
 -- Feed it one `update` per frame with the car's position and the simulation
--- time step. Read what happened from `popEvents()` and `snapshot()`.
+-- time step. Read what happened from `popEvents()` and `snapshot()`. During
+-- the countdown a 'count' event ({ n }) comes as each whole second is shown
+-- (3, 2, 1), then 'go'.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local turnHintMod = require('earthTimeTrial/turnHint')
@@ -295,8 +297,13 @@ function Session:update(input)
 
   if st == S.STAGED then
     -- the car is held still until GO: nothing to test
+    local shown = math.ceil(self.countdownLeft)
     self.countdownLeft = self.countdownLeft - dt
-    if self.countdownLeft <= 0 then self:_go(-self.countdownLeft) end
+    if self.countdownLeft <= 0 then
+      self:_go(-self.countdownLeft)
+    elseif math.ceil(self.countdownLeft) ~= shown then
+      self:_emit('count', { n = math.ceil(self.countdownLeft) })
+    end
 
   elseif st == S.RUNNING then
     local ci = self:target(self.step)
@@ -433,7 +440,11 @@ function Session:start()
   self.state = S.STAGED
   self.countdownLeft = self.opts.countdown
   self:_emit('staged', { countdown = self.countdownLeft })
-  if self.countdownLeft <= 0 then self:_go(0) end
+  if self.countdownLeft <= 0 then
+    self:_go(0)
+  else
+    self:_emit('count', { n = math.ceil(self.countdownLeft) })
+  end
   return true
 end
 
