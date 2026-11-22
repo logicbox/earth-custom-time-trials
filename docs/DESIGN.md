@@ -500,12 +500,15 @@ or red after a false start until the car backs off it or is reset. Once Start
 is pressed the start itself is no longer drawn.
 
 **Which way next** (experimental): once the next checkpoint is within
-250 m, a sign is drawn inside its column, 9 m up: an arrow made of three bars
-(a 4 m shaft and a head), in a plane that always faces the car, rotated by the
-turn after the checkpoint: up is straight on, sideways left or right, down is
-back. The turn is measured against the line the car is approaching on, so the
-sign reads the same from any direction of approach (`turnHint.lua`). None
-before a sprint's finish, whose label already says FINISH.
+250 m, a sign is drawn inside its column at about cockpit height (its centre
+1.2 m above the checkpoint's altitude), in a plane that always faces the car:
+a filled arrow, a 0.7 m square with a 1.4 m wide, 0.8 m long triangle on it
+(`drawTriSolid`, both windings), pointing one of four ways for the turn after
+the checkpoint: up for ahead, left, right, or down for back. The turn is
+measured against the line the car is approaching on, so the sign reads the
+same from any direction of approach (`turnHint.lua`). It's hidden within 6 m
+of the checkpoint, so it doesn't flash across the windscreen, and there's
+none before a sprint's finish, whose label already says FINISH.
 
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like

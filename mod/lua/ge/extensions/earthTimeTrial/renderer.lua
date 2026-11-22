@@ -67,44 +67,58 @@ function M.drawWall(wall, style, carPos)
 end
 
 -- Which way next: a sign inside the next checkpoint's column, always facing
--- the car, with an arrow rotated by the turn after it (turnHint.lua): up is
--- straight on, sideways left or right, down back. Drawn from bars, like a
--- road sign seen from wherever the car approaches.
-M.SIGN_HEIGHT = 9    -- m above the checkpoint's base, the arrow's centre
-M.SIGN_LENGTH = 4    -- m, the arrow's shaft
-M.SIGN_HEAD = 1.6    -- m, each side of the arrow head
-M.SIGN_BAR = 0.35    -- m, the bars' thickness
-M.SIGN_COLOUR = { r = 1.0, g = 0.81, b = 0.42, a = 0.9 }
+-- the car, about cockpit height: a filled arrow (a square and a triangle)
+-- pointing one of four ways for the turn after the checkpoint (turnHint.lua):
+-- up for ahead, left, right, or down for back. Hidden in the last few metres,
+-- so it doesn't flash across the windscreen as the car drives through.
+M.SIGN_HEIGHT = 1.2      -- m above the checkpoint's altitude, the arrow's centre
+M.SIGN_BODY = 0.7        -- m, the square's side
+M.SIGN_HEAD_WIDTH = 1.4  -- m, the triangle's base
+M.SIGN_HEAD_LENGTH = 0.8 -- m, the triangle's height
+M.SIGN_HIDE_WITHIN = 6   -- m from the checkpoint
+M.SIGN_COLOUR = { 255, 207, 107, 230 }
+
+-- the four ways the arrow points, as a rotation from up (degrees, + right)
+local SIGN_TURN = { ahead = 0, right = 90, back = 180, left = -90 }
 
 function M.drawTurnSign(frame, turn, carPos, carDir)
   local dd = rawget(_G, 'debugDrawer')
-  if not dd or not frame or not turn or turn.kind == 'finish' or not carPos then return end
+  if not dd or not frame or not turn or not carPos then return end
+  local rot = SIGN_TURN[turn.kind]
+  if not rot then return end   -- (the finish: its label already says so)
   local p = frame.pos
-  -- the direction the car looks at the sign from (car -> checkpoint); right
-  -- next to it, the car's own direction
+  -- the direction the car looks at the sign from (car -> checkpoint)
   local fx, fy = p.x - carPos.x, p.y - carPos.y
   local l = math.sqrt(fx * fx + fy * fy)
-  if l < 3 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
-  if l < 1e-6 then return end
+  if l < M.SIGN_HIDE_WITHIN then return end
   fx, fy = fx / l, fy / l
   local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
-  local a = math.rad(turn.angle or 0)
+  local a = math.rad(rot)
   local ca, sa = math.cos(a), math.sin(a)
-  -- in the sign's plane: d along the arrow, n across it (up is z)
-  local d = { x = rx * sa, y = ry * sa, z = ca }
-  local n = { x = rx * ca, y = ry * ca, z = -sa }
-  local c = { x = p.x, y = p.y, z = p.z + M.SIGN_HEIGHT }
-  local function at(base, v, k) return { x = base.x + v.x * k, y = base.y + v.y * k, z = base.z + v.z * k } end
-  local tail, tip = at(c, d, -M.SIGN_LENGTH / 2), at(c, d, M.SIGN_LENGTH / 2)
-  local k30, s30 = math.cos(math.rad(35)), math.sin(math.rad(35))
-  local back1 = { x = -d.x * k30 + n.x * s30, y = -d.y * k30 + n.y * s30, z = -d.z * k30 + n.z * s30 }
-  local back2 = { x = -d.x * k30 - n.x * s30, y = -d.y * k30 - n.y * s30, z = -d.z * k30 - n.z * s30 }
-  local col = M.SIGN_COLOUR
-  local w = Point2F(M.SIGN_BAR, M.SIGN_BAR)
+  local cz = p.z + M.SIGN_HEIGHT
+  -- a point of the up-pointing arrow (x right, y up, about its middle),
+  -- rotated to point its way, on the sign's plane
+  local function pt(x, y)
+    local xr, yr = x * ca + y * sa, -x * sa + y * ca
+    return vec3(p.x + rx * xr, p.y + ry * xr, cz + yr)
+  end
+  local bw, hw = M.SIGN_BODY / 2, M.SIGN_HEAD_WIDTH / 2
+  local total = M.SIGN_BODY + M.SIGN_HEAD_LENGTH
+  local y0 = -total / 2                 -- the square's bottom
+  local y1 = y0 + M.SIGN_BODY           -- the square's top, the triangle's base
+  local y2 = total / 2                  -- the tip
+  local tris = {
+    { pt(-bw, y0), pt(bw, y0), pt(bw, y1) },
+    { pt(-bw, y0), pt(bw, y1), pt(-bw, y1) },
+    { pt(-hw, y1), pt(hw, y1), pt(0, y2) },
+  }
+  local c = M.SIGN_COLOUR
   pcall(function()
-    local cf = ColorF(col.r, col.g, col.b, col.a)
-    for _, bar in ipairs({ { tail, tip }, { tip, at(tip, back1, M.SIGN_HEAD) }, { tip, at(tip, back2, M.SIGN_HEAD) } }) do
-      dd:drawSquarePrism(v3(bar[1].x, bar[1].y, bar[1].z), v3(bar[2].x, bar[2].y, bar[2].z), w, w, cf)
+    local col = ColorI(c[1], c[2], c[3], c[4])
+    for _, t in ipairs(tris) do
+      -- both windings, so it shows whichever way the triangles face
+      dd:drawTriSolid(t[1], t[2], t[3], col)
+      dd:drawTriSolid(t[3], t[2], t[1], col)
     end
   end)
 end
