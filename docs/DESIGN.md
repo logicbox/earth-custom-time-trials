@@ -499,6 +499,18 @@ GO, or red after a false start until the car backs off it or is reset; then
 green from GO until more than half the car is through it. Once Start is
 pressed the start itself is no longer drawn.
 
+**The finish of a sprint** is a chequered barrier instead of a column: the
+same size as the start wall (50% wider than the finish, 1.25 m tall, 20 cm
+thick), two rows of black and white boxes, standing on the edge of the finish
+cylinder nearest the car and square to it, so it always faces the car and
+swings round the finish's centre as the car moves (faint while it's the
+checkpoint after next). Passing the finish is tested as before (the circle);
+the barrier stands where the car enters it. `debugDrawer` has no objects to
+parent, so it's a parent transform done by hand: the chequer is laid out once
+in the barrier's own frame (across and up), and each frame only that frame
+(its centre and across direction) is worked out. Circuits keep their
+start/finish column.
+
 **Which way next**: once the next checkpoint is within
 250 m, a sign is drawn inside its column, low enough to see from the cockpit
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
@@ -604,6 +616,7 @@ earth-time-trial/
     checkpointDetector_spec.lua
     heights_spec.lua
     session_spec.lua
+    renderer_spec.lua
     settings_spec.lua
     turnHint_spec.lua
     geo_spec.lua
