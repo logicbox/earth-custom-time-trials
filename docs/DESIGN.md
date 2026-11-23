@@ -144,6 +144,11 @@ A UI app with:
   Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
   switching tabs drops them, for now.)
+- the panel grows with what it shows: with the header at least 320 px tall,
+  the panel itself at most 600 px and never taller than the app's box (360
+  px by default, set in `app.json`; resize it in the game's UI editor for
+  more room). Beyond that its middle scrolls, with a slim pale scrollbar,
+  and its footer buttons stay at the bottom
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (Start, Stop, Restart, Save) on the left; Close route,
   Cancel and Abort on the right

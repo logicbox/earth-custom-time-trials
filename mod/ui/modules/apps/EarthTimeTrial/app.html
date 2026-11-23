@@ -5,7 +5,7 @@
        the panel reaches its max height),
        and a footer of buttons that stays at the bottom however the app is
        sized: orange actions on the left, close / cancel on the right. */
-    .ett { width: 100%; box-sizing: border-box;
+    .ett { width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;
            display: flex; flex-direction: column; gap: 6px;
            color: #eee; font-family: sans-serif; font-size: 13px; }
     .ett .ett-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px;
@@ -17,13 +17,22 @@
        loaded they're dimmed */
     .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; border-color: #8a96a6; }
     .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; }
-    /* the panel grows with what it shows, from min to max height, then scrolls */
-    .ett .ett-panel { flex: none; min-height: 320px; max-height: 600px; box-sizing: border-box;
+    /* the panel grows with what it shows, from min to max height, then scrolls.
+       Its min height allows for the header (36 px) and the gap (6 px), so the
+       whole app is at least 320 px tall. It never grows past the app's own box
+       either (the game sizes that box): there it scrolls too. */
+    .ett .ett-panel { flex: 0 1 auto; min-height: 278px; max-height: 600px; box-sizing: border-box;
                       padding: 8px 10px; overflow: hidden;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; }
+    /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
+       styles, or none, may otherwise hide it) */
+    .ett .ett-body::-webkit-scrollbar, .ett .ett-rows::-webkit-scrollbar { width: 6px; }
+    .ett .ett-body::-webkit-scrollbar-track, .ett .ett-rows::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 3px; }
+    .ett .ett-body::-webkit-scrollbar-thumb, .ett .ett-rows::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 3px; }
+    .ett .ett-body::-webkit-scrollbar-thumb:hover, .ett .ett-rows::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.55); }
+    .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
                      padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
@@ -60,11 +69,11 @@
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
     /* the checkpoints placed so far: each a light lozenge, one line, a red X */
-    .ett ul.cps li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
+    .ett ul.cps li { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
                      border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.09);
                      font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ett ul.cps .name { flex: none; width: 58px; }
-    .ett ul.cps .leg { flex: none; width: 58px; color: #9aa; text-align: right; }
+    .ett ul.cps .leg { flex: none; width: 50px; color: #9aa; text-align: right; }
     .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .ett ul.cps button.remove { flex: none; margin: 0 0 0 auto; padding: 2px 4px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
