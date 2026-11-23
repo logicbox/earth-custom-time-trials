@@ -36,6 +36,16 @@ angular.module('beamng.apps')
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
           }
+          // editing a checkpoint: show its position in the text field when the
+          // dialog opens or it's moved from the car or the GPS (rev)
+          var ed = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
+          var edKey = ed ? ed.index + ':' + ed.rev : null
+          if (ed && edKey !== scope.editKey) {
+            scope.editForm.text = ed.point.lat.toFixed(6) + ', ' + ed.point.lon.toFixed(6)
+            if (!scope.editKey || scope.editKey.split(':')[0] !== String(ed.index)) scope.editForm.advanced = false
+          }
+          if (ed) showAdvanced(ed.point)
+          scope.editKey = edKey
           // a checkpoint added: scroll the checkpoint list to the end, so the new one shows
           var count = (scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.checkpoints)
             ? scope.s.recorder.checkpoints.length : 0
@@ -87,6 +97,59 @@ angular.module('beamng.apps')
       scope.addFromCar = function () { call('addCheckpointFromCar') }
       scope.addFromGps = function () { call('addCheckpointFromGps') }
       scope.removeCheckpoint = function (i) { call('removeCheckpoint', i + 1) }
+
+      // The dialog over the panel. Generic: modal() describes what's open, or
+      // nothing: { kind, title, okLabel, cancelLabel, ok(), cancel(), okDisabled,
+      // text (kind 'confirm') }. Its state lives in the extension, so it comes
+      // back if the game recreates the app.
+      scope.editForm = { text: '' }
+      var editModal = {
+        kind: 'editCheckpoint', okLabel: 'Update',
+        ok: function () { call('applyEdit') },
+        cancel: function () { call('cancelEdit') }
+      }
+      scope.modal = function () {
+        var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
+        if (e) {
+          editModal.title = 'Edit ' + scope.checkpointLabel(e.index - 1)
+          editModal.okDisabled = !!(e.error || e.fieldError)
+          return editModal
+        }
+        return null
+      }
+      scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
+      scope.editFrom = function (source) { call('setEditFrom', source) }
+      // Advanced: the altitude and width in the player's units (m or ft), the heading in degrees
+      function imperial () {
+        var units = window.UiUnits
+        try {
+          var conv = units && units.length && units.length(1000)
+          return !!conv && (conv.unit === 'mi' || conv.unit === 'ft')
+        } catch (e) { return false }
+      }
+      scope.heightUnit = function () { return imperial() ? 'ft' : 'm' }
+      var FT = 0.3048
+      function showAdvanced (pt) {
+        var active = document.activeElement
+        var inputs = element[0].querySelectorAll('.ett-modal .advanced input')
+        var typing = Array.prototype.indexOf.call(inputs, active) >= 0
+        if (typing) return   // don't overwrite what's being typed
+        scope.editForm.alt = (typeof pt.alt === 'number' && !pt.needsAlt)
+          ? String(Math.round((imperial() ? pt.alt / FT : pt.alt) * 10) / 10) : ''
+        scope.editForm.heading = String(Math.round((pt.heading || 0) * 10) / 10)
+        scope.editForm.width = typeof pt.width === 'number'
+          ? String(Math.round((imperial() ? pt.width / FT : pt.width) * 10) / 10) : ''
+      }
+      scope.editFieldChanged = function (field) {
+        var v = (scope.editForm[field] || '').trim()
+        if ((field === 'alt' || field === 'width') && v !== '' && !isNaN(Number(v)) && imperial()) v = String(Number(v) * FT)
+        call('setEditField', field, v)
+      }
+      scope.editTextChanged = function () {
+        var m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(scope.editForm.text || '')
+        if (m) call('setEditText', m[1], m[2])
+        else call('setEditText', 'x', 'x')   // not a position: the extension says so
+      }
       scope.hasGpsCheckpoint = function () {
         var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
         for (var i = 0; i < cps.length; i++) if (cps[i].fromGps) return true

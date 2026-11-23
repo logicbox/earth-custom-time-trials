@@ -22,7 +22,7 @@
        whole app is at least 320 px tall. It never grows past the app's own box
        either (the game sizes that box): there it scrolls too. */
     .ett .ett-panel { flex: 0 1 auto; min-height: 278px; max-height: 600px; box-sizing: border-box;
-                      padding: 8px 10px; overflow: hidden;
+                      padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -71,15 +71,16 @@
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
     /* the checkpoints placed so far: each a light lozenge, one line, a red X */
-    .ett ul.cps li { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
+    .ett ul.cps li { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
                      border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.09);
                      font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .ett ul.cps .name { flex: none; width: 58px; }
-    .ett ul.cps .leg { flex: none; width: 50px; color: #9aa; text-align: right; }
+    .ett ul.cps .name { flex: none; width: 42px; }
+    .ett ul.cps .leg { flex: none; width: 48px; color: #9aa; text-align: right; }
     .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .ett ul.cps button.remove { flex: none; margin: 0 0 0 auto; padding: 2px 4px; }
+    .ett ul.cps button.edit { flex: none; margin: 0 0 0 auto; padding: 2px 3px; }
+    .ett ul.cps button.remove { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
-    .ett ul.cps .noremove { flex: none; width: 22px; }   /* the Lap row: room where the X would be */
+    .ett ul.cps .noremove { flex: none; width: 20px; }   /* the Lap row: room where the X would be */
     /* the Lap row isn't a checkpoint the player added: faded */
     .ett ul.cps li.lap { opacity: 0.45; background: rgba(255, 255, 255, 0.04); }
     .ett ul.cps .noheight { flex: none; width: 16px; line-height: 0; }   /* kept on every row, so the columns line up */
@@ -99,6 +100,28 @@
     .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
+    /* A dialog over the panel (editing a checkpoint, and later confirmations):
+       a heavy backdrop over the whole panel, the box as small as it can be in
+       its middle. Generic: a title, a body by kind, an OK and a Cancel. */
+    .ett .ett-modal-back { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center;
+                           justify-content: center; padding: 10px; background: rgba(8, 9, 11, 0.82); }
+    .ett .ett-modal { box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; padding: 10px 12px;
+                      background: #22262d; border: 1px solid #455; border-radius: 6px;
+                      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }
+    .ett .ett-modal .ett-foot { margin-top: 8px; }
+    .ett .ett-modal .coordrow { display: flex; align-items: center; gap: 4px; }
+    .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
+    .ett .ett-modal input.coords { width: 170px; font-variant-numeric: tabular-nums; }
+    .ett button.disclose { background: none; border: none; padding: 2px 0; margin: 8px 0 0; color: #ccc; font-size: 12px; }
+    .ett button.disclose:hover { background: none; color: #fff; }
+    .ett button.disclose .chevron { vertical-align: -3px; margin-right: 3px; transition: transform 0.15s; }
+    .ett button.disclose .chevron.open { transform: rotate(90deg); }
+    .ett .ett-modal .advanced { margin: 4px 0 0 17px; }
+    .ett .ett-modal .advanced label { display: block; margin: 0 0 4px; }
+    .ett .ett-modal .advanced label span { display: inline-block; width: 58px; }
+    .ett .ett-modal .advanced input.num { width: 56px; font-variant-numeric: tabular-nums; }
+    .ett .small { font-size: 11px; }
+    .ett .ett-modal .advanced .small { max-width: 180px; }   /* wraps, so the dialog stays small */
   </style>
 
   <!-- The header: always there, above the panel -->
@@ -215,6 +238,10 @@
           </span></span>
           <!-- Width adjustment hidden for now; every checkpoint uses the default.
                setWidth / setCheckpointWidth still work, so this can come back. -->
+          <button class="icon edit" ng-click="editCheckpoint($index)" title="Edit" aria-label="Edit">
+            <!-- a pencil (Material Icons "edit", Apache-2.0) -->
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          </button>
           <button class="icon remove" ng-click="removeCheckpoint($index)"
                   ng-disabled="$index === 0 && s.recorder.checkpoints.length > 1"
                   title="Remove" aria-label="Remove">
@@ -228,6 +255,7 @@
           <span class="pos">{{ s.recorder.checkpoints[0].lat.toFixed(5) }}, {{ s.recorder.checkpoints[0].lon.toFixed(5) }}</span>
           <span class="leg" title="Distance from the start (straight lines between checkpoints)">~{{ fmtLong(lapDistance()) }}</span>
           <span class="noheight"></span>
+          <span class="noremove"></span>
           <span class="noremove"></span>
         </li>
       </ul>
@@ -342,6 +370,51 @@
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
         <button ng-click="close()">Close route</button>
       </span>
+    </div>
+  </div>
+
+  <!-- The dialog over the panel: generic (see modal() in app.js), its body by kind -->
+  <div class="ett-modal-back" ng-if="modal()" ng-click="$event.stopPropagation()">
+    <div class="ett-modal" role="dialog" aria-modal="true">
+      <h3>{{ modal().title }}</h3>
+      <!-- a plain question -->
+      <div ng-if="modal().kind === 'confirm'">{{ modal().text }}</div>
+      <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->
+      <div ng-if="modal().kind === 'editCheckpoint'">
+        <!-- the position, with the car and GPS buttons beside it (icons only, to fit) -->
+        <div class="coordrow">
+          <input type="text" class="coords" ng-model="editForm.text" ng-change="editTextChanged()"
+                 placeholder="latitude, longitude" aria-label="Position (latitude, longitude)">
+          <button class="primary icon" ng-click="editFrom('car')" title="Move it to the car" aria-label="Move it to the car">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg></button>
+          <button class="primary icon" ng-click="editFrom('gps')"
+                  ng-disabled="s.recorder.edit.index === 1 || !s.recorder.gpsAny"
+                  aria-label="Move it to the GPS destination"
+                  title="{{ s.recorder.edit.index === 1 ? 'The start is placed from the car' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
+        </div>
+        <div class="msg" ng-if="s.recorder.edit.error">{{ s.recorder.edit.error }}</div>
+        <!-- Advanced: the height and heading, folded away until clicked -->
+        <button class="disclose" ng-click="editForm.advanced = !editForm.advanced"
+                aria-expanded="{{ editForm.advanced ? 'true' : 'false' }}">
+          <svg class="chevron" ng-class="{ open: editForm.advanced }" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" stroke="#ccc" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>Advanced</button>
+        <div class="advanced" ng-if="editForm.advanced">
+          <label><span>Altitude</span><input type="text" class="num" ng-model="editForm.alt" ng-change="editFieldChanged('alt')"
+                 placeholder="not yet" aria-label="Altitude"> {{ heightUnit() }}</label>
+          <label><span>Heading</span><input type="text" class="num" ng-model="editForm.heading" ng-change="editFieldChanged('heading')"
+                 aria-label="Heading in degrees from north"> °</label>
+          <label><span>Width</span><input type="text" class="num" ng-model="editForm.width" ng-change="editFieldChanged('width')"
+                 aria-label="Width (diameter)"> {{ heightUnit() }}</label>
+          <div class="muted small">Leave the altitude empty to measure it when the car comes near.</div>
+          <div class="msg" ng-if="s.recorder.edit.fieldError">{{ s.recorder.edit.fieldError }}</div>
+        </div>
+      </div>
+      <div class="ett-foot">
+        <span class="left"><button class="primary" ng-click="modal().ok()" ng-disabled="modal().okDisabled">{{ modal().okLabel }}</button></span>
+        <span><button ng-click="modal().cancel()">{{ modal().cancelLabel || 'Cancel' }}</button></span>
+      </div>
     </div>
   </div>
   </div>

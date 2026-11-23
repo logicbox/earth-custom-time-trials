@@ -188,9 +188,27 @@ fainter one for the checkpoint after it (section 6.5).
    from the start through each checkpoint added up, shown like ~1.5km:
    always in km or mi to 0.1 by the player's units; shown only, not saved),
    an icon for "No height yet" (an up-down arrow over a dashed
-   line) on a GPS checkpoint still waiting for its altitude, and a small red
-   **×** that removes it straight away (no confirmation for now); the ones
-   after it are renumbered. On a circuit the list ends with a **Lap** row:
+   line) on a GPS checkpoint still waiting for its altitude, a pencil to
+   edit it, and a small red **×** that removes it straight away (no
+   confirmation for now); the ones after it are renumbered.
+
+   The pencil opens a small dialog in the middle of the panel, over a heavy
+   dark backdrop: a field with the checkpoint's position (latitude,
+   longitude in degrees) to type in, with a car and a GPS button beside it
+   (icons only) to move it to the car or the GPS destination as when adding,
+   and **Update** and **Cancel**. A typed or GPS position has no altitude yet (measured when
+   the car comes near) and the start keeps its heading; from the car it
+   takes the car's height and heading. The start can't be moved to the GPS,
+   which has no heading. A position that isn't one says so, and Update waits
+   for a good one. An **Advanced** section, folded away until its name is
+   clicked (a chevron points right when folded, down when open), has the
+   checkpoint's **Altitude** (in the player's units, m or ft; empty for none
+   yet, measured when the car comes near), **Heading** (degrees from north,
+   wrapped into 0..360; a heading typed here is used even for a typed or GPS
+   position, the start's too) and **Width** (its diameter, in the player's
+   units, 3 to 60 m; moving the checkpoint keeps it). The draft is kept in the
+   extension, so it survives the game recreating the app. The dialog is generic (a title, a body by kind,
+   an OK and a Cancel), for confirmations later. On a circuit the list ends with a **Lap** row:
    the start again, with the distance round the whole lap, and no ×,
    faded so it doesn't look like a checkpoint the player added. Only the
    list scrolls (the intro, the add buttons, the name and the circuit box
@@ -209,8 +227,8 @@ fainter one for the checkpoint after it (section 6.5).
      removing a checkpoint below that makes the route a sprint again.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
-lanes. The width is stored per checkpoint, but for now the route creation UI
-doesn't offer a way to change it.
+lanes. The width is stored per checkpoint; it can be changed in a
+checkpoint's edit dialog (Advanced).
 
 Checkpoints have no direction: they count from whichever way the car arrives.
 

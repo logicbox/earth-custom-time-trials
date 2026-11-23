@@ -25,26 +25,86 @@ local function round(v, places)
   return math.floor(v * m + 0.5) / m
 end
 
--- Add a checkpoint at the car. pose: beamngEarth_api.pose().
-function Recorder:addFromCar(pose)
+-- A checkpoint position from the car. pose: beamngEarth_api.pose(). Returns
+-- { lat, lon, alt, heading }, or nil, why.
+function M.pointFromCar(pose)
   if not pose or not pose.lat then return nil, 'No position yet' end
-  if pose.camera then return nil, 'Get in a car to add a checkpoint from it' end
-  local g = {
+  if pose.camera then return nil, 'Get in a car to place a checkpoint from it' end
+  return {
     lat = round(pose.lat, 7),
     lon = round(pose.lon, 7),
     alt = round(pose.alt or 0, 2),
-    width = self.defaultWidth,
     -- the car's heading: the start's is what the car faces after a teleport;
     -- the others are stored but not used yet
     heading = type(pose.heading) == 'number' and round(pose.heading % 360, 1) % 360 or 0,
   }
+end
+
+-- A checkpoint position from the GPS destination set on BeamNG.Earth's world
+-- map. gps: api.gps(). It has no altitude yet: that is measured when the car
+-- comes near (heights.lua), since the terrain there usually hasn't streamed
+-- in. Nor a direction (and only the start's is used).
+function M.pointFromGps(gps)
+  if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
+  return {
+    lat = round(gps.lat, 7),
+    lon = round(gps.lon, 7),
+    needsAlt = true,
+    heading = 0,
+    fromGps = true,   -- placed from the map, not driven: the app asks for a test drive (not saved)
+  }
+end
+
+-- A checkpoint position typed in (decimal degrees), as from the GPS: no
+-- altitude or direction yet. nil, why if it isn't a place.
+function M.pointFromText(lat, lon)
+  lat, lon = tonumber(lat), tonumber(lon)
+  if not lat or not lon or lat < -90 or lat > 90 or lon < -180 or lon > 180 then
+    return nil, 'Not a position: give latitude, longitude in degrees'
+  end
+  local p = M.pointFromGps({ lat = lat, lon = lon })
+  return p
+end
+
+-- Set a point's altitude (m; nil: none yet, measured when the car comes
+-- near), heading (degrees, wrapped into 0..360) or width (diameter in m,
+-- MIN_WIDTH..MAX_WIDTH), as typed in the editor's Advanced section. Returns
+-- ok, or nil, why.
+function M.setPointField(p, field, value)
+  if field == 'alt' then
+    if value == nil or value == '' then
+      p.alt, p.needsAlt = nil, true
+      return true
+    end
+    local v = tonumber(value)
+    if not v or v ~= v or math.abs(v) > 9000 then return nil, 'Not an altitude' end
+    p.alt, p.needsAlt = round(v, 2), nil
+    return true
+  elseif field == 'heading' then
+    local v = tonumber(value)
+    if not v or v ~= v or math.abs(v) == math.huge then return nil, 'Not a heading: give degrees from north' end
+    p.heading, p.headingSet = round(v % 360, 1) % 360, true
+    return true
+  elseif field == 'width' then
+    local v = tonumber(value)
+    if not v or v ~= v or v < M.MIN_WIDTH or v > M.MAX_WIDTH then
+      return nil, string.format('Width: %d to %d m', M.MIN_WIDTH, M.MAX_WIDTH)
+    end
+    p.width = round(v, 1)
+    return true
+  end
+  return nil, 'Unknown field'
+end
+
+-- Add a checkpoint at the car. pose: beamngEarth_api.pose().
+function Recorder:addFromCar(pose)
+  local g, err = M.pointFromCar(pose)
+  if not g then return nil, err end
+  g.width = self.defaultWidth
   self.checkpoints[#self.checkpoints + 1] = g
   return g
 end
 
--- Add a checkpoint at the GPS destination set on BeamNG.Earth's world map.
--- gps: api.gps(). It has no altitude yet: that is measured when the car comes
--- near (heights.lua), since the terrain there usually hasn't streamed in.
 -- Is this GPS destination already one of the checkpoints (added from the
 -- GPS)? Then Add from GPS waits for a new one.
 function Recorder:hasGpsPoint(gps)
@@ -56,20 +116,28 @@ function Recorder:hasGpsPoint(gps)
   return false
 end
 
+-- Add a checkpoint at the GPS destination (see pointFromGps).
 function Recorder:addFromGps(gps)
   -- the start needs a heading, which only the car gives
   if #self.checkpoints == 0 then return nil, 'Add the start from the car' end
   if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
   if self:hasGpsPoint(gps) then return nil, 'Set a new destination on the world map (M) first' end
-  local g = {
-    lat = round(gps.lat, 7),
-    lon = round(gps.lon, 7),
-    needsAlt = true,
-    width = self.defaultWidth,
-    heading = 0,   -- a GPS point has no direction (and only the start's is used)
-    fromGps = true,   -- for the app's warning to test drive the route (not saved)
-  }
+  local g = M.pointFromGps(gps)
+  g.width = self.defaultWidth
   self.checkpoints[#self.checkpoints + 1] = g
+  return g
+end
+
+-- Move checkpoint i to point p (pointFromCar / pointFromGps / pointFromText),
+-- keeping its width unless p has one. The start keeps its heading unless p comes from the car
+-- (a GPS or typed point has none) or sets one itself (headingSet).
+function Recorder:replace(i, p)
+  local old = type(i) == 'number' and self.checkpoints[i]
+  if not old or not p or not p.lat then return nil end
+  local g = { lat = p.lat, lon = p.lon, alt = p.alt, heading = p.heading or 0, needsAlt = p.needsAlt,
+              fromGps = p.fromGps, width = p.width or old.width }
+  if i == 1 and p.fromGps and not p.headingSet then g.heading = old.heading end
+  self.checkpoints[i] = g
   return g
 end
 

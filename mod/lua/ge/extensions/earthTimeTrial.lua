@@ -167,6 +167,12 @@ local function gpsAddable()
   return not st.recorder:hasGpsPoint(gps)
 end
 
+-- What the app was last told about the GPS, to tell it again when it changes.
+local function gpsKey()
+  local gps = geo.gps()
+  return tostring(gpsAddable()) .. tostring((gps and gps.lat) and true or false)
+end
+
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab() }
   -- the settings dialog (route list only): the unsaved values are kept here,
@@ -175,10 +181,13 @@ local function buildState()
     s.settings = { open = true, draft = st.settingsDraft, saved = settings.all() }
   end
   if st.mode == 'recording' and st.recorder then
+    local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    canCircuit = st.recorder:canCircuit(),
-                   gpsSet = gpsAddable() }   -- Add from GPS needs a new destination
-    st.gpsSetShown = s.recorder.gpsSet
+                   gpsSet = gpsAddable(),   -- Add from GPS needs a new destination
+                   gpsAny = (gps and gps.lat) and true or false,   -- editing: any destination will do
+                   edit = st.recorder.edit }
+    st.gpsSetShown = gpsKey()
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
@@ -390,11 +399,97 @@ function M.addCheckpointFromGps()
   return g
 end
 
+-- Editing a placed checkpoint (the pencil in the list) ----------------------------
+-- A dialog over the panel holds a draft of the checkpoint's position, kept
+-- here (the game can recreate the app). It can be typed in, or taken from the
+-- car or the GPS destination; Update moves the checkpoint, Cancel drops it.
+-- `rev` changes when the draft is moved from the car or the GPS, so the app
+-- refreshes its text field.
+
+function M.editCheckpoint(i)
+  if st.mode ~= 'recording' or not st.recorder.checkpoints[i] then return end
+  local g = st.recorder.checkpoints[i]
+  st.recorder.edit = { index = i, point = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading,
+                       needsAlt = g.needsAlt, fromGps = g.fromGps, width = g.width }, rev = 1 }
+  st.message = nil
+  pushState()
+end
+
+-- source: 'car' or 'gps'
+function M.setEditFrom(source)
+  local e = st.mode == 'recording' and st.recorder.edit
+  if not e then return end
+  local p, err
+  if source == 'car' then p, err = recorderMod.pointFromCar(geo.pose())
+  elseif source == 'gps' then
+    -- the start needs a heading, which only the car gives
+    if e.index == 1 then err = 'The start is placed from the car'
+    else p, err = recorderMod.pointFromGps(geo.gps()) end
+  end
+  if p then
+    p.width = e.point.width   -- the width set in Advanced stays
+    e.point, e.rev, e.error, e.fieldError = p, e.rev + 1, nil, nil
+  else
+    e.error = err
+  end
+  pushState()
+end
+
+-- The position as typed (decimal degrees). Silent: the app already shows it.
+function M.setEditText(lat, lon)
+  local e = st.mode == 'recording' and st.recorder.edit
+  if not e then return end
+  local p, err = recorderMod.pointFromText(lat, lon)
+  if not p then
+    e.error = err
+    pushState()
+    return
+  end
+  e.error = nil
+  -- unchanged: keep what it was (its height, its heading)
+  if p.lat == e.point.lat and p.lon == e.point.lon then return end
+  -- moved: no height yet; a heading typed in Advanced stays
+  if e.point.headingSet then p.heading, p.headingSet = e.point.heading, true end
+  p.width = e.point.width
+  e.point = p
+  pushState()   -- the Advanced section shows the height gone
+end
+
+-- An altitude, heading or width typed in the dialog's Advanced section
+-- (silent: the app already shows it). field: 'alt' (m, '' for none yet),
+-- 'heading' (degrees) or 'width' (m).
+function M.setEditField(field, value)
+  local e = st.mode == 'recording' and st.recorder.edit
+  if not e then return end
+  local ok, err = recorderMod.setPointField(e.point, field, value)
+  e.fieldError = (not ok and err) or nil
+  if not ok then pushState() end
+end
+
+function M.applyEdit()
+  local e = st.mode == 'recording' and st.recorder.edit
+  if not e then return end
+  if e.error or e.fieldError then return pushState() end
+  local g = st.recorder:replace(e.index, e.point)
+  if g and e.index == 1 and (not e.point.fromGps or e.point.headingSet) then
+    logm('I', string.format('Start heading set to %.1f degrees', g.heading))
+  end
+  st.recorder.edit = nil
+  pushState()
+end
+
+function M.cancelEdit()
+  if st.mode ~= 'recording' or not st.recorder then return end
+  st.recorder.edit = nil
+  pushState()
+end
+
 -- The red X on a checkpoint in the list: remove it (no confirmation for
 -- now); the ones after it are renumbered. A circuit that no longer has
 -- enough checkpoints goes back to a sprint.
 function M.removeCheckpoint(i)
   if st.mode ~= 'recording' then return end
+  st.recorder.edit = nil
   local ok, err = st.recorder:remove(i)
   st.message = (not ok and err) or nil
   if st.recorder.form and st.recorder.form.circuit and not st.recorder:canCircuit() then
@@ -846,7 +941,7 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     st.uiTimer = st.uiTimer + dtReal
     if st.uiTimer >= UI_INTERVAL then
       st.uiTimer = 0
-      local set = gpsAddable()
+      local set = gpsKey()
       if set ~= st.gpsSetShown then
         st.gpsSetShown = set
         pushState()
