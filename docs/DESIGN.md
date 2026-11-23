@@ -131,19 +131,23 @@ A UI app with:
   top in view, unless the player has scrolled down, when the rows they're
   looking at stay put
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
+- a header bar, always there, above the rest of the app: the add-on's title
+  and version on the left; on the right a green **+** (a new route), a
+  folder button (no function yet) and a gear button that opens the settings
+  (section 7). It's styled like the rest of the app, with an orange outline
+  and slightly rounder corners. With a route loaded or being made, its
+  buttons are dimmed and disabled
 - buttons in a footer that stays at the bottom of the app however it's sized:
-  the orange actions (New route, Start, Stop, Restart, Save) on the left;
-  Close route, Cancel, Abort and, on the route list, a white gear button
-  that opens the settings (section 7) on the right
-- create new route button
-- load route button / list of recent routes
+  the orange actions (Start, Stop, Restart, Save) on the left; Close route,
+  Cancel and Abort on the right
+- the route list, with Load, Rename and Delete for each route
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
-1. Press **New route** in the Time Trial app.
+1. Press the green **+** in the app's header.
 2. An overlay centred on the screen holds the route creation UI. Add checkpoints
    with either button:
    - **Add from car**: a checkpoint at the car's current position, with the
@@ -641,7 +645,7 @@ to do next.
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
-fall back to the defaults). The gear button on the route list opens a
+fall back to the defaults). The gear button in the app's header opens a
 settings dialog, centred on the screen like the one for making a route:
 
 - **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`

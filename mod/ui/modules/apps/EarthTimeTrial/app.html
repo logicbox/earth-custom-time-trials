@@ -1,12 +1,26 @@
 <div class="ett">
   <style>
-    /* The app is a column: a header, a body that takes the space left (and
-       scrolls), and a footer of buttons that stays at the bottom however the
-       app is sized: orange actions on the left, close / cancel on the right. */
-    .ett { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 10px; overflow: hidden;
-           display: flex; flex-direction: column;
-           background: rgba(20, 22, 26, 0.85); color: #eee; font-family: sans-serif; font-size: 13px;
-           border-radius: 4px; }
+    /* The app is a header bar, always there, above a panel. The panel is a
+       column: a title row, a body that takes the space left (and scrolls),
+       and a footer of buttons that stays at the bottom however the app is
+       sized: orange actions on the left, close / cancel on the right. */
+    .ett { width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;
+           display: flex; flex-direction: column; gap: 6px;
+           color: #eee; font-family: sans-serif; font-size: 13px; }
+    .ett .ett-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px;
+                     background: rgba(20, 22, 26, 0.85); border: 1px solid #e59a2a; border-radius: 6px; }
+    .ett .ett-head .title { font-size: 14px; font-weight: 600; }
+    .ett .ett-head .spacer { flex: 1; }
+    .ett .ett-head button { margin: 0; }
+    .ett button.add { background: #2f8f46; border-color: #4cd964; }
+    .ett button.add:hover { background: #38a853; }
+    /* with a route loaded (or being made) the header's buttons are dimmed */
+    .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; }
+    .ett .ett-head button.add:disabled, .ett .ett-head button.add:disabled:hover {
+           background: #2f8f46; border-color: #4cd964; }
+    .ett .ett-panel { flex: 1; min-height: 0; box-sizing: border-box; padding: 8px 10px; overflow: hidden;
+                      display: flex; flex-direction: column;
+                      background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; }
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
@@ -57,22 +71,39 @@
                    z-index: 1000; font-family: sans-serif; font-size: 13px; box-sizing: border-box; }
   </style>
 
+  <!-- The header: always there, above the panel -->
+  <div class="ett-head">
+    <span class="title">Earth Time Trial</span>
+    <span class="muted">{{ s.version }}</span>
+    <span class="spacer"></span>
+    <button class="icon add" ng-click="newRoute()" ng-disabled="s.mode !== 'idle'" title="New route" aria-label="New route">
+      <!-- a plus, drawn thick -->
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <!-- no function yet -->
+    <button class="icon" ng-disabled="s.mode !== 'idle'" title="Folder" aria-label="Folder">
+      <!-- a folder (Material Icons "folder", Apache-2.0) -->
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+    </button>
+    <button class="icon" ng-click="openSettings()" ng-disabled="s.mode !== 'idle'" title="Settings" aria-label="Settings">
+      <!-- a gear (Material Icons "settings", Apache-2.0) -->
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    </button>
+  </div>
+
+  <div class="ett-panel">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
-    <h3>Earth Time Trial</h3>
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
     <div class="muted">Needs BeamNG.Earth with modding API 1.7 or later.</div>
   </div>
 
   <!-- Route list -->
   <div class="ett-mode" ng-if="s.mode === 'idle'">
-    <div class="row">
-      <h3>Earth Time Trial</h3>
-      <span class="muted">{{ s.version }}</span>
-    </div>
+    <h3>Routes</h3>
     <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
-    <div class="muted" ng-if="!routes.length">No routes yet. Press New route to make one.</div>
+    <div class="muted" ng-if="!routes.length">No routes yet. Press + to make one.</div>
     <ul>
       <li ng-repeat="r in routes track by r.id">
         <div ng-if="edit.renameId !== r.id && edit.deleteId !== r.id">
@@ -100,16 +131,6 @@
       </li>
     </ul>
     </div>
-    <div class="ett-foot">
-      <span class="left"><button class="primary" ng-click="newRoute()">New route</button></span>
-      <span>
-        <button class="icon" ng-click="openSettings()" title="Settings" aria-label="Settings">
-          <!-- a gear (Material Icons "settings", Apache-2.0) -->
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
-        </button>
-      </span>
-    </div>
-
     <!-- Settings: a dialog centred on the screen, like making a route -->
     <div class="ett-overlay" ng-if="s.settings && s.settings.open">
       <h3>Settings</h3>
@@ -263,5 +284,6 @@
         <button ng-click="close()">Close route</button>
       </span>
     </div>
+  </div>
   </div>
 </div>
