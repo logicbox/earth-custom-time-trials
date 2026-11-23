@@ -670,6 +670,9 @@ end
 -- count up while the countdown goes down (3 plays UI_Countdown1).
 local COUNT_SOUNDS = { [3] = 'event:UI_Countdown1', [2] = 'event:UI_Countdown2', [1] = 'event:UI_Countdown3' }
 local GO_SOUND = 'event:UI_CountdownGo'
+-- passing a checkpoint, the finish and the line included: the game's race
+-- system's sound for its checkpoints, laps and finish
+local CHECKPOINT_SOUND = 'event:UI_Checkpoint'
 
 local function playSound(event)
   local engine = rawget(_G, 'Engine')
@@ -684,6 +687,7 @@ local function handleEvents()
       onFinished()
       clearRunGps()
     elseif e.event == 'split' then
+      playSound(CHECKPOINT_SOUND)
       gpsToNextCheckpoint()
     elseif e.event == 'lap' then
       onLap(e)

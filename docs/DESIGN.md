@@ -494,6 +494,12 @@ height check as a checkpoint.
 
 Only the next expected checkpoint is tested.
 
+Passing a checkpoint plays the game's own checkpoint sound
+(`event:UI_Checkpoint` through `Engine.Audio.playOnce` on the interface
+channel, as the game's race system plays it for its checkpoints, laps and
+finish): every checkpoint, a sprint's finish and a circuit's start/finish
+line included, once each.
+
 ### 6.4 Origin shifts and teleports
 
 BeamNG.Earth tells us about both, so we don't have to guess from how far the

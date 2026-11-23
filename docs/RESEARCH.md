@@ -178,6 +178,15 @@ us, beyond the table in DESIGN.md section 3.1:
   crash test) play `UI_Countdown1` for every number and `UI_CountdownGo` at
   the end, so the three are probably variations of one beep. Not yet heard
   in game.
+- **[source]** The checkpoint sound: the game's race system
+  (`ge/extensions/gameplay/race/race.lua`, behind its time trials and
+  missions) plays `event:UI_Checkpoint` on the interface channel when a
+  checkpoint is reached, a lap is completed or the race is finished (and on
+  a rolling start), once per event; its hotlapping
+  (`ge/extensions/core/hotlapping.lua`) uses it too. The older scenario
+  waypoints (`ge/extensions/scenario/waypoints.lua`) play
+  `event:>UI>Missions>Checkpoint` instead. We use `event:UI_Checkpoint`.
+  Not yet heard in game.
 
 ### UI apps (AngularJS)
 
@@ -230,7 +239,9 @@ us, beyond the table in DESIGN.md section 3.1:
 - A public copy of the game's Lua: <https://github.com/SchankIND/lua>
   (`ge/extensions/core/vehicles.lua`, `ge/extensions/scenario/scenarios.lua`,
   `ge/extensions/flowgraph/nodes/gameplay/countdown.lua`,
-  `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`)
+  `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`,
+  `ge/extensions/gameplay/race/race.lua`, `ge/extensions/core/hotlapping.lua`,
+  `ge/extensions/scenario/waypoints.lua`)
 - BeamNG 0.40.5 Lua stubs and docs:
   <https://github.com/Tim0219800/beamng-lua-atlas> (`map.lua`, `vehicle.lua`,
   `core/vehicles.md`)
