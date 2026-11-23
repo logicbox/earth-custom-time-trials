@@ -20,6 +20,37 @@ function M.new(opts)
   }, Recorder)
 end
 
+-- A recorder holding a saved route, to edit it (Edit Route): its
+-- checkpoints, and `form` with its name and type. A checkpoint still waiting
+-- for its altitude counts as placed from the map (fromGps), so the app asks
+-- for a test drive.
+function M.fromRoute(route, opts)
+  local r = M.new(opts)
+  for i, c in ipairs(route.checkpoints or {}) do
+    r.checkpoints[i] = { lat = c.lat, lon = c.lon, alt = c.alt, heading = c.heading or 0,
+                         width = c.width or r.defaultWidth, needsAlt = c.needsAlt or nil,
+                         fromGps = c.needsAlt or nil }
+  end
+  r.form = { name = route.name or '', circuit = route.type == 'circuit' }
+  return r
+end
+
+-- Would saving these checkpoints (and this type) change the route's course
+-- from `route` as it was saved? Its positions, widths, the start's heading
+-- (where the car is set down), how many there are, or sprint / circuit.
+-- Altitudes and the name don't count. Then its times no longer match it.
+function Recorder:changesCourse(route, circuit)
+  local old = route.checkpoints or {}
+  if (route.type == 'circuit') ~= (circuit and true or false) then return true end
+  if #old ~= #self.checkpoints then return true end
+  for i, g in ipairs(self.checkpoints) do
+    local o = old[i]
+    if g.lat ~= o.lat or g.lon ~= o.lon or (g.width or 0) ~= (o.width or 0) then return true end
+    if i == 1 and (g.heading or 0) ~= (o.heading or 0) then return true end
+  end
+  return false
+end
+
 local function round(v, places)
   local m = 10 ^ places
   return math.floor(v * m + 0.5) / m

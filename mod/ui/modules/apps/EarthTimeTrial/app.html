@@ -134,7 +134,7 @@
       <!-- a plus, drawn thick -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <button class="icon" ng-class="{ active: s.tab === 'routes' }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: s.tab === 'routes' || s.tab === 'edit' }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
             title="Routes" aria-label="Routes">
       <!-- a folder (Material Icons "folder", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
@@ -171,8 +171,7 @@
             <!-- a car (Material Icons "directions_car", Apache-2.0) -->
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
           </button>
-          <!-- no function yet -->
-          <button class="icon" title="Edit" aria-label="Edit">
+          <button class="icon" ng-click="editRoute(r)" title="Edit" aria-label="Edit">
             <!-- a pencil (Material Icons "edit", Apache-2.0) -->
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
           </button>
@@ -203,10 +202,12 @@
   <!-- Making a route -->
   <div class="ett-mode" ng-if="s.mode === 'recording'">
     <div class="ett-mode">
-      <h3>Create Route</h3>
+      <h3>{{ s.recorder.editing ? 'Edit Route' : 'Create Route' }}</h3>
       <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->
       <div class="ett-body ett-col create">
-      <div class="muted" style="margin-bottom: 8px">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
+      <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
+      <!-- editing a saved route: changing its checkpoints clears its times -->
+      <div class="msg" style="margin: 0 0 8px" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits and history when saved.</div>
       <!-- GPS points are placed from the map, not driven: ask for a test run -->
       <div class="msg" style="margin: -4px 0 8px" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</div>
       <div>

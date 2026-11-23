@@ -132,6 +132,33 @@ describe('recorder', function()
     assert.is_nil((recorder.setPointField(p, 'width', '100')))
   end)
 
+  it('loads a saved route to edit, and builds it back the same', function()
+    local route = { format = 1, id = 'abcd0001', name = 'Loop', type = 'circuit', createdAt = 'x',
+      checkpoints = { { lat = 1, lon = 2, alt = 10, heading = 90, width = 8 },
+                      { lat = 1.1, lon = 2, alt = 11, heading = 0, width = 12 },
+                      { lat = 1.2, lon = 2.1, heading = 0, width = 8, needsAlt = true } } }
+    local r = recorder.fromRoute(route)
+    assert.equal('Loop', r.form.name); assert.is_true(r.form.circuit)
+    assert.equal(3, #r.checkpoints); assert.equal(12, r.checkpoints[2].width)
+    assert.is_true(r.checkpoints[3].fromGps)        -- no altitude yet: the test drive warning
+    r.checkpoints[1].lat = 5                         -- a copy: the route itself is untouched
+    assert.equal(1, route.checkpoints[1].lat)
+    r.checkpoints[1].lat = 1
+    assert.is_false(r:changesCourse(route, true))   -- as saved
+    assert.is_true(r:changesCourse(route, false))   -- now a sprint
+    r.checkpoints[2].alt = 99
+    assert.is_false(r:changesCourse(route, true))   -- an altitude doesn't count
+    r.checkpoints[2].width = 9
+    assert.is_true(r:changesCourse(route, true))
+    r.checkpoints[2].width = 12
+    r:remove(3)
+    assert.is_true(r:changesCourse(route, true))
+    r.checkpoints[3] = recorder.fromRoute(route).checkpoints[3]
+    local back = r:build({ name = 'Loop', circuit = true, id = route.id })
+    assert.equal('circuit', back.type); assert.equal(90, back.checkpoints[1].heading)
+    assert.is_true(back.checkpoints[3].needsAlt)
+  end)
+
   it('removes any checkpoint, the later ones moving up; the start only last', function()
     local r = recorder.new()
     r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })

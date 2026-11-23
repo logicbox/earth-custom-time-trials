@@ -189,6 +189,11 @@ angular.module('beamng.apps')
         call('saveRoute', scope.form.name, !!scope.form.circuit)
       }
       scope.load = function (r) { call('loadRoute', r.id) }
+      // Edit Route: the route's name and type come from the extension with it
+      scope.editRoute = function (r) {
+        scope.formSynced = false
+        call('editRoute', r.id)
+      }
       scope.close = function () { call('closeRoute') }
       scope.navigate = function () { call('navigateToStart') }
       scope.teleport = function () { call('teleportToStart') }

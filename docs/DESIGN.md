@@ -156,8 +156,8 @@ A UI app with:
   route's start: each route in a light rounded lozenge, its name with that
   distance beside it in grey, its type and number of checkpoints below, and
   icon buttons on the right that turn lighter grey on hover: **Drive** (a
-  car; loads the route), **Edit** (a pencil) and **Delete** (a bin). Edit
-  and Delete do nothing yet
+  car; loads the route), **Edit** (a pencil; section 4.2) and **Delete** (a
+  bin, which does nothing yet)
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
@@ -225,6 +225,20 @@ fainter one for the checkpoint after it (section 6.5).
      press **Stop**. A circuit needs at least three checkpoints, the start
      included (`recorder.CIRCUIT_MIN`): until then the box is disabled, and
      removing a checkpoint below that makes the route a sprint again.
+
+**Editing a route**: the pencil on a route in the list opens the same panel,
+titled **Edit Route**, with the route's checkpoints, name and type, and the
+same buttons and rules, except that its first line is a yellow warning:
+changing checkpoints clears the route's times, splits and history when it's
+saved. **Save** writes it back under its own id and shows the list. If its
+course changed (the checkpoints' positions or widths, how many there are,
+the start's heading, or sprint / circuit; not altitudes or the name), its
+times file (bests, splits, run history) is deleted, and the message says
+so; otherwise its times are kept. Edits to a checkpoint (its dialog's
+Update) change only the route being edited: nothing is written until
+**Save**; **Cancel**, or the folder button, goes back to
+the list without changing it. While editing, the folder button shows as
+the open tab.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
 lanes. The width is stored per checkpoint; it can be changed in a
@@ -766,7 +780,7 @@ game's `mods` folder for quick testing.
 - route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
-- route list sorted by distance, with Drive, Edit and Delete (Edit and Delete still to do)
+- route list sorted by distance, with Drive, Edit and Delete (Delete still to do)
 - **Navigate to start** and **Teleport to start**
 - running sprints, and hot lapping circuits until **Stop**: start checkpoint
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,

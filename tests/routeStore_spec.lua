@@ -42,6 +42,15 @@ describe('routes', function()
     assert.equal(1, #store.listRoutes())
   end)
 
+  it('clears a route\'s times, keeping the route', function()
+    store.saveRoute(route('aaaa0001', 'One'))
+    store.recordRun('aaaa0001', { vehicle = 'etk800', total = 10, splits = { 10 }, date = 'd' })
+    assert.truthy(store.bestFor('aaaa0001', 'etk800'))
+    assert.is_true(store.clearTimes('aaaa0001'))
+    assert.is_nil(store.bestFor('aaaa0001', 'etk800'))
+    assert.equal('One', store.loadRoute('aaaa0001').name)
+  end)
+
   it('rejects bad routes and bad ids', function()
     local r = route('aaaa0003', 'Bad')
     r.checkpoints[2] = nil

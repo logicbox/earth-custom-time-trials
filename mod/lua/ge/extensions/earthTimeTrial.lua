@@ -152,7 +152,7 @@ end
 -- Which of the header's tabs is open: 'new' (making a route), 'settings',
 -- 'routes' (the list), or nil (just the header). None with a route loaded.
 local function currentTab()
-  if st.mode == 'recording' then return 'new' end
+  if st.mode == 'recording' then return (st.recorder and st.recorder.editing) and 'edit' or 'new' end
   if st.mode ~= 'idle' then return nil end
   if st.settingsDraft then return 'settings' end
   if st.routesOpen then return 'routes' end
@@ -183,6 +183,7 @@ local function buildState()
   if st.mode == 'recording' and st.recorder then
     local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
+                   editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    canCircuit = st.recorder:canCircuit(),
                    gpsSet = gpsAddable(),   -- Add from GPS needs a new destination
                    gpsAny = (gps and gps.lat) and true or false,   -- editing: any destination will do
@@ -306,6 +307,8 @@ function M.toggleTab(tab)
   st.settingsDraft = nil
   st.routesOpen = false
   st.message = nil
+  -- the folder while editing a route goes back to the list (the route is the folder's)
+  if was == 'edit' and tab == 'routes' then was = nil end
   if tab ~= was then
     if tab == 'new' then return M.newRoute() end
     if tab == 'settings' then st.settingsDraft = settings.all() end
@@ -373,8 +376,32 @@ end
 
 function M.cancelRecording()
   if st.mode ~= 'recording' then return end
+  -- editing a saved route: back to the list it came from
+  st.routesOpen = (st.recorder and st.recorder.editing) and true or false
   st.recorder = nil
   st.mode = 'idle'
+  st.message = nil
+  pushState()
+end
+
+-- The pencil on a route in the list: the same panel as making a route, with
+-- the route's checkpoints, name and type (Edit Route). Save writes it back
+-- under its own id; if its course changed (recorder:changesCourse) its times
+-- (bests, splits, history) are cleared, else kept.
+function M.editRoute(id)
+  if not guard() or st.mode ~= 'idle' then return end
+  local route = routeStore.loadRoute(id)
+  if not route then
+    notify('That route could not be loaded')
+    pushRoutes()
+    return
+  end
+  st.settingsDraft = nil
+  st.routesOpen = false
+  st.recorder = recorderMod.fromRoute(route)
+  st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
+                          original = route }
+  st.mode = 'recording'
   st.message = nil
   pushState()
 end
@@ -506,9 +533,13 @@ end
 
 function M.saveRoute(name, circuit)
   if st.mode ~= 'recording' then return end
+  local ed = st.recorder.editing
   local route, err = st.recorder:build({
     name = name, circuit = circuit,
-    id = routeStore.newId(), createdAt = routeStore.isoNow(), createdWith = createdWith(),
+    -- editing a saved route: written back under its own id
+    id = ed and ed.id or routeStore.newId(),
+    createdAt = ed and ed.createdAt or routeStore.isoNow(),
+    createdWith = ed and ed.createdWith or createdWith(),
   })
   if not route then
     st.message = err
@@ -521,7 +552,13 @@ function M.saveRoute(name, circuit)
     pushState()
     return
   end
-  notify('Route saved: ' .. route.name)
+  -- an edited route whose course changed: its times no longer match it
+  if ed and ed.original and st.recorder:changesCourse(ed.original, circuit) then
+    routeStore.clearTimes(ed.id)
+    notify('Route updated: ' .. route.name .. ' (its times were cleared)')
+  else
+    notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name)
+  end
   st.recorder = nil
   st.mode = 'idle'
   st.routesOpen = true   -- show it in the list

@@ -139,6 +139,15 @@ function M.deleteRoute(id)
   return true
 end
 
+-- Forget a route's times: its bests, splits and run history (an edited
+-- route's checkpoints no longer match them).
+function M.clearTimes(id)
+  id = cleanId(id)
+  if not id then return false end
+  io_().remove(timesPath(id))
+  return true
+end
+
 function M.loadTimes(id)
   id = cleanId(id)
   local t = id and io_().read(timesPath(id))
