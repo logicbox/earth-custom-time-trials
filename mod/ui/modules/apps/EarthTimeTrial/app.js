@@ -22,7 +22,6 @@ angular.module('beamng.apps')
       scope.formSynced = false   // has the form been taken from the extension yet?
       scope.settingsForm = {}
       scope.settingsSynced = false   // the same, for the settings dialog
-      scope.edit = { renameId: null, renameName: '', deleteId: null }
 
       scope.$on('EarthTimeTrialState', function (event, data) {
         scope.$evalAsync(function () {
@@ -104,18 +103,6 @@ angular.module('beamng.apps')
         return false
       }
 
-      scope.startRename = function (r) {
-        scope.edit.renameId = r.id
-        scope.edit.renameName = r.name
-        scope.edit.deleteId = null
-      }
-      scope.confirmRename = function () {
-        if (scope.edit.renameName) call('renameRoute', scope.edit.renameId, scope.edit.renameName)
-        scope.edit.renameId = null
-      }
-      scope.askDelete = function (r) { scope.edit.deleteId = r.id; scope.edit.renameId = null }
-      scope.confirmDelete = function (r) { call('deleteRoute', r.id); scope.edit.deleteId = null }
-      scope.cancelEdit = function () { scope.edit.renameId = null; scope.edit.deleteId = null }
 
       // Formatting
       // A time, short: no leading zeros but one before the point under a

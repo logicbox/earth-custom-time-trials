@@ -147,7 +147,12 @@ A UI app with:
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (Start, Stop, Restart, Save) on the left; Close route,
   Cancel and Abort on the right
-- the route list, with Load, Rename and Delete for each route
+- the route list (the folder tab), sorted by distance from the car to each
+  route's start: each route in a light rounded lozenge, its name with that
+  distance beside it in grey, its type and number of checkpoints below, and
+  icon buttons on the right that turn lighter grey on hover: **Drive** (a
+  car; loads the route), **Edit** (a pencil) and **Delete** (a bin). Edit
+  and Delete do nothing yet
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
@@ -715,7 +720,7 @@ game's `mods` folder for quick testing.
 - route creation in the app's panel with **Add from car** and **Add from GPS**, undo,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
-- route list sorted by distance, with load, rename and delete
+- route list sorted by distance, with Drive, Edit and Delete (Edit and Delete still to do)
 - **Navigate to start** and **Teleport to start**
 - running sprints, and hot lapping circuits until **Stop**: start checkpoint
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,

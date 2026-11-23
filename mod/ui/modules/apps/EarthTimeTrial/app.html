@@ -41,6 +41,13 @@
                   border-radius: 3px; padding: 3px 5px; font-size: 12px; }
     .ett ul { list-style: none; padding: 0; margin: 4px 0; }
     .ett li { padding: 4px 0; border-bottom: 1px solid #2a2f38; }
+    /* the route list: each route a light lozenge, its buttons on the right */
+    .ett ul.routes li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; margin: 0 0 6px;
+                        border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.09); }
+    .ett ul.routes .info { flex: 1; min-width: 0; }
+    .ett ul.routes .actions { flex: none; display: flex; gap: 4px; }
+    .ett ul.routes .actions button { margin: 0; }
+    .ett ul.routes .actions button:hover { background: #5a6676; border-color: #8a96a6; }
     .ett .big { font-size: 60px; line-height: 1.1; font-family: monospace; text-align: center; margin: 2px 0;
                 flex: none; }
     .ett .row { display: flex; justify-content: space-between; }
@@ -101,34 +108,31 @@
 
   <!-- Route list -->
   <div class="ett-mode" ng-if="s.tab === 'routes'">
-    <h3>Routes</h3>
     <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
     <div class="muted" ng-if="!routes.length">No routes yet. Press + to make one.</div>
-    <ul>
+    <ul class="routes">
       <li ng-repeat="r in routes track by r.id">
-        <div ng-if="edit.renameId !== r.id && edit.deleteId !== r.id">
-          <div class="row">
-            <strong>{{ r.name }}</strong>
-            <span class="muted">{{ fmtDist(r.distance) }}</span>
-          </div>
-          <div class="muted">
-            {{ r.type === 'circuit' ? 'Circuit' : 'Sprint' }} · {{ r.checkpoints - 1 }} checkpoints
-          </div>
-          <button ng-click="load(r)">Load</button>
-          <button ng-click="startRename(r)">Rename</button>
-          <button ng-click="askDelete(r)">Delete</button>
+        <div class="info">
+          <div><strong>{{ r.name }}</strong> <span class="muted">{{ fmtDist(r.distance) }}</span></div>
+          <div class="muted">{{ r.type === 'circuit' ? 'Circuit' : 'Sprint' }} · {{ r.checkpoints - 1 }} checkpoints</div>
         </div>
-        <div ng-if="edit.renameId === r.id">
-          <input type="text" ng-model="edit.renameName">
-          <button ng-click="confirmRename()">OK</button>
-          <button ng-click="cancelEdit()">Cancel</button>
-        </div>
-        <div ng-if="edit.deleteId === r.id">
-          Delete <strong>{{ r.name }}</strong> and its times?
-          <button ng-click="confirmDelete(r)">Delete</button>
-          <button ng-click="cancelEdit()">Keep</button>
-        </div>
+        <span class="actions">
+          <button class="icon" ng-click="load(r)" title="Drive" aria-label="Drive">
+            <!-- a car (Material Icons "directions_car", Apache-2.0) -->
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+          </button>
+          <!-- no function yet -->
+          <button class="icon" title="Edit" aria-label="Edit">
+            <!-- a pencil (Material Icons "edit", Apache-2.0) -->
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          </button>
+          <!-- no function yet -->
+          <button class="icon" title="Delete" aria-label="Delete">
+            <!-- a bin (Material Icons "delete", Apache-2.0) -->
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          </button>
+        </span>
       </li>
     </ul>
     </div>
