@@ -177,9 +177,11 @@ fainter one for the checkpoint after it (section 6.5).
    `beamng.log`.
 
    The checkpoints so far are listed, each in its own light lozenge: its name
-   (**Start**, **Checkpoint n**, and for a sprint the last one, from the
-   second on, **Finish**; on a circuit the start reads **Start/Lap**), its
-   position, an icon for "No height yet" (an up-down arrow over a dashed
+   (**Start**, then **CP n**; on a circuit the start reads **Start/Lap**),
+   its position, roughly how far along the route it is (the straight lines
+   from the start through each checkpoint added up, shown like ~1.5km:
+   always in km or mi to 0.1 by the player's units; shown only, not saved),
+   an icon for "No height yet" (an up-down arrow over a dashed
    line) on a GPS checkpoint still waiting for its altitude, and a small red
    **×** that removes it straight away (no confirmation for now); the ones
    after it are renumbered. The start can only be removed once it's the

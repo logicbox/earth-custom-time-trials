@@ -82,12 +82,28 @@ angular.module('beamng.apps')
         for (var i = 0; i < cps.length; i++) if (cps[i].fromGps) return true
         return false
       }
-      // A checkpoint's name in the list: Start (Start/Lap on a circuit),
-      // Checkpoint n, and a sprint's last one (from the second on) Finish
-      scope.checkpointLabel = function (i, count) {
+      // A checkpoint's name in the list: Start (Start/Lap on a circuit), then
+      // CP n
+      scope.checkpointLabel = function (i) {
         if (i === 0) return scope.form.circuit ? 'Start/Lap' : 'Start'
-        if (!scope.form.circuit && i === count - 1) return 'Finish'
-        return 'Checkpoint ' + i
+        return 'CP ' + i
+      }
+      // Roughly how far along the route checkpoint i is, in m: the straight
+      // lines from the start through each checkpoint up to it added up
+      // (shown only, not saved)
+      function legMetres (a, b) {
+        var R = 6371000, rad = Math.PI / 180
+        var dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad
+        var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)))
+      }
+      scope.routeDistance = function (i) {
+        var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
+        if (i < 1 || !cps[i]) return null
+        var total = 0
+        for (var k = 1; k <= i; k++) total += legMetres(cps[k - 1], cps[k])
+        return total
       }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {
@@ -242,6 +258,24 @@ angular.module('beamng.apps')
           } catch (e) { /* fall back to metric below */ }
         }
         return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'
+      }
+      // A longer distance, always in km or mi to 1 decimal, never m or ft,
+      // with no space before the unit (0.1km at least, 12.4mi): the metric/imperial choice is the player's Length
+      // setting, as for fmtDist
+      scope.fmtLong = function (m) {
+        if (m === undefined || m === null) return ''
+        var imperial = false
+        var units = window.UiUnits
+        if (units && units.length) {
+          try {
+            var conv = units.length(m)
+            imperial = !!conv && (conv.unit === 'mi' || conv.unit === 'ft')
+          } catch (e) { /* metric */ }
+        }
+        // never 0.0 for a distance that isn't nothing: 60 m reads 0.1 km
+        var v = m / (imperial ? 1609.344 : 1000)
+        if (m > 0) v = Math.max(0.1, v)
+        return v.toFixed(1) + (imperial ? 'mi' : 'km')
       }
       scope.cancelText = {
         reset: 'Vehicle reset',
