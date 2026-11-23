@@ -115,7 +115,31 @@ angular.module('beamng.apps')
           editModal.okDisabled = !!(e.error || e.fieldError)
           return editModal
         }
-        return null
+        return scope.confirmBox
+      }
+      // A plain question in the dialog, kept here (nothing to lose if the
+      // game recreates the app). opts: { title, text, detail, okLabel, ok }
+      scope.confirmBox = null
+      scope.confirm = function (opts) {
+        scope.confirmBox = {
+          kind: 'confirm', title: opts.title, text: opts.text, detail: opts.detail,
+          okLabel: opts.okLabel || 'OK', cancelLabel: opts.cancelLabel,
+          ok: function () { scope.confirmBox = null; opts.ok() },
+          cancel: function () { scope.confirmBox = null }
+        }
+      }
+      // a checkpoint's name in the list: warp there?
+      scope.askWarp = function (i) {
+        var g = scope.s.recorder && scope.s.recorder.checkpoints[i]
+        if (!g) return
+        var name = scope.checkpointLabel(i)
+        scope.confirm({
+          title: 'Warp to ' + name,
+          text: 'Warp the car to ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
+          detail: g.lat.toFixed(6) + ', ' + g.lon.toFixed(6),
+          okLabel: 'Warp',
+          ok: function () { call('warpToCheckpoint', i + 1) }
+        })
       }
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }

@@ -166,7 +166,8 @@ function Recorder:replace(i, p)
   local old = type(i) == 'number' and self.checkpoints[i]
   if not old or not p or not p.lat then return nil end
   local g = { lat = p.lat, lon = p.lon, alt = p.alt, heading = p.heading or 0, needsAlt = p.needsAlt,
-              fromGps = p.fromGps, width = p.width or old.width }
+              fromGps = p.fromGps, width = p.width or old.width,
+              headingSet = p.headingSet }   -- a heading typed in (not saved: build copies what it needs)
   if i == 1 and p.fromGps and not p.headingSet then g.heading = old.heading end
   self.checkpoints[i] = g
   return g

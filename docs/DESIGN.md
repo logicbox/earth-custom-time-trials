@@ -154,7 +154,9 @@ A UI app with:
   Cancel and Abort on the right
 - the route list (the folder tab), sorted by distance from the car to each
   route's start: each route in a light rounded lozenge, its name with that
-  distance beside it in grey, its type and number of checkpoints below, and
+  distance beside it in grey, below it "Sprint · n checkpoints" or "Circuit ·
+  n sectors" (a lap's sectors, the run back to the line included, as the
+  HUD counts them), and
   icon buttons on the right that turn lighter grey on hover: **Drive** (a
   car; loads the route), **Edit** (a pencil; section 4.2) and **Delete** (a
   bin, which does nothing yet)
@@ -191,6 +193,13 @@ fainter one for the checkpoint after it (section 6.5).
    line) on a GPS checkpoint still waiting for its altitude, a pencil to
    edit it, and a small red **×** that removes it straight away (no
    confirmation for now); the ones after it are renumbered.
+
+   Each checkpoint's name is a link: it opens the standard dialog, "Warp
+   the car to Checkpoint n?" (or the start) with its position, and **Warp**
+   teleports the car there with BeamNG.Earth's own teleport (the route being
+   made is kept) and, once the world is ready, turns it to the checkpoint's
+   heading where it stands (not for a GPS point, which has none, unless one
+   was typed in); or **Cancel**.
 
    The pencil opens a small dialog in the middle of the panel, over a heavy
    dark backdrop: a field with the checkpoint's position (latitude,

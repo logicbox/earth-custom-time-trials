@@ -35,6 +35,9 @@ local st = {
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
+  warpPending = false, -- a warp to a checkpoint: turn the car once the world is ready
+  warpTurnReady = false,
+  warpHeading = nil,
   gpsSetShown = nil,   -- making a route: whether the app was last told Add from GPS can be pressed
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
@@ -426,6 +429,27 @@ function M.addCheckpointFromGps()
   return g
 end
 
+-- Warp to a placed checkpoint (its name in the list, then Warp in the
+-- dialog): BeamNG.Earth's own teleport to its position, so the player can
+-- look at it or drive on from there, then (once the world is ready) the car
+-- turned to the checkpoint's heading, unless it's a GPS point without one.
+-- The route being made is kept.
+function M.warpToCheckpoint(i)
+  if st.mode ~= 'recording' or not st.recorder.checkpoints[i] then return end
+  local g = st.recorder.checkpoints[i]
+  local name = i == 1 and 'start' or ('checkpoint ' .. (i - 1))
+  local ok, why = geo.teleport(g.lat, g.lon, 'Route ' .. name)
+  if not ok then
+    notify('Could not warp: ' .. tostring(why))
+  elseif not g.fromGps or g.headingSet then
+    -- then face its heading, once the world is there (a GPS point has none)
+    st.warpHeading = routeStore.normalHeading(g.heading) or routeStore.DEFAULT_HEADING
+    st.warpPending = true
+  end
+  pushState()
+end
+
+
 -- Editing a placed checkpoint (the pencil in the list) ----------------------------
 -- A dialog over the panel holds a draft of the checkpoint's position, kept
 -- here (the game can recreate the app). It can be typed in, or taken from the
@@ -653,6 +677,16 @@ local function startTurn()
   st.turnPending = true
   st.message = "Placing the car at the start..."
   pushState()
+end
+
+-- After a warp: turn the car to the checkpoint's heading where it stands.
+local function turnAfterWarp()
+  st.warpTurnReady = false
+  local pose = geo.pose()
+  if not pose or not pose.lat or pose.camera or not st.warpHeading then return end
+  local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, st.warpHeading)
+  if dir then placeCar(dir) end
+  st.warpHeading = nil
 end
 
 -- Set the car down behind the start line, along its heading
@@ -964,6 +998,7 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
   if not veh then return end
 
   if st.mode == 'recording' then
+    if st.warpTurnReady and geo.ready() then turnAfterWarp() end
     if geo.ready() then
       local frames = {}
       for i, g in ipairs(st.recorder.checkpoints) do
@@ -1029,6 +1064,11 @@ function M.onBeamNGEarthTeleported(_info)
 end
 
 function M.onBeamNGEarthWorldReady(_info)
+  -- a warp to a checkpoint while making a route: turn the car next frame
+  if st.warpPending then
+    st.warpPending = false
+    st.warpTurnReady = true
+  end
   if st.pendingTeleport then
     st.pendingTeleport = false
     if st.session then startTurn() end

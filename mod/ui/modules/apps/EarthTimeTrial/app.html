@@ -121,6 +121,8 @@
     .ett .ett-modal .advanced label span { display: inline-block; width: 58px; }
     .ett .ett-modal .advanced input.num { width: 56px; font-variant-numeric: tabular-nums; }
     .ett .small { font-size: 11px; }
+    .ett a.link { color: #8cc8ff; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .ett a.link:hover { color: #b5dcff; }
     .ett .ett-modal .advanced .small { max-width: 180px; }   /* wraps, so the dialog stays small */
   </style>
 
@@ -164,7 +166,9 @@
       <li ng-repeat="r in routes track by r.id">
         <div class="info">
           <div><strong>{{ r.name }}</strong> <span class="muted">{{ fmtDist(r.distance) }}</span></div>
-          <div class="muted">{{ r.type === 'circuit' ? 'Circuit' : 'Sprint' }} · {{ r.checkpoints - 1 }} checkpoints</div>
+          <!-- a circuit's lap has one sector per checkpoint, the run back to the line included (as the HUD) -->
+          <div class="muted" ng-if="r.type === 'circuit'">Circuit · {{ r.checkpoints }} sectors</div>
+          <div class="muted" ng-if="r.type !== 'circuit'">Sprint · {{ r.checkpoints - 1 }} checkpoints</div>
         </div>
         <span class="actions">
           <button class="icon" ng-click="load(r)" title="Drive" aria-label="Drive">
@@ -224,7 +228,8 @@
       <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
       <ul class="cps" ng-if="s.recorder.checkpoints.length">
         <li ng-repeat="g in s.recorder.checkpoints track by $index">
-          <span class="name">{{ checkpointLabel($index) }}</span>
+          <span class="name"><a href="" class="link" ng-click="askWarp($index)"
+                title="Warp to it">{{ checkpointLabel($index) }}</a></span>
           <span class="pos">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</span>
           <!-- roughly how far along the route from the start (straight lines; not saved) -->
           <span class="leg" title="Distance from the start (straight lines between checkpoints)">
@@ -379,7 +384,10 @@
     <div class="ett-modal" role="dialog" aria-modal="true">
       <h3>{{ modal().title }}</h3>
       <!-- a plain question -->
-      <div ng-if="modal().kind === 'confirm'">{{ modal().text }}</div>
+      <div ng-if="modal().kind === 'confirm'">
+        <div>{{ modal().text }}</div>
+        <div class="muted" ng-if="modal().detail" style="margin-top: 4px">{{ modal().detail }}</div>
+      </div>
       <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->
       <div ng-if="modal().kind === 'editCheckpoint'">
         <!-- the position, with the car and GPS buttons beside it (icons only, to fit) -->
