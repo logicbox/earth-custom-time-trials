@@ -118,15 +118,26 @@ angular.module('beamng.apps')
         return scope.confirmBox
       }
       // A plain question in the dialog, kept here (nothing to lose if the
-      // game recreates the app). opts: { title, text, detail, okLabel, ok }
+      // game recreates the app). opts: { title, text, detail, okLabel,
+      // cancelLabel, danger (a red OK, for one that loses something), ok }
       scope.confirmBox = null
       scope.confirm = function (opts) {
         scope.confirmBox = {
           kind: 'confirm', title: opts.title, text: opts.text, detail: opts.detail,
-          okLabel: opts.okLabel || 'OK', cancelLabel: opts.cancelLabel,
+          okLabel: opts.okLabel || 'OK', cancelLabel: opts.cancelLabel, danger: !!opts.danger,
           ok: function () { scope.confirmBox = null; opts.ok() },
           cancel: function () { scope.confirmBox = null }
         }
+      }
+      // the bin on a route in the list: delete it, and everything it holds?
+      scope.askDelete = function (r) {
+        scope.confirm({
+          title: 'Delete route',
+          text: 'Delete ' + r.name + '?',
+          detail: 'Its best times, splits and run history will be lost too. This can\'t be undone.',
+          okLabel: 'Delete', danger: true,
+          ok: function () { call('deleteRoute', r.id) }
+        })
       }
       // a checkpoint's name in the list: warp there?
       scope.askWarp = function (i) {

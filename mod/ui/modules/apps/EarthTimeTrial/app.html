@@ -49,6 +49,7 @@
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
+    .ett button.primary.danger { background: #b3261e; border-color: #e0483f; }   /* a dialog's OK that loses something */
     .ett button:disabled svg { opacity: 0.45; }
     .ett button:disabled, .ett button:disabled:hover { background: #2d3440; border-color: #455;
                   color: #778; cursor: default; }
@@ -179,8 +180,7 @@
             <!-- a pencil (Material Icons "edit", Apache-2.0) -->
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
           </button>
-          <!-- no function yet -->
-          <button class="icon" title="Delete" aria-label="Delete">
+          <button class="icon" ng-click="askDelete(r)" title="Delete" aria-label="Delete">
             <!-- a bin (Material Icons "delete", Apache-2.0) -->
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
           </button>
@@ -421,7 +421,8 @@
         </div>
       </div>
       <div class="ett-foot">
-        <span class="left"><button class="primary" ng-click="modal().ok()" ng-disabled="modal().okDisabled">{{ modal().okLabel }}</button></span>
+        <span class="left"><button class="primary" ng-class="{ danger: modal().danger }" ng-click="modal().ok()"
+                                   ng-disabled="modal().okDisabled">{{ modal().okLabel }}</button></span>
         <span><button ng-click="modal().cancel()">{{ modal().cancelLabel || 'Cancel' }}</button></span>
       </div>
     </div>

@@ -159,7 +159,10 @@ A UI app with:
   HUD counts them), and
   icon buttons on the right that turn lighter grey on hover: **Drive** (a
   car; loads the route), **Edit** (a pencil; section 4.2) and **Delete** (a
-  bin, which does nothing yet)
+  bin: the standard dialog asks "Delete <name>?", warning that its best
+  times, splits and run history will be lost too and it can't be undone,
+  with a red **Delete** and **Cancel**; deleting removes the route and its
+  times file, and closes it if it's loaded)
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
@@ -789,7 +792,7 @@ game's `mods` folder for quick testing.
 - route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
-- route list sorted by distance, with Drive, Edit and Delete (Delete still to do)
+- route list sorted by distance, with Drive, Edit and Delete
 - **Navigate to start** and **Teleport to start**
 - running sprints, and hot lapping circuits until **Stop**: start checkpoint
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,
