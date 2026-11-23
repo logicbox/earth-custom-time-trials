@@ -79,6 +79,20 @@ describe('recorder', function()
     assert.is_nil(circuit.laps)   -- hot lapping: no lap count
   end)
 
+  it('waits for a new GPS destination before adding from the GPS again', function()
+    local r = recorder.new()
+    r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })
+    local gps = { lat = 1.10000001, lon = 2.2 }
+    assert.is_false(r:hasGpsPoint(gps))
+    assert.truthy(r:addFromGps(gps))
+    assert.is_true(r:hasGpsPoint(gps))
+    local none, err = r:addFromGps(gps)
+    assert.is_nil(none); assert.truthy(err:find('new destination'))
+    assert.truthy(r:addFromGps({ lat = 1.2, lon = 2.2 }))    -- a new one is fine
+    r:remove(2)                                              -- removing it frees it again
+    assert.is_false(r:hasGpsPoint(gps))
+  end)
+
   it('removes any checkpoint, the later ones moving up; the start only last', function()
     local r = recorder.new()
     r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })

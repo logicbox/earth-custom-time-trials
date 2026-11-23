@@ -36,6 +36,16 @@ angular.module('beamng.apps')
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
           }
+          // a checkpoint added: scroll the list to the end, so the new one shows
+          var count = (scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.checkpoints)
+            ? scope.s.recorder.checkpoints.length : 0
+          if (count > (scope.cpCount || 0)) {
+            setTimeout(function () {
+              var body = element[0].querySelector('.ett-mode .ett-body')
+              if (body) body.scrollTop = body.scrollHeight
+            }, 0)
+          }
+          scope.cpCount = count
           // too few checkpoints for a circuit (one was removed): back to a sprint
           if (scope.s.mode === 'recording' && scope.s.recorder && !scope.s.recorder.canCircuit) {
             scope.form.circuit = false
@@ -82,10 +92,10 @@ angular.module('beamng.apps')
         for (var i = 0; i < cps.length; i++) if (cps[i].fromGps) return true
         return false
       }
-      // A checkpoint's name in the list: Start (Start/Lap on a circuit), then
-      // CP n
+      // A checkpoint's name in the list: Start, then CP n (a circuit's Lap row,
+      // back at the start, is drawn after them)
       scope.checkpointLabel = function (i) {
-        if (i === 0) return scope.form.circuit ? 'Start/Lap' : 'Start'
+        if (i === 0) return 'Start'
         return 'CP ' + i
       }
       // Roughly how far along the route checkpoint i is, in m: the straight
@@ -104,6 +114,12 @@ angular.module('beamng.apps')
         var total = 0
         for (var k = 1; k <= i; k++) total += legMetres(cps[k - 1], cps[k])
         return total
+      }
+      // a circuit's lap: round all the checkpoints and back to the start
+      scope.lapDistance = function () {
+        var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
+        if (cps.length < 2) return null
+        return scope.routeDistance(cps.length - 1) + legMetres(cps[cps.length - 1], cps[0])
       }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {

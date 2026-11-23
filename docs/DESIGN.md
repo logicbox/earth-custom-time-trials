@@ -172,7 +172,8 @@ fainter one for the checkpoint after it (section 6.5).
    - **Add from GPS** (a GPS icon): a checkpoint at the GPS position
      currently set on the BeamNG.Earth world map (M key), so checkpoints can
      be placed without driving there. It's greyed out until a destination is
-     set (the extension tells the app when one is set or cleared).
+     set, and again after adding it, until a new one is set (or that
+     checkpoint is removed); the extension tells the app when that changes.
 
    The first checkpoint is the start. It can only be added from the car (the
    **Add from GPS** button stays disabled until there is one), because its
@@ -182,14 +183,16 @@ fainter one for the checkpoint after it (section 6.5).
    `beamng.log`.
 
    The checkpoints so far are listed, each in its own light lozenge: its name
-   (**Start**, then **CP n**; on a circuit the start reads **Start/Lap**),
+   (**Start**, then **CP n**),
    its position, roughly how far along the route it is (the straight lines
    from the start through each checkpoint added up, shown like ~1.5km:
    always in km or mi to 0.1 by the player's units; shown only, not saved),
    an icon for "No height yet" (an up-down arrow over a dashed
    line) on a GPS checkpoint still waiting for its altitude, and a small red
    **×** that removes it straight away (no confirmation for now); the ones
-   after it are renumbered. The start can only be removed once it's the
+   after it are renumbered. On a circuit the list ends with a **Lap** row:
+   the start again, with the distance round the whole lap, and no ×. When a
+   checkpoint is added the list scrolls to the end, so the new one shows. The start can only be removed once it's the
    only one, since the next checkpoint would become a start without a
    heading. Once a checkpoint has been added from the GPS, a yellow line
    under the intro says "GPS routes need test driving to get terrain

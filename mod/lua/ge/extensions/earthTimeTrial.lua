@@ -35,7 +35,7 @@ local st = {
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
-  gpsSetShown = nil,   -- making a route: whether the app was last told a GPS destination is set
+  gpsSetShown = nil,   -- making a route: whether the app was last told Add from GPS can be pressed
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
@@ -159,6 +159,14 @@ local function currentTab()
   return nil
 end
 
+-- Can Add from GPS be pressed? A destination is set on the world map, and it
+-- isn't one already added (until a new one is set).
+local function gpsAddable()
+  local gps = geo.gps()
+  if not gps or not gps.lat or not st.recorder then return false end
+  return not st.recorder:hasGpsPoint(gps)
+end
+
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab() }
   -- the settings dialog (route list only): the unsaved values are kept here,
@@ -167,10 +175,9 @@ local function buildState()
     s.settings = { open = true, draft = st.settingsDraft, saved = settings.all() }
   end
   if st.mode == 'recording' and st.recorder then
-    local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    canCircuit = st.recorder:canCircuit(),
-                   gpsSet = (gps and gps.lat) and true or false }   -- Add from GPS needs a destination
+                   gpsSet = gpsAddable() }   -- Add from GPS needs a new destination
     st.gpsSetShown = s.recorder.gpsSet
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
@@ -834,13 +841,12 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
       local carPos = carState(veh)
       renderer.drawRecorder(frames, carPos)
     end
-    -- Add from GPS is greyed out without a destination: tell the app when one
-    -- is set or cleared on the world map
+    -- Add from GPS is greyed out without a new destination: tell the app when
+    -- one is set, changed or cleared on the world map
     st.uiTimer = st.uiTimer + dtReal
     if st.uiTimer >= UI_INTERVAL then
       st.uiTimer = 0
-      local gps = geo.gps()
-      local set = (gps and gps.lat) and true or false
+      local set = gpsAddable()
       if set ~= st.gpsSetShown then
         st.gpsSetShown = set
         pushState()
