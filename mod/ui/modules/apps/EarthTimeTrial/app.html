@@ -28,12 +28,14 @@
     .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
        styles, or none, may otherwise hide it) */
-    .ett .ett-body::-webkit-scrollbar, .ett .ett-rows::-webkit-scrollbar { width: 6px; }
-    .ett .ett-body::-webkit-scrollbar-track, .ett .ett-rows::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 3px; }
-    .ett .ett-body::-webkit-scrollbar-thumb, .ett .ett-rows::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 3px; }
-    .ett .ett-body::-webkit-scrollbar-thumb:hover, .ett .ett-rows::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.55); }
+    .ett .ett-body::-webkit-scrollbar, .ett .ett-rows::-webkit-scrollbar, .ett ul.cps::-webkit-scrollbar { width: 6px; }
+    .ett .ett-body::-webkit-scrollbar-track, .ett .ett-rows::-webkit-scrollbar-track, .ett ul.cps::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 3px; }
+    .ett .ett-body::-webkit-scrollbar-thumb, .ett .ett-rows::-webkit-scrollbar-thumb, .ett ul.cps::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 3px; }
+    .ett .ett-body::-webkit-scrollbar-thumb:hover, .ett .ett-rows::-webkit-scrollbar-thumb:hover, .ett ul.cps::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.55); }
     .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
+    .ett .ett-body.create > * { flex: none; }
+    .ett .ett-body.create > ul.cps { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding-right: 4px; margin-bottom: 0; }
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
                      padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
     .ett .ett-foot button { margin: 0 0 0 4px; }
@@ -78,6 +80,8 @@
     .ett ul.cps button.remove { flex: none; margin: 0 0 0 auto; padding: 2px 4px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
     .ett ul.cps .noremove { flex: none; width: 22px; }   /* the Lap row: room where the X would be */
+    /* the Lap row isn't a checkpoint the player added: faded */
+    .ett ul.cps li.lap { opacity: 0.45; background: rgba(255, 255, 255, 0.04); }
     .ett ul.cps .noheight { flex: none; width: 16px; line-height: 0; }   /* kept on every row, so the columns line up */
     .ett button.withicon svg { vertical-align: -2px; margin-right: 5px; }
     .ett td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -177,7 +181,8 @@
   <div class="ett-mode" ng-if="s.mode === 'recording'">
     <div class="ett-mode">
       <h3>Create Route</h3>
-      <div class="ett-body">
+      <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->
+      <div class="ett-body ett-col create">
       <div class="muted" style="margin-bottom: 8px">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
       <!-- GPS points are placed from the map, not driven: ask for a test run -->
       <div class="msg" style="margin: -4px 0 8px" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</div>
@@ -226,7 +231,7 @@
           <span class="noremove"></span>
         </li>
       </ul>
-      <div style="margin-top: 8px">
+      <div style="margin-top: 4px">
         <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
       </div>
       <div style="margin-top: 4px">

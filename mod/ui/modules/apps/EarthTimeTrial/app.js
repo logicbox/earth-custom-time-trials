@@ -36,13 +36,13 @@ angular.module('beamng.apps')
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
           }
-          // a checkpoint added: scroll the list to the end, so the new one shows
+          // a checkpoint added: scroll the checkpoint list to the end, so the new one shows
           var count = (scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.checkpoints)
             ? scope.s.recorder.checkpoints.length : 0
           if (count > (scope.cpCount || 0)) {
             setTimeout(function () {
-              var body = element[0].querySelector('.ett-mode .ett-body')
-              if (body) body.scrollTop = body.scrollHeight
+              var list = element[0].querySelector('.ett-mode ul.cps')
+              if (list) list.scrollTop = list.scrollHeight
             }, 0)
           }
           scope.cpCount = count

@@ -191,8 +191,11 @@ fainter one for the checkpoint after it (section 6.5).
    line) on a GPS checkpoint still waiting for its altitude, and a small red
    **×** that removes it straight away (no confirmation for now); the ones
    after it are renumbered. On a circuit the list ends with a **Lap** row:
-   the start again, with the distance round the whole lap, and no ×. When a
-   checkpoint is added the list scrolls to the end, so the new one shows. The start can only be removed once it's the
+   the start again, with the distance round the whole lap, and no ×,
+   faded so it doesn't look like a checkpoint the player added. Only the
+   list scrolls (the intro, the add buttons, the name and the circuit box
+   stay in view), and when a checkpoint is added it scrolls to the end, so
+   the new one shows. The start can only be removed once it's the
    only one, since the next checkpoint would become a start without a
    heading. Once a checkpoint has been added from the GPS, a yellow line
    under the intro says "GPS routes need test driving to get terrain
