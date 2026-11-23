@@ -35,6 +35,7 @@ local st = {
   pendingTeleport = false,
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
+  gpsSetShown = nil,   -- making a route: whether the app was last told a GPS destination is set
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
@@ -166,7 +167,11 @@ local function buildState()
     s.settings = { open = true, draft = st.settingsDraft, saved = settings.all() }
   end
   if st.mode == 'recording' and st.recorder then
-    s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form }
+    local gps = geo.gps()
+    s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
+                   canCircuit = st.recorder:canCircuit(),
+                   gpsSet = (gps and gps.lat) and true or false }   -- Add from GPS needs a destination
+    st.gpsSetShown = s.recorder.gpsSet
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
@@ -378,10 +383,16 @@ function M.addCheckpointFromGps()
   return g
 end
 
-function M.undoCheckpoint()
+-- The red X on a checkpoint in the list: remove it (no confirmation for
+-- now); the ones after it are renumbered. A circuit that no longer has
+-- enough checkpoints goes back to a sprint.
+function M.removeCheckpoint(i)
   if st.mode ~= 'recording' then return end
-  st.recorder:undo()
-  st.message = nil
+  local ok, err = st.recorder:remove(i)
+  st.message = (not ok and err) or nil
+  if st.recorder.form and st.recorder.form.circuit and not st.recorder:canCircuit() then
+    st.recorder.form.circuit = false
+  end
   pushState()
 end
 
@@ -822,6 +833,18 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
       end
       local carPos = carState(veh)
       renderer.drawRecorder(frames, carPos)
+    end
+    -- Add from GPS is greyed out without a destination: tell the app when one
+    -- is set or cleared on the world map
+    st.uiTimer = st.uiTimer + dtReal
+    if st.uiTimer >= UI_INTERVAL then
+      st.uiTimer = 0
+      local gps = geo.gps()
+      local set = (gps and gps.lat) and true or false
+      if set ~= st.gpsSetShown then
+        st.gpsSetShown = set
+        pushState()
+      end
     end
     return
   end

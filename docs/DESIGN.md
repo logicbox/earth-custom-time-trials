@@ -160,13 +160,14 @@ fainter one for the checkpoint after it (section 6.5).
 ### 4.2 Making a route
 
 1. Press the **+** in the app's header.
-2. The app's panel holds the route creation UI. Add checkpoints
-   with either button:
-   - **Add from car**: a checkpoint at the car's current position, with the
-     car's heading.
-   - **Add from GPS**: a checkpoint at the GPS position currently set on the
-     BeamNG.Earth world map (M key), so checkpoints can be placed without driving
-     there.
+2. The app's panel, **Create Route**, holds the route creation UI. Add
+   checkpoints with either button:
+   - **Add from car** (a car icon): a checkpoint at the car's current
+     position, with the car's heading.
+   - **Add from GPS** (a GPS icon): a checkpoint at the GPS position
+     currently set on the BeamNG.Earth world map (M key), so checkpoints can
+     be placed without driving there. It's greyed out until a destination is
+     set (the extension tells the app when one is set or cleared).
 
    The first checkpoint is the start. It can only be added from the car (the
    **Add from GPS** button stays disabled until there is one), because its
@@ -174,15 +175,29 @@ fainter one for the checkpoint after it (section 6.5).
    Checkpoints added from the car later store the car's heading too, but it
    isn't used or shown; GPS checkpoints get 0. Each heading saved is logged to
    `beamng.log`.
+
+   The checkpoints so far are listed, each in its own light lozenge: its name
+   (**Start**, **Checkpoint n**, and for a sprint the last one, from the
+   second on, **Finish**; on a circuit the start reads **Start/Lap**), its
+   position, an icon for "No height yet" (an up-down arrow over a dashed
+   line) on a GPS checkpoint still waiting for its altitude, and a small red
+   **×** that removes it straight away (no confirmation for now); the ones
+   after it are renumbered. The start can only be removed once it's the
+   only one, since the next checkpoint would become a start without a
+   heading. Once a checkpoint has been added from the GPS, a yellow line
+   under the intro says "GPS routes need test driving to get terrain
+   height".
 3. Name the route and press **Save**.
    - By default the route is a sprint, and the last checkpoint is the finish.
    - Tick **Make a circuit** and the start doubles as the finish line. A
      circuit is for hot lapping: there's no lap count; you lap until you
-     press **Stop**.
+     press **Stop**. A circuit needs at least three checkpoints, the start
+     included (`recorder.CIRCUIT_MIN`): until then the box is disabled, and
+     removing a checkpoint below that makes the route a sprint again.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
 lanes. The width is stored per checkpoint, but for now the route creation UI
-doesn't offer a way to change it. Undo removes the last checkpoint.
+doesn't offer a way to change it.
 
 Checkpoints have no direction: they count from whichever way the car arrives.
 
@@ -717,7 +732,7 @@ game's `mods` folder for quick testing.
 ## 9. Milestones
 
 **M1: First working version.** The whole core loop, playable end to end:
-- route creation in the app's panel with **Add from car** and **Add from GPS**, undo,
+- route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
 - route list sorted by distance, with Drive, Edit and Delete (Edit and Delete still to do)

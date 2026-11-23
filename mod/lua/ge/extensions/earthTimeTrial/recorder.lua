@@ -1,4 +1,4 @@
--- recorder: turns the route creation overlay's button presses into checkpoints.
+-- recorder: turns the route creation panel's button presses into checkpoints.
 -- Pure Lua: the pose and GPS readings are passed in.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
@@ -7,6 +7,7 @@ local M = {}
 
 M.DEFAULT_WIDTH = checkpointDetector.DEFAULT_WIDTH  -- cylinder diameter, m
 M.MIN_WIDTH, M.MAX_WIDTH = 3, 60
+M.CIRCUIT_MIN = 3   -- checkpoints, the start included, before a route can be a circuit
 
 local Recorder = {}
 Recorder.__index = Recorder
@@ -54,13 +55,25 @@ function Recorder:addFromGps(gps)
     needsAlt = true,
     width = self.defaultWidth,
     heading = 0,   -- a GPS point has no direction (and only the start's is used)
+    fromGps = true,   -- for the app's warning to test drive the route (not saved)
   }
   self.checkpoints[#self.checkpoints + 1] = g
   return g
 end
 
-function Recorder:undo()
-  return table.remove(self.checkpoints)
+-- Remove checkpoint i; the ones after it move up (and are renumbered). The
+-- start can only go when it's the only one: the next checkpoint would become
+-- the start without a heading (a GPS point has none).
+function Recorder:remove(i)
+  if type(i) ~= 'number' or not self.checkpoints[i] then return nil end
+  if i == 1 and #self.checkpoints > 1 then return nil, 'The start can only be removed last' end
+  return table.remove(self.checkpoints, i)
+end
+
+-- Can the route be made a circuit yet? It needs CIRCUIT_MIN checkpoints, the
+-- start included, to go round.
+function Recorder:canCircuit()
+  return #self.checkpoints >= M.CIRCUIT_MIN
 end
 
 function Recorder:setWidth(i, w)
@@ -78,6 +91,9 @@ function Recorder:build(opts)
   if name == '' then return nil, 'Give the route a name' end
   if #self.checkpoints < 2 then return nil, 'A route needs at least two checkpoints' end
   local circuit = opts.circuit and true or false
+  if circuit and not self:canCircuit() then
+    return nil, 'A circuit needs at least ' .. M.CIRCUIT_MIN .. ' checkpoints'
+  end
   local checkpoints = {}
   for i, g in ipairs(self.checkpoints) do
     checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading or 0, width = g.width,

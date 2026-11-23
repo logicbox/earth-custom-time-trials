@@ -36,6 +36,10 @@ angular.module('beamng.apps')
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
             scope.formSynced = true
           }
+          // too few checkpoints for a circuit (one was removed): back to a sprint
+          if (scope.s.mode === 'recording' && scope.s.recorder && !scope.s.recorder.canCircuit) {
+            scope.form.circuit = false
+          }
           // the settings dialog: take its unsaved values once per opening
           if (!(scope.s.settings && scope.s.settings.open)) {
             scope.settingsSynced = false
@@ -72,7 +76,19 @@ angular.module('beamng.apps')
       scope.cancelRecording = function () { call('cancelRecording') }
       scope.addFromCar = function () { call('addCheckpointFromCar') }
       scope.addFromGps = function () { call('addCheckpointFromGps') }
-      scope.undo = function () { call('undoCheckpoint') }
+      scope.removeCheckpoint = function (i) { call('removeCheckpoint', i + 1) }
+      scope.hasGpsCheckpoint = function () {
+        var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
+        for (var i = 0; i < cps.length; i++) if (cps[i].fromGps) return true
+        return false
+      }
+      // A checkpoint's name in the list: Start (Start/Lap on a circuit),
+      // Checkpoint n, and a sprint's last one (from the second on) Finish
+      scope.checkpointLabel = function (i, count) {
+        if (i === 0) return scope.form.circuit ? 'Start/Lap' : 'Start'
+        if (!scope.form.circuit && i === count - 1) return 'Finish'
+        return 'Checkpoint ' + i
+      }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {
         call('saveRoute', scope.form.name, !!scope.form.circuit)
