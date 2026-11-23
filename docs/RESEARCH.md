@@ -152,6 +152,25 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[source]** `drawTextAdvanced(pos, String(text), ColorF, true, false,
   ColorI)` draws a label.
 
+### Fonts
+
+- **[source]** The game's older UI page (where AngularJS apps like ours run,
+  `entrypoints/main/main.css`) registers these with `@font-face`: Open Sans
+  (and Bold, Extrabold), Squada One, Digital (`Segment7Standard.otf`, a
+  seven-segment stopwatch font), Roboto (Bold, Condensed), Play (Bold), News
+  Cycle (Bold), Overpass and Noto Sans (several weights, plus JP, KR, SC,
+  TC), and one monospaced font: **Noto Sans Mono**
+  (`/ui/common/NotoSans/NotoSansMono-VariableFont_wdth,wght.ttf`, weights
+  100 to 950, widths 75% to 125%). We tried it, at weight 900, for the big
+  timer; Digital (`/ui/common/Segment7Standard.otf`) is used there instead.
+- **[source]** Roboto Mono ships too (`/ui/common/RobotoMono-*.ttf`, Thin to
+  Bold with italics) but isn't registered: an app would need its own
+  `@font-face`. Overpass Mono is registered only by the newer Vue UI
+  (`--fnt-mono: "Overpass Mono", "Noto Sans Mono"`), from its build output,
+  which may move between versions.
+- **[source]** The generic `monospace` falls back to the player's system
+  font (Consolas or Courier New on Windows), so it may not match the game.
+
 ### Sounds
 
 - **[source]** `Engine.Audio.playOnce('AudioGui', 'event:UI_CountdownGo')`

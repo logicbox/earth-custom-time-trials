@@ -104,7 +104,12 @@ A UI app with:
 
 - the main time, large and right aligned (tenths only, cut off rather than
   rounded, to keep the updates light; the list below shows milliseconds): for
-  a sprint the time since GO, for a circuit the current lap's time
+  a sprint the time since GO, for a circuit the current lap's time. It's in
+  the game's own seven-segment font, Digital, like a stopwatch, spaced out a
+  little and as big as still fits a 10-hour time (602:05.9) on one line at
+  the app's default width (68 px). Its colon and point are drawn as small
+  squares (inline SVG), slanted like the font's segments (Digital's own
+  colon is a bar and its point cramped)
 - times are shown short, with no leading zeros except one before the point
   under a second: 1:10.343, 1:05.300, 12.345, 1.233, 0.999 (the big timer the
   same in tenths: 1:10.3, 1.2, 0.9); time columns are right aligned with

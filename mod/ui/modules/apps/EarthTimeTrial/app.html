@@ -88,7 +88,14 @@
     .ett button.withicon svg { vertical-align: -2px; margin-right: 5px; }
     .ett td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     /* the big timer right aligned, so it doesn't shift as it grows (9.9 -> 10.0) */
-    .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums; }
+    .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums;
+                     /* the game's seven-segment font, like a stopwatch (its UI registers it),
+                        spaced out a little */
+                     font-family: Digital, monospace; letter-spacing: 0.03em;
+                     /* as big as fits a 10-hour time (602:05.9) on one line in the default width */
+                     font-size: 68px; }
+    .ett .big.time svg.sep { height: 0.75em; width: auto; fill: currentColor; vertical-align: baseline;
+                             margin: 0 0.02em; overflow: visible; }
     /* the checkpoint / sector log fills the space left and scrolls back */
     .ett .ett-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
     .ett .ett-rows table { font-family: sans-serif; }
@@ -307,7 +314,14 @@
 
     <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
          style="flex: 1; min-height: 0; display: flex; flex-direction: column">
-      <div class="big time">{{ fmtTenths(s.run.time) }}</div>
+      <!-- digits in the seven-segment font; the colon and point drawn as small
+           squares slanted like its segments (about 6 degrees) (Digital's colon is a bar, its point
+           cramped). The squares' box is the digits' height, sitting on the baseline. -->
+      <div class="big time"><span ng-repeat="p in timeParts(s.run.time) track by $index"
+           ><span ng-if="!p.sep">{{ p.t }}</span><svg ng-if="p.t === ':'" class="sep" viewBox="0 0 23 75"
+           aria-label=":"><polygon points="4.5,61 15.5,61 16.6,50 5.6,50"/><polygon points="7.8,29 18.8,29 20,18 9,18"/></svg
+           ><svg ng-if="p.t === '.'" class="sep" viewBox="0 0 20 75" aria-label="."><polygon points="3,75 14,75 15.2,64 4.2,64"/></svg
+           ></span></div>
       <!-- Running: passed checkpoints (sprint: split since GO, delta on the best
            run) or sectors (circuit, hot lapping: sector time, lap time so far,
            delta of that on the best at the same point in any earlier lap this

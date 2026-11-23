@@ -356,6 +356,19 @@ angular.module('beamng.apps')
         return shortTime(Math.floor(Math.abs(t) * 10 + 1e-6), 10, 1, t < 0)
       }
 
+      // The big timer split into runs of digits and the separators between
+      // them (':' and '.'), which are drawn in another font
+      scope.timeParts = function (t) {
+        var str = scope.fmtTenths(t)
+        if (str === scope.lastTimeStr) return scope.lastTimeParts   // the same object while it's unchanged
+        var parts = []
+        str.split(/([:.])/).forEach(function (piece) {
+          if (piece !== '') parts.push({ t: piece, sep: piece === ':' || piece === '.' })
+        })
+        scope.lastTimeStr = str
+        scope.lastTimeParts = parts
+        return parts
+      }
       scope.fmtDelta = function (d) {
         if (d === undefined || d === null) return ''
         return (d < 0 ? '-' : '+') + Math.abs(d).toFixed(3)
