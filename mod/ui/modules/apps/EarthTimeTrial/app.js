@@ -51,6 +51,17 @@ angular.module('beamng.apps')
       })
 
       // Commands
+      // The header's tabs: 'new', 'routes', 'settings'. Pressing the open one
+      // closes it (the extension keeps which is open).
+      scope.toggleTab = function (tab) {
+        if (tab === 'new' && scope.s.tab !== 'new') {
+          scope.form = { name: '', circuit: false }
+          scope.formSynced = true
+        }
+        if (tab === 'settings') scope.settingsSynced = false
+        call('toggleTab', tab)
+      }
+      scope.tabsOff = function () { return scope.s.mode !== 'idle' && scope.s.mode !== 'recording' }
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false }
         scope.formSynced = true

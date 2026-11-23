@@ -44,6 +44,7 @@ local st = {
   checkTimer = 0,
   altTimer = 0,
   routeCache = nil,    -- list from routeStore, refreshed on demand
+  routesOpen = false,  -- the route list is showing (the folder tab)
 }
 
 local function logm(level, msg)
@@ -147,8 +148,18 @@ local function checkpointDistanceInfo(lat, lon)
   return { distance = d, bearing = b, compass = geo.compass(b) }
 end
 
+-- Which of the header's tabs is open: 'new' (making a route), 'settings',
+-- 'routes' (the list), or nil (just the header). None with a route loaded.
+local function currentTab()
+  if st.mode == 'recording' then return 'new' end
+  if st.mode ~= 'idle' then return nil end
+  if st.settingsDraft then return 'settings' end
+  if st.routesOpen then return 'routes' end
+  return nil
+end
+
 local function buildState()
-  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod }
+  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab() }
   -- the settings dialog (route list only): the unsaved values are kept here,
   -- not only in the app, which the game can recreate (menus, the map)
   if st.settingsDraft and st.mode == 'idle' then
@@ -258,11 +269,39 @@ end
 
 -- Route creation -----------------------------------------------------------
 
+-- The header's tabs ---------------------------------------------------------------
+-- The + (a new route), folder (the route list) and gear (settings) buttons
+-- work like tabs: pressing one opens it in the app's panel, closing whichever
+-- was open; pressing it again closes it, leaving just the header. Not while a
+-- route is loaded. (Leaving a route being made, or unsaved settings, just
+-- drops them for now.)
+function M.toggleTab(tab)
+  if not guard() or st.mode == 'run' then return end
+  local was = currentTab()
+  if st.mode == 'recording' then
+    st.recorder = nil
+    st.mode = 'idle'
+  end
+  st.settingsDraft = nil
+  st.routesOpen = false
+  st.message = nil
+  if tab ~= was then
+    if tab == 'new' then return M.newRoute() end
+    if tab == 'settings' then st.settingsDraft = settings.all() end
+    if tab == 'routes' then
+      st.routesOpen = true
+      pushRoutes()
+    end
+  end
+  pushState()
+end
+
 -- The settings dialog ---------------------------------------------------------------
 
 function M.openSettings()
   if st.mode ~= 'idle' then return end
   st.settingsDraft = settings.all()
+  st.routesOpen = false
   pushState()
 end
 
@@ -290,6 +329,7 @@ end
 function M.newRoute()
   if not guard() then return end
   st.settingsDraft = nil
+  st.routesOpen = false
   st.session, st.route = nil, nil
   st.recorder = recorderMod.new()
   -- the name and circuit box as typed: kept here, not only in the UI app,
@@ -371,6 +411,7 @@ function M.saveRoute(name, circuit)
   notify('Route saved: ' .. route.name)
   st.recorder = nil
   st.mode = 'idle'
+  st.routesOpen = true   -- show it in the list
   pushState()
   pushRoutes()
 end
@@ -558,6 +599,7 @@ function M.closeRoute()
   syncFreeze()
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
+  st.routesOpen = true   -- back to the list it was loaded from
   st.message = nil
   pushState()
   pushRoutes()

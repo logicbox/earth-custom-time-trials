@@ -132,11 +132,18 @@ A UI app with:
   looking at stay put
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - a header bar, always there, above the rest of the app: the add-on's title
-  and version on the left; on the right a green **+** (a new route), a
-  folder button (no function yet) and a gear button that opens the settings
-  (section 7). It's styled like the rest of the app, with an orange outline
-  and slightly rounder corners. With a route loaded or being made, its
-  buttons are dimmed and disabled
+  and version on the left; on the right a **+** (a new route, section 4.2),
+  a folder button (the route list) and a gear button (the settings, section
+  7). It's styled like the rest of the app, with an orange outline and
+  slightly rounder corners. Its buttons work like tabs: pressing one opens
+  it in the app's panel below, closing whichever was open, and shows it
+  brighter grey; pressing it again closes it. When the app first loads only
+  the header shows. With a route loaded the buttons are dimmed and disabled,
+  and the panel shows the route. Cancel or Close in a panel leaves just the
+  header; saving a new route, or closing a loaded one, shows the route list.
+  Which tab is open is kept in the extension, so it survives the game
+  recreating the app. (Leaving a route being made or unsaved settings by
+  switching tabs drops them, for now.)
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (Start, Stop, Restart, Save) on the left; Close route,
   Cancel and Abort on the right
@@ -147,8 +154,8 @@ fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
-1. Press the green **+** in the app's header.
-2. An overlay centred on the screen holds the route creation UI. Add checkpoints
+1. Press the **+** in the app's header.
+2. The app's panel holds the route creation UI. Add checkpoints
    with either button:
    - **Add from car**: a checkpoint at the car's current position, with the
      car's heading.
@@ -646,7 +653,7 @@ to do next.
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
 fall back to the defaults). The gear button in the app's header opens a
-settings dialog, centred on the screen like the one for making a route:
+settings dialog in the app's panel, like the one for making a route:
 
 - **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
 
@@ -705,7 +712,7 @@ game's `mods` folder for quick testing.
 ## 9. Milestones
 
 **M1: First working version.** The whole core loop, playable end to end:
-- route creation overlay with **Add from car** and **Add from GPS**, undo,
+- route creation in the app's panel with **Add from car** and **Add from GPS**, undo,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
 - route list sorted by distance, with load, rename and delete

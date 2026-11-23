@@ -12,12 +12,10 @@
     .ett .ett-head .title { font-size: 14px; font-weight: 600; }
     .ett .ett-head .spacer { flex: 1; }
     .ett .ett-head button { margin: 0; }
-    .ett button.add { background: #2f8f46; border-color: #4cd964; }
-    .ett button.add:hover { background: #38a853; }
-    /* with a route loaded (or being made) the header's buttons are dimmed */
+    /* the header's buttons are tabs: the open one brighter; with a route
+       loaded they're dimmed */
+    .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; border-color: #8a96a6; }
     .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; }
-    .ett .ett-head button.add:disabled, .ett .ett-head button.add:disabled:hover {
-           background: #2f8f46; border-color: #4cd964; }
     .ett .ett-panel { flex: 1; min-height: 0; box-sizing: border-box; padding: 8px 10px; overflow: hidden;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
@@ -50,6 +48,9 @@
     .ett .behind { color: #ff5a4f; }
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
+    /* the checkpoints placed so far: one line each, to fit the app's width */
+    .ett table.cps { font-family: sans-serif; font-size: 12px; margin-top: 4px; }
+    .ett table.cps td { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ett td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     /* the big timer right aligned, so it doesn't shift as it grows (9.9 -> 10.0) */
     .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums; }
@@ -65,10 +66,6 @@
     .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
-    .ett-overlay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
-                   max-height: 80vh; display: flex; flex-direction: column; background: rgba(20, 22, 26, 0.95);
-                   color: #eee; padding: 14px 16px; border-radius: 6px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
-                   z-index: 1000; font-family: sans-serif; font-size: 13px; box-sizing: border-box; }
   </style>
 
   <!-- The header: always there, above the panel -->
@@ -76,22 +73,26 @@
     <span class="title">Earth Time Trial</span>
     <span class="muted">{{ s.version }}</span>
     <span class="spacer"></span>
-    <button class="icon add" ng-click="newRoute()" ng-disabled="s.mode !== 'idle'" title="New route" aria-label="New route">
+    <button class="icon" ng-class="{ active: s.tab === 'new' }" ng-click="toggleTab('new')" ng-disabled="tabsOff()"
+            title="New route" aria-label="New route">
       <!-- a plus, drawn thick -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <!-- no function yet -->
-    <button class="icon" ng-disabled="s.mode !== 'idle'" title="Folder" aria-label="Folder">
+    <button class="icon" ng-class="{ active: s.tab === 'routes' }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
+            title="Routes" aria-label="Routes">
       <!-- a folder (Material Icons "folder", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
     </button>
-    <button class="icon" ng-click="openSettings()" ng-disabled="s.mode !== 'idle'" title="Settings" aria-label="Settings">
+    <button class="icon" ng-class="{ active: s.tab === 'settings' }" ng-click="toggleTab('settings')" ng-disabled="tabsOff()"
+            title="Settings" aria-label="Settings">
       <!-- a gear (Material Icons "settings", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
     </button>
   </div>
 
-  <div class="ett-panel">
+  <!-- The panel: the open tab, or the loaded route. On first load there's
+       none, just the header. -->
+  <div class="ett-panel" ng-if="s.tab || s.mode === 'run' || s.mode === 'unavailable'">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
@@ -99,7 +100,7 @@
   </div>
 
   <!-- Route list -->
-  <div class="ett-mode" ng-if="s.mode === 'idle'">
+  <div class="ett-mode" ng-if="s.tab === 'routes'">
     <h3>Routes</h3>
     <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
@@ -131,25 +132,24 @@
       </li>
     </ul>
     </div>
-    <!-- Settings: a dialog centred on the screen, like making a route -->
-    <div class="ett-overlay" ng-if="s.settings && s.settings.open">
-      <h3>Settings</h3>
-      <div class="ett-body">
-        <label><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
-                      ng-change="settingChanged('gpsToNextCheckpoint')"> Add GPS for next checkpoint</label>
-      </div>
-      <div class="ett-foot">
-        <span class="left"><button class="primary" ng-click="saveSettings()" ng-disabled="!settingsDirty()">Save</button></span>
-        <span><button ng-click="closeSettings()">Close</button></span>
-      </div>
+  </div>
+
+  <!-- Settings: in place of the route list -->
+  <div class="ett-mode" ng-if="s.tab === 'settings'">
+    <h3>Settings</h3>
+    <div class="ett-body">
+      <label><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
+                    ng-change="settingChanged('gpsToNextCheckpoint')"> Add GPS for next checkpoint</label>
+    </div>
+    <div class="ett-foot">
+      <span class="left"><button class="primary" ng-click="saveSettings()" ng-disabled="!settingsDirty()">Save</button></span>
+      <span><button ng-click="closeSettings()">Close</button></span>
     </div>
   </div>
 
-  <!-- Making a route: overlay centred on the screen -->
-  <div ng-if="s.mode === 'recording'">
-    <h3>Making a route</h3>
-    <div class="muted">{{ s.recorder.checkpoints.length }} checkpoints placed</div>
-    <div class="ett-overlay">
+  <!-- Making a route -->
+  <div class="ett-mode" ng-if="s.mode === 'recording'">
+    <div class="ett-mode">
       <h3>New route</h3>
       <div class="ett-body">
       <div class="muted">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
@@ -160,7 +160,7 @@
         <button ng-click="undo()" ng-disabled="!s.recorder.checkpoints.length">Undo</button>
       </div>
       <div class="msg" ng-if="s.message">{{ s.message }}</div>
-      <table ng-if="s.recorder.checkpoints.length">
+      <table class="cps" ng-if="s.recorder.checkpoints.length">
         <tr ng-repeat="g in s.recorder.checkpoints track by $index">
           <td>{{ $index === 0 ? 'Start' : ('Checkpoint ' + $index) }}</td>
           <td>{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</td>
