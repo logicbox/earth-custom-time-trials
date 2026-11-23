@@ -224,6 +224,7 @@ angular.module('beamng.apps')
         call('saveRoute', scope.form.name, !!scope.form.circuit)
       }
       scope.load = function (r) { call('loadRoute', r.id) }
+      scope.setRunExpanded = function (on) { call('setRunExpanded', !!on) }
       // Edit Route: the route's name and type come from the extension with it
       scope.editRoute = function (r) {
         scope.formSynced = false

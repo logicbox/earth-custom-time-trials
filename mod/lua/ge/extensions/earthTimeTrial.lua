@@ -49,6 +49,7 @@ local st = {
   altTimer = 0,
   routeCache = nil,    -- list from routeStore, refreshed on demand
   routesOpen = false,  -- the route list is showing (the folder tab)
+  runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
 }
 
 local function logm(level, msg)
@@ -177,7 +178,8 @@ local function gpsKey()
 end
 
 local function buildState()
-  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab() }
+  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
+              runExpanded = st.runExpanded }
   -- the settings dialog (route list only): the unsaved values are kept here,
   -- not only in the app, which the game can recreate (menus, the map)
   if st.settingsDraft and st.mode == 'idle' then
@@ -293,6 +295,14 @@ function M.requestRoutes()
 end
 
 -- Route creation -----------------------------------------------------------
+
+-- A loaded route's panel: the detailed timing (the checkpoint / sector rows)
+-- shown or folded away (the double chevron). Kept here, so it stays as the
+-- player left it when the game recreates the app.
+function M.setRunExpanded(on)
+  st.runExpanded = on and true or false
+  pushState()
+end
 
 -- The header's tabs ---------------------------------------------------------------
 -- The + (a new route), folder (the route list) and gear (settings) buttons
@@ -910,6 +920,7 @@ end
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
+      st.runExpanded = true   -- show the result
       onFinished()
       clearRunGps()
     elseif e.event == 'split' then

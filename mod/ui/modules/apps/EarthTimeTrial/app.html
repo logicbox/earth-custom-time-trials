@@ -26,6 +26,10 @@
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    /* a loaded route, folded: just the timer, no min height */
+    .ett .ett-panel.collapsed { min-height: 0; }
+    .ett button.fold svg { transition: transform 0.15s; }
+    .ett button.fold svg.up { transform: rotate(180deg); }
     /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
        styles, or none, may otherwise hide it) */
     .ett .ett-body::-webkit-scrollbar, .ett .ett-rows::-webkit-scrollbar, .ett ul.cps::-webkit-scrollbar { width: 6px; }
@@ -88,6 +92,11 @@
     .ett button.withicon svg { vertical-align: -2px; margin-right: 5px; }
     .ett td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     /* the big timer right aligned, so it doesn't shift as it grows (9.9 -> 10.0) */
+    /* Digital leaves ~0.2em empty below its digits (no descenders): the box's
+       bottom is pulled up by that, less what's added on top, so the timer sits
+       evenly between the title and what follows */
+    .ett .timer-box { flex: none; padding: 4px 0 0; margin-bottom: -6px; }
+    .ett .timer-box .big { margin: 0; line-height: 1; }
     .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums;
                      /* the game's seven-segment font, like a stopwatch (its UI registers it),
                         spaced out a little */
@@ -158,7 +167,8 @@
 
   <!-- The panel: the open tab, or the loaded route. On first load there's
        none, just the header. -->
-  <div class="ett-panel" ng-if="s.tab || s.mode === 'run' || s.mode === 'unavailable'">
+  <div class="ett-panel" ng-if="s.tab || s.mode === 'run' || s.mode === 'unavailable'"
+       ng-class="{ collapsed: s.mode === 'run' && !s.runExpanded }">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
@@ -317,11 +327,14 @@
       <!-- digits in the seven-segment font; the colon and point drawn as small
            squares slanted like its segments (about 6 degrees) (Digital's colon is a bar, its point
            cramped). The squares' box is the digits' height, sitting on the baseline. -->
+      <!-- the timer's box: later it can hold a checkpoint delta in place of the time -->
+      <div class="timer-box">
       <div class="big time"><span ng-repeat="p in timeParts(s.run.time) track by $index"
            ><span ng-if="!p.sep">{{ p.t }}</span><svg ng-if="p.t === ':'" class="sep" viewBox="0 0 23 75"
            aria-label=":"><polygon points="4.5,61 15.5,61 16.6,50 5.6,50"/><polygon points="7.8,29 18.8,29 20,18 9,18"/></svg
            ><svg ng-if="p.t === '.'" class="sep" viewBox="0 0 20 75" aria-label="."><polygon points="3,75 14,75 15.2,64 4.2,64"/></svg
            ></span></div>
+      </div>
       <!-- Running: passed checkpoints (sprint: split since GO, delta on the best
            run) or sectors (circuit, hot lapping: sector time, lap time so far,
            delta of that on the best at the same point in any earlier lap this
@@ -329,7 +342,7 @@
            Finished sprint: the same rows, the final checkpoint (the total) in
            yellow, or purple for a record. Stopped circuit: the laps and the
            best lap instead. -->
-      <div class="ett-rows">
+      <div class="ett-rows" ng-show="s.runExpanded">
         <!-- newest at the top: the checkpoint being driven towards (running) or
              the sprint's Total (finished) first, then the passed rows newest first -->
         <table ng-if="!(s.run.state === 'finished' && isCircuit())">
@@ -382,13 +395,24 @@
     </div>
     <div class="ett-foot">
       <span class="left">
+        <!-- the detailed timing (the checkpoint / sector rows): folded away until opened -->
+        <button class="icon fold" ng-if="s.run.state === 'running' || s.run.state === 'finished'"
+                ng-click="setRunExpanded(!s.runExpanded)" aria-expanded="{{ s.runExpanded ? 'true' : 'false' }}"
+                title="{{ s.runExpanded ? 'Hide the times' : 'Show the times' }}"
+                aria-label="{{ s.runExpanded ? 'Hide the times' : 'Show the times' }}">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" ng-class="{ up: s.runExpanded }">
+            <path d="M6 6.5l6 5 6-5M6 12.5l6 5 6-5" stroke="#fff" stroke-width="2.4" fill="none"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
         <button class="primary" ng-if="s.run.state === 'approach'" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
         <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
         <button class="primary" ng-if="s.run.state === 'finished'" ng-click="restart()">Restart</button>
       </span>
       <span>
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
-        <button ng-click="close()">Close route</button>
+        <!-- not mid-run: Abort (sprint) or Stop (circuit) end it first -->
+        <button ng-if="s.run.state !== 'running'" ng-click="close()">Close route</button>
       </span>
     </div>
   </div>
