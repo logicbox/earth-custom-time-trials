@@ -7,7 +7,16 @@ local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local M = {}
 
 M.MAX_DRAW_DISTANCE = 2000 -- m; beyond this the HUD is enough
-M.HEIGHT = 100             -- m; a column this tall clears trees and buildings from 1 km away
+M.HEIGHT = 100             -- m; the shortest a column is (close by, on the level)
+-- Taller with distance, so it still pokes up over hills and the horizon: its
+-- top is at least SIGHT_ABOVE m above the car or its own base, whichever is
+-- higher, plus SIGHT_GRADE of the distance (so a car on a ridge sees it rise
+-- out of the valley, and one in a valley sees it over the slope up to it),
+-- never more than MAX_HEIGHT tall. The terrain between isn't known (it only streams in
+-- near the car), so this goes by the car and the distance alone.
+M.SIGHT_ABOVE = 20         -- m
+M.SIGHT_GRADE = 0.08       -- of the horizontal distance
+M.MAX_HEIGHT = 1500        -- m
 M.SINK = 2                 -- m below the base, so it doesn't float on a slope
 M.LABEL_HEIGHT = 6         -- m; at eye level, not at the top
 
@@ -20,6 +29,16 @@ local STYLES = {
 }
 
 local function v3(x, y, z) return vec3(x, y, z) end
+
+-- The column's top (game z) for a checkpoint whose base is at `base`, seen
+-- from the car at carPos (or just base + HEIGHT without a car).
+function M.columnTop(base, pos, carPos)
+  local top = base + M.HEIGHT
+  if not carPos then return top end
+  local d = checkpointDetector.horizontalDistance(pos, carPos)
+  top = math.max(top, math.max(carPos.z, base) + M.SIGHT_ABOVE + d * M.SIGHT_GRADE)
+  return math.min(top, base + M.MAX_HEIGHT)
+end
 
 -- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
 function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
@@ -34,7 +53,7 @@ function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   -- from the car's height instead, which is near enough to see
   local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
   pcall(function()
-    dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, base + M.HEIGHT),
+    dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, M.columnTop(base, p, carPos)),
       checkpoint.width / 2, ColorF(c.r, c.g, c.b, c.a * fade))
     if label then
       dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),

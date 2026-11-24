@@ -623,8 +623,15 @@ car jumped:
 ### 6.5 Drawing checkpoints
 
 Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
-`width` across and 100 m tall, so it stands out above trees and buildings from
-about 1 km away and the road stays visible through it. It starts 2 m below the
+`width` across and at least 100 m tall, so it stands out above trees and
+buildings and the road stays visible through it. Its height follows the car,
+so it still shows over hills and the horizon: its top is at least 20 m above
+the car or its own base, whichever is higher, plus 8% of the horizontal
+distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`), never more than 1.5 km
+tall (`MAX_HEIGHT`). So it grows with distance (2 km away on the level: 180
+m) and when the car is above it (on a ridge looking down into a valley). The
+terrain between isn't known, since it only streams in near the car, so
+this goes by the car and the distance alone. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start

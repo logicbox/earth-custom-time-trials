@@ -64,6 +64,35 @@ describe('finish flag', function()
   end)
 end)
 
+describe('column height', function()
+  local cp = p(0, 0, 100)
+
+  it('is 100 m close by on the level', function()
+    assert.near(200, renderer.columnTop(100, cp, p(0, -50, 100)), 1e-9)
+  end)
+
+  it('grows with distance: 8% of it above the car, plus 20 m', function()
+    -- 2 km away on the level: 100 + 20 + 160 = 280 m up, a 180 m column
+    assert.near(280, renderer.columnTop(100, cp, p(0, -2000, 100)), 1e-9)
+  end)
+
+  it('rises above the car when the car is higher', function()
+    -- the car 300 m higher, 1 km away: top at 400 + 20 + 80
+    assert.near(500, renderer.columnTop(100, cp, p(0, -1000, 400)), 1e-9)
+  end)
+
+  it('measures from its own base when the car is below it', function()
+    -- the car 400 m lower, 1 km away: top at 100 + 20 + 80 (a 100 m column)
+    assert.near(200, renderer.columnTop(100, cp, p(0, -1000, -300)), 1e-9)
+    -- 2 km away: 100 + 20 + 160, taller
+    assert.near(280, renderer.columnTop(100, cp, p(0, -2000, -300)), 1e-9)
+  end)
+
+  it('is never more than 1.5 km tall', function()
+    assert.near(1600, renderer.columnTop(100, cp, p(0, -1000, 3000)), 1e-9)
+  end)
+end)
+
 describe('drawing a run', function()
   local DT = 1 / 60
   local function running(type)
