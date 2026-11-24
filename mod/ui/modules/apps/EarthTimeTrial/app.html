@@ -47,7 +47,10 @@
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
     .ett .ett-body.create > * { flex: none; }
     .ett .ett-body.create > ul.cps { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding-right: 4px; margin-bottom: 0; }
+    /* a fixed height (a button's 24 px, the padding and the line), so it
+       doesn't move when its buttons come and go (none during the countdown) */
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
+                     box-sizing: border-box; height: 31px;
                      padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
     .ett .ett-foot button { margin: 0 0 0 4px; }
     .ett label.setting { display: block; margin-top: 8px; white-space: nowrap; }
