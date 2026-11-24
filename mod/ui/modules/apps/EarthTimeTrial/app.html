@@ -147,15 +147,16 @@
     .ett a.link:hover { color: #b5dcff; }
     .ett .ett-modal .advanced .small { max-width: 180px; }   /* wraps, so the dialog stays small */
     .ett-count { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 900;
-                 text-align: center; pointer-events: none; color: rgba(255, 255, 255, 0.2);
+                 text-align: center; pointer-events: none; color: rgba(255, 255, 255, 0.25);
                  font-size: 85vh; line-height: 1; white-space: nowrap;
                  font-family: 'Open Sans Extrabold', 'Open Sans', sans-serif; }   /* the game's UI registers it */
+    .ett-count.go { letter-spacing: -0.08em; }   /* "GO!" drawn tight */
   </style>
 
   <!-- The countdown, huge over the middle of the screen: 3, 2, 1 (nothing in
        the pause after Start), then "GO!" for a second. Faint white, and it
        never takes a click. -->
-  <div class="ett-count" ng-if="countText()">{{ countText() }}</div>
+  <div class="ett-count" ng-if="countText()" ng-class="{ go: countText() === 'GO!' }">{{ countText() }}</div>
 
   <!-- The header: always there, above the panel -->
   <div class="ett-head">

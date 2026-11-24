@@ -315,8 +315,8 @@ Until then it's drawn at the car's height and counts at any height.
      defaults, in Lua), runs a 3-2-1-GO countdown with the car in
      **staged** state. The countdown isn't in the app: it's shown huge over
      the middle of the screen (85% of its height), in Open Sans Extrabold
-     (one of the fonts the game's UI registers) in faint white (20%
-     opaque), never taking a click: 3, 2, 1, then "GO!" for 1 s (real
+     (one of the fonts the game's UI registers) in faint white (25%
+     opaque, "GO!" with its letters drawn tight), never taking a click: 3, 2, 1, then "GO!" for 1 s (real
      time) after the start. The app's timer shows 0.0 meanwhile. It plays
      the game's own countdown sounds, as its scenarios play them: a beep for
      each of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
