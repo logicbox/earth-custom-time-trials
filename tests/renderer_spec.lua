@@ -164,6 +164,17 @@ describe('drawing a run', function()
     renderer.drawTurnSign = drawTurnSign
   end)
 
+  it('labels the columns n/N, or not at all with labels off', function()
+    local s, fake = running('sprint')
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
+    assert.equal('1/2', drawn.labels[1])
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, true)
+    assert.equal(0, #drawn.labels)
+    assert.equal(2, drawn.cylinders)       -- the columns still
+  end)
+
   it('leaves circuits alone', function()
     local s, fake = running('circuit')
     fakeDrawer()

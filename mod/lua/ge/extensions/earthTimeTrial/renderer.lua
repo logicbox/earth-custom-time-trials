@@ -209,7 +209,8 @@ end
 -- Draw the next checkpoint and a faint one for the checkpoint after (the
 -- start itself is hidden once Start is pressed). carDir: the car's forward
 -- direction, for the which-way-next sign.
-function M.drawSession(session, carPos, showAfter, carDir)
+-- noLabels: draw the columns without their labels (the showLabels setting).
+function M.drawSession(session, carPos, showAfter, carDir, noLabels)
   -- which way after the next checkpoint, once it's coming up: the start's
   -- before Start, the way out of it, until the car is in it (it would block
   -- the view); not during the countdown. On a circuit it's back at the
@@ -230,8 +231,9 @@ function M.drawSession(session, carPos, showAfter, carDir)
         elseif ci == 1 then label = string.format('LAP %d', session:lap() + 1)
         -- matches the HUD: a circuit's lap has one more sector than it has
         -- checkpoints after the start (the run back to the line)
-        else label = string.format('%d / %d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
+        else label = string.format('%d/%d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
+      if noLabels then label = nil end
       local isFinish = session.route.type ~= 'circuit' and ci == n and ci ~= 1
       M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos, nil, isFinish)
       if isFinish then

@@ -301,6 +301,9 @@
     <div class="ett-body">
       <label><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Add GPS for next checkpoint</label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.showLabels"
+                    ng-change="settingChanged('showLabels')"> Show Checkpoint Labels
+        <span class="hint">START, 1/5, FINISH in a run; always when making routes</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
                     ng-change="settingChanged('roadSnapGps')"> Use Road Graph <span class="exp">Experimental</span>
         <span class="hint">Moves GPS checkpoints onto the nearest road's centre</span></label>

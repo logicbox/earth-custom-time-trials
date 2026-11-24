@@ -670,8 +670,10 @@ down to 5% opaque at 10 m and closer (`NEAR_FADE_START`, `NEAR_FADE_END`,
 `NEAR_MIN_ALPHA`), never gone. Its which-way arrow fades the same way; its
 label stays as it is, and a sprint's finish (its column and flag) doesn't
 fade. It starts 2 m below the
-ground so it doesn't float on a slope, and has its label (START, `n / N`,
-LAP n, FINISH) at eye level. The next checkpoint, the start included, is
+ground so it doesn't float on a slope. During a run it has its label (START,
+`n/N`, LAP n, FINISH) at eye level only with the **Show Checkpoint Labels**
+setting (off by default); while making a route the checkpoints placed are
+always labelled. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start
 itself is no longer drawn.
 
@@ -808,6 +810,8 @@ fall back to the defaults). The gear button in the app's tab bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
 - **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
+- **Show Checkpoint Labels**, with "START, 1/5, FINISH in a run; always
+  when making routes" below in smaller grey (off): `showLabels`
 - **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)
