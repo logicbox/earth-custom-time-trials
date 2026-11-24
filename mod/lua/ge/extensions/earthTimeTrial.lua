@@ -164,7 +164,7 @@ local function currentTab()
   if st.mode ~= 'idle' then return nil end
   if st.settingsDraft then return 'settings' end
   if st.routesOpen then return 'routes' end
-  return nil
+  return 'home'   -- the blank home panel: one tab is always open
 end
 
 -- Can Add from GPS be pressed? A destination is set on the world map, and it
@@ -314,14 +314,15 @@ function M.setRunExpanded(on)
 end
 
 -- The header's tabs ---------------------------------------------------------------
--- The + (a new route), folder (the route list) and gear (settings) buttons
--- work like tabs: pressing one opens it in the app's panel, closing whichever
--- was open; pressing it again closes it, leaving just the header. Not while a
--- route is loaded. (Leaving a route being made, or unsaved settings, just
--- drops them for now.)
+-- The home (a blank panel), + (a new route), folder (the route list) and
+-- gear (settings) buttons work like tabs: pressing one opens it in the app's
+-- panel in place of whichever was open; one is always open (Home when none
+-- of the others is). Not while a route is loaded. (Leaving a route being
+-- made, or unsaved settings, just drops them for now.)
 function M.toggleTab(tab)
   if not guard() or st.mode == 'run' then return end
-  local was = currentTab()
+  -- the open tab stays open: pressing it again does nothing
+  if tab == currentTab() then return pushState() end
   if st.mode == 'recording' then
     st.recorder = nil
     st.mode = 'idle'
@@ -329,15 +330,12 @@ function M.toggleTab(tab)
   st.settingsDraft = nil
   st.routesOpen = false
   st.message = nil
-  -- the folder while editing a route goes back to the list (the route is the folder's)
-  if was == 'edit' and tab == 'routes' then was = nil end
-  if tab ~= was then
-    if tab == 'new' then return M.newRoute() end
-    if tab == 'settings' then st.settingsDraft = settings.all() end
-    if tab == 'routes' then
-      st.routesOpen = true
-      pushRoutes()
-    end
+  -- (the folder while editing a route goes back to the list, the route's own)
+  if tab == 'new' then return M.newRoute() end
+  if tab == 'settings' then st.settingsDraft = settings.all() end
+  if tab == 'routes' then
+    st.routesOpen = true
+    pushRoutes()
   end
   pushState()
 end

@@ -1,28 +1,36 @@
-<div class="ett">
+<div class="ett" ng-class="'tab-' + tabSide">
   <style>
-    /* The app is a header bar, always there, above a panel. The panel is a
+    /* The app is a panel with a tab bar beside it: on the side facing the
+       middle of the screen (left when the app is on the right, right when it's
+       on the left), its buttons stacked, a little lower than the panel's top,
+       touching the panel (rounded only on its outer side). The panel is a
        column: a title row, a body that takes the space left (and scrolls once
-       the panel reaches its max height),
-       and a footer of buttons that stays at the bottom however the app is
-       sized: orange actions on the left, close / cancel on the right. */
+       the panel reaches its max height), and a footer of buttons that stays at
+       the bottom however the app is sized: orange actions on the left, close /
+       cancel on the right. */
     .ett { width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;
-           display: flex; flex-direction: column; gap: 6px;
+           display: flex; flex-direction: row; align-items: flex-start;
            color: #eee; font-family: sans-serif; font-size: 13px; }
-    .ett .ett-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px;
-                     background: rgba(20, 22, 26, 0.85); border: 1px solid #e59a2a; border-radius: 6px; }
-    .ett .ett-head .title { font-size: 14px; font-weight: 600; }
-    .ett .ett-head .spacer { flex: 1; }
-    .ett .ett-head button { margin: 0; }
+    .ett.tab-right { flex-direction: row-reverse; }
+    .ett .ett-head { flex: none; box-sizing: border-box; width: 36px; margin-top: 8px;
+                     display: flex; flex-direction: column; align-items: stretch; gap: 0;
+                     padding: 0;
+                     background: rgba(20, 22, 26, 0.85); overflow: hidden; }
+    .ett.tab-left .ett-head { border-radius: 6px 0 0 6px; }
+    .ett.tab-right .ett-head { border-radius: 0 6px 6px 0; }
+    /* the buttons fill the bar, edge to edge, one under another */
+    .ett .ett-head button { margin: 0; height: 31px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+    .ett .ett-head button:hover { background: rgba(255, 255, 255, 0.08); }
     /* the header's buttons are tabs: the open one brighter; with a route
        loaded they're dimmed */
-    .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; border-color: #8a96a6; }
-    .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; }
+    .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; }
+    .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; background: transparent; }
     /* the panel grows with what it shows, from min to max height, then scrolls.
        It never grows past the app's own box either (the game sizes that box):
        there it scrolls too. The min height is on what it holds (.ett-mode), the
        same for every panel: a folded running route's height (139 px, less the
        panel's 16 px of padding). */
-    .ett .ett-panel { flex: 0 1 auto; max-height: 600px; box-sizing: border-box;
+    .ett .ett-panel { flex: 1; min-width: 0; max-height: min(600px, 100%); box-sizing: border-box;
                       padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
@@ -158,11 +166,13 @@
        never takes a click. -->
   <div class="ett-count" ng-if="countText()" ng-class="{ go: countText() === 'GO!' }">{{ countText() }}</div>
 
-  <!-- The header: always there, above the panel -->
+  <!-- The tab bar: always there, beside the panel -->
   <div class="ett-head">
-    <span class="title">Earth Time Trial</span>
-    <span class="muted">{{ s.version }}</span>
-    <span class="spacer"></span>
+    <button class="icon" ng-class="{ active: s.tab === 'home' }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
+            title="Earth Time Trial {{ s.version }}" aria-label="Home">
+      <!-- a house (Material Icons "home", Apache-2.0) -->
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+    </button>
     <button class="icon" ng-class="{ active: s.tab === 'new' }" ng-click="toggleTab('new')" ng-disabled="tabsOff()"
             title="New route" aria-label="New route">
       <!-- a plus, drawn thick -->
@@ -182,13 +192,16 @@
 
   <!-- The panel: the open tab, or the loaded route. On first load there's
        none, just the header. -->
-  <div class="ett-panel" ng-if="s.tab || s.mode === 'run' || s.mode === 'unavailable'"
+  <div class="ett-panel"
        ng-class="{ runopen: s.mode === 'run' && s.runExpanded }">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
     <div class="muted">Needs BeamNG.Earth with modding API 1.7 or later.</div>
   </div>
+
+  <!-- Home: blank for now -->
+  <div class="ett-mode" ng-if="s.tab === 'home'"></div>
 
   <!-- Route list -->
   <div class="ett-mode" ng-if="s.tab === 'routes'">

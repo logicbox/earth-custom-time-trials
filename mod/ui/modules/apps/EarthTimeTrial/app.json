@@ -7,7 +7,7 @@
   "domElement": "<earth-time-trial></earth-time-trial>",
   "types": ["ui.apps.categories.gameplay"],
   "css": {
-    "width": "320px",
+    "width": "356px",
     "height": "360px",
     "top": "120px",
     "right": "20px"

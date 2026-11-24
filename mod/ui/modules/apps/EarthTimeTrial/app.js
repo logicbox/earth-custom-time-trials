@@ -84,6 +84,22 @@ angular.module('beamng.apps')
         if (tab === 'settings') scope.settingsSynced = false
         call('toggleTab', tab)
       }
+      // The tab bar goes on the side facing the middle of the screen: left
+      // when the app is on the right half, right when it's on the left. The
+      // app can be moved in the UI editor, so check now and again.
+      scope.tabSide = 'left'
+      function placeTabs () {
+        var r = element[0].getBoundingClientRect()
+        var side = (r.left + r.width / 2) > window.innerWidth / 2 ? 'left' : 'right'
+        if (side !== scope.tabSide) scope.$evalAsync(function () { scope.tabSide = side })
+      }
+      setTimeout(placeTabs, 0)
+      var sideTimer = setInterval(placeTabs, 1000)
+      window.addEventListener('resize', placeTabs)
+      scope.$on('$destroy', function () {
+        clearInterval(sideTimer)
+        window.removeEventListener('resize', placeTabs)
+      })
       scope.tabsOff = function () { return scope.s.mode !== 'idle' && scope.s.mode !== 'recording' }
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false }

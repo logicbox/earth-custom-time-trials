@@ -154,19 +154,27 @@ A UI app with:
   the same point; with nothing to compare against (a first run, a first
   lap) the timer stays
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
-- a header bar, always there, above the rest of the app: the add-on's title
-  and version on the left; on the right a **+** (a new route, section 4.2),
-  a folder button (the route list) and a gear button (the settings, section
-  7). It's styled like the rest of the app, with an orange outline and
-  slightly rounder corners. Its buttons work like tabs: pressing one opens
-  it in the app's panel below, closing whichever was open, and shows it
-  brighter grey; pressing it again closes it. When the app first loads only
-  the header shows. With a route loaded the buttons are dimmed and disabled,
-  and the panel shows the route. Cancel or Close in a panel leaves just the
-  header; saving a new route, or closing a loaded one, shows the route list.
-  Which tab is open is kept in the extension, so it survives the game
+- a tab bar, always there, beside the panel: on the side facing the middle
+  of the screen (to the panel's left when the app is on the right half of
+  the screen, to its right when it's on the left; checked as the app loads
+  and every second after, so it follows the app when it's moved), 36 px
+  wide, its top 8 px below the panel's, touching the panel and rounded only
+  on its outer side, with no outline. Its buttons are stacked edge to edge,
+  each 36 x 31 px with no border (the open one brighter grey), so the four
+  of them (124 px) end about as far above the bottom of a folded running
+  route's panel as the bar starts below its top: a
+  house (Home, a blank panel for now; its tooltip has the add-on's name and
+  version), **+** (a new route, section 4.2), a folder (the route list) and
+  a gear (the settings, section 7), with no padding round them. They work like tabs: pressing one opens it in the panel in place of
+  whichever was open and shows it brighter grey; one is always open
+  (pressing the open one does nothing), Home when none of the others is,
+  as when the app first loads. With a route loaded the buttons are dimmed
+  and disabled, and the panel shows the route. Cancel or Close in a panel
+  goes to Home; saving a new route, or closing a loaded one, shows the route
+  list. Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
-  switching tabs drops them, for now.)
+  switching tabs drops them, for now.) The app's default box (`app.json`) is
+  356 x 360 px: the 320 px panel and the tab bar
 - the panel grows with what it shows: every panel at least as tall as a
   folded running route (139 px; a running route opened to its timing is as
   tall as its six-row table makes it), at most 600 px and never taller than the app's box (360
@@ -194,7 +202,7 @@ fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
-1. Press the **+** in the app's header.
+1. Press the **+** in the app's tab bar.
 2. The app's panel, **Create Route**, holds the route creation UI. Add
    checkpoints with either button:
    - **Add from car** (a car icon): a checkpoint at the car's current
@@ -748,7 +756,7 @@ to do next.
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
-fall back to the defaults). The gear button in the app's header opens a
+fall back to the defaults). The gear button in the app's tab bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
 - **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
