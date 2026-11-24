@@ -168,6 +168,10 @@ us, beyond the table in DESIGN.md section 3.1:
   `@font-face`. Overpass Mono is registered only by the newer Vue UI
   (`--fnt-mono: "Overpass Mono", "Noto Sans Mono"`), from its build output,
   which may move between versions.
+- **[source]** The registered names to use: `Open Sans Extrabold` (the
+  countdown over the screen), `Squada One`, `Play Bold`, `Noto Sans` at
+  `bold`, and `Roboto Condensed`, whose only registered file is the regular
+  weight (registered as 300).
 - **[source]** The generic `monospace` falls back to the player's system
   font (Consolas or Courier New on Windows), so it may not match the game.
 

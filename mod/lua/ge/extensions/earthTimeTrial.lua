@@ -23,6 +23,7 @@ local version = require('earthTimeTrial/version')
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
+local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
 -- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
@@ -52,6 +53,7 @@ local st = {
   routesOpen = false,  -- the route list is showing (the folder tab)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
+  goLeft = nil,        -- s left to show "GO!" over the screen
 }
 
 local function logm(level, msg)
@@ -203,6 +205,8 @@ local function buildState()
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
     s.run.flashDelta = st.deltaFlash and st.deltaFlash.delta or nil
+    -- the countdown over the screen: 3, 2, 1, then "GO!" for GO_SHOW s
+    s.run.showGo = (st.goLeft and st.session.state == 'running') or nil
     -- a setup that isn't a saved config: its times aren't recorded
     s.run.unrecorded = st.vehicle == nil
     -- once finished: whether it set a record, and the record it was up against
@@ -792,7 +796,7 @@ function M.loadRoute(id)
 end
 
 function M.closeRoute()
-  st.deltaFlash = nil
+  st.deltaFlash, st.goLeft = nil, nil
   cancelTurn()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
@@ -944,13 +948,14 @@ local function handleEvents()
     elseif e.event == 'staged' then
       -- a new run starts folded, whatever the last one was left as
       st.runExpanded = false
-      st.deltaFlash = nil
+      st.deltaFlash, st.goLeft = nil, nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
     elseif e.event == 'count' then
       playSound(COUNT_SOUNDS[e.n])   -- a longer countdown is silent until 3
     elseif e.event == 'go' then
       playSound(GO_SOUND)
+      st.goLeft = GO_SHOW   -- "GO!" over the screen for a moment
       st.message = nil
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against
@@ -1064,6 +1069,13 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     end
   end
 
+  if st.goLeft then
+    st.goLeft = st.goLeft - dtReal
+    if st.goLeft <= 0 then
+      st.goLeft = nil
+      pushState()
+    end
+  end
   if st.deltaFlash then
     st.deltaFlash.left = st.deltaFlash.left - dtReal
     if st.deltaFlash.left <= 0 then

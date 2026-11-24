@@ -375,11 +375,22 @@ angular.module('beamng.apps')
         if (a <= 99) return scope.fmtDelta(d)
         return (d < 0 ? '-' : '+') + (Math.floor(a * 100 + 1e-6) / 100).toFixed(2)
       }
+      // The countdown over the screen: '3', '2', '1', then 'GO!' for a second
+      // after the start; nothing otherwise (or in the pause after Start)
+      scope.countText = function () {
+        var r = scope.s.run
+        if (!r || scope.s.mode !== 'run') return ''
+        if (r.state === 'staged') return (r.ready || !(r.countdown > 0)) ? '' : String(Math.ceil(r.countdown))
+        if (r.state === 'running' && r.showGo) return 'GO!'
+        return ''
+      }
       // what the big timer shows: the time, or for a moment after a checkpoint
       // its delta on the best (signed, to the millisecond)
       scope.timerParts = function () {
         var d = scope.s.run && scope.s.run.flashDelta
         if (typeof d === 'number') return scope.timeParts(null, timerDelta(d))
+        // the countdown: the clock hasn't started
+        if (scope.s.run && scope.s.run.state === 'staged') return scope.timeParts(0)
         return scope.timeParts(scope.s.run && scope.s.run.time)
       }
       scope.timeParts = function (t, text) {

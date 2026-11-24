@@ -146,7 +146,16 @@
     .ett a.link { color: #8cc8ff; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .ett a.link:hover { color: #b5dcff; }
     .ett .ett-modal .advanced .small { max-width: 180px; }   /* wraps, so the dialog stays small */
+    .ett-count { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 900;
+                 text-align: center; pointer-events: none; color: rgba(255, 255, 255, 0.2);
+                 font-size: 85vh; line-height: 1; white-space: nowrap;
+                 font-family: 'Open Sans Extrabold', 'Open Sans', sans-serif; }   /* the game's UI registers it */
   </style>
+
+  <!-- The countdown, huge over the middle of the screen: 3, 2, 1 (nothing in
+       the pause after Start), then "GO!" for a second. Faint white, and it
+       never takes a click. -->
+  <div class="ett-count" ng-if="countText()">{{ countText() }}</div>
 
   <!-- The header: always there, above the panel -->
   <div class="ett-head">
@@ -323,11 +332,7 @@
       <div ng-if="s.run.canStart">In the start. Press Start when you're ready.</div>
     </div>
 
-    <div ng-if="s.run.state === 'staged'">
-      <div class="big">{{ s.run.ready ? '' : (s.run.countdown > 0 ? ceil(s.run.countdown) : 'GO') }}</div>
-    </div>
-
-    <div ng-if="s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
+    <div ng-if="s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
          style="flex: 1; min-height: 0; display: flex; flex-direction: column">
       <!-- digits in the seven-segment font; the colon and point drawn as small
            squares slanted like its segments (about 6 degrees) (Digital's colon is a bar, its point
