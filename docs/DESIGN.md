@@ -812,8 +812,9 @@ settings dialog in the app's panel, like the one for making a route:
 In two sections, **Driving** and **Creation**, a line under each but the
 last:
 
-- Driving: **Add GPS route for next checkpoint** (on), with "Doesn't work
-  well off-road" below in smaller grey: `gpsToNextCheckpoint`
+- Driving: **Enable GPS route for next checkpoint** (on), with "Follows
+  mapped roads; unreliable off-road or on tracks" below in smaller grey:
+  `gpsToNextCheckpoint`
 - Driving: **Show Checkpoint Labels**, with "START, 1/5, FINISH in a run;
   always when making routes" below in smaller grey (off): `showLabels`
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS

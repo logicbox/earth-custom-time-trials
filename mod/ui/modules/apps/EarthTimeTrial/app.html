@@ -55,7 +55,7 @@
     .ett .ett-foot button { margin: 0 0 0 4px; }
     .ett .setting-group { margin: 0 0 2px; color: #9aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
     /* a line under each section but the last */
-    .ett .setting-sep { margin: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+    .ett .setting-sep { margin: 8px 0; border-top: 1px solid #2a2f38; }   /* as the footer's line */
     .ett label.setting { display: block; margin-top: 6px; white-space: nowrap; }
     .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
     .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; }
@@ -304,8 +304,8 @@
     <div class="ett-body">
       <div class="setting-group">Driving</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
-                    ng-change="settingChanged('gpsToNextCheckpoint')"> Add GPS route for next checkpoint
-        <span class="hint">Doesn't work well off-road</span></label>
+                    ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
+        <span class="hint">Follows mapped roads; unreliable off-road or on tracks</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.showLabels"
                     ng-change="settingChanged('showLabels')"> Show Checkpoint Labels
         <span class="hint">START, 1/5, FINISH in a run; always when making routes</span></label>
