@@ -14,12 +14,13 @@ M.HEIGHT = 100             -- m; the shortest a column is (close by, on the leve
 -- out of the valley, and one in a valley sees it over the slope up to it),
 -- never more than MAX_HEIGHT tall. The terrain between isn't known (it only streams in
 -- near the car), so this goes by the car and the distance alone.
--- Fading as the car closes in, so a column doesn't fill the view: its usual
--- opacity until NEAR_FADE_START m from its edge, down to NEAR_MIN_ALPHA at
--- NEAR_FADE_END m and closer; never gone.
+-- Fading as the car closes in, so a column (and its which-way arrow) doesn't
+-- fill the view: its usual opacity until NEAR_FADE_START m from its edge,
+-- down to NEAR_MIN_ALPHA at NEAR_FADE_END m and closer; never gone. A
+-- sprint's finish doesn't fade.
 M.NEAR_FADE_START = 100    -- m from the column's edge
 M.NEAR_FADE_END = 10       -- m
-M.NEAR_MIN_ALPHA = 0.10    -- the column's opacity from there in
+M.NEAR_MIN_ALPHA = 0.05    -- the opacity from there in
 M.SIGHT_ABOVE = 20         -- m
 M.SIGHT_GRADE = 0.08       -- of the horizontal distance
 M.MAX_HEIGHT = 1500        -- m
@@ -58,7 +59,8 @@ function M.nearAlpha(alpha, checkpoint, carPos)
 end
 
 -- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
-function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
+-- noNearFade: draw it at full opacity however close (a sprint's finish).
+function M.drawCheckpoint(checkpoint, style, label, carPos, fade, noNearFade)
   local dd = rawget(_G, 'debugDrawer')
   if not dd or not checkpoint then return end
   fade = fade or 1
@@ -71,7 +73,7 @@ function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
   pcall(function()
     dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, M.columnTop(base, p, carPos)),
-      checkpoint.width / 2, ColorF(c.r, c.g, c.b, M.nearAlpha(c.a, checkpoint, carPos) * fade))
+      checkpoint.width / 2, ColorF(c.r, c.g, c.b, (noNearFade and c.a or M.nearAlpha(c.a, checkpoint, carPos)) * fade))
     if label then
       dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
         ColorF(1, 1, 1, fade), true, false, ColorI(0, 0, 0, math.floor(160 * fade + 0.5)))
@@ -123,7 +125,7 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
   local y2 = total / 2               -- the tip
   local c = M.SIGN_COLOUR
   local ok, err = pcall(function()
-    local col = ColorF(c.r, c.g, c.b, c.a)
+    local col = ColorF(c.r, c.g, c.b, M.nearAlpha(c.a, frame, carPos))   -- fading close up with its column
     local body = Point2F(M.SIGN_BODY, M.SIGN_BODY)
     dd:drawSquarePrism(at(y0), at(y1), body, body, col)
     dd:drawSquarePrism(at(y1), at(y2), Point2F(M.SIGN_HEAD_WIDTH, M.SIGN_HEAD_WIDTH), Point2F(0.01, 0.01), col)
@@ -230,8 +232,9 @@ function M.drawSession(session, carPos, showAfter, carDir)
         -- checkpoints after the start (the run back to the line)
         else label = string.format('%d / %d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
-      M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos)
-      if session.route.type ~= 'circuit' and ci == n and ci ~= 1 then
+      local isFinish = session.route.type ~= 'circuit' and ci == n and ci ~= 1
+      M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos, nil, isFinish)
+      if isFinish then
         -- a sprint's finish: a chequered flag in its column
         M.drawFinishFlag(session:checkpointFrame(ci), carPos, carDir, k ~= 1)
       end
