@@ -50,6 +50,7 @@
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
                      padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
     .ett .ett-foot button { margin: 0 0 0 4px; }
+    .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
     .ett button.icon svg { vertical-align: middle; }
@@ -444,6 +445,8 @@
         <button class="primary" ng-if="s.run.state === 'approach'" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
         <button class="primary" ng-if="s.run.state === 'finished'" ng-click="restart()">Restart</button>
       </span>
+      <!-- where the car is on the route: the split (sprint) or sector (circuit) it's driving -->
+      <span class="where" ng-if="s.run.state === 'running' && s.run.next">{{ isCircuit() ? 'Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
       <span>
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
         <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->

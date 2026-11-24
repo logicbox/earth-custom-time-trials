@@ -145,6 +145,9 @@ A UI app with:
   the finish, so the result shows. Which it is is kept in the
   extension, so it stays put when the game recreates the app. The timer sits
   in a box of its own, evenly spaced between the title and what follows
+- while running, the footer shows in white, between its buttons, where the
+  car is on the route: "Split n/N" (a sprint) or "Sector n/N" (a circuit),
+  the split or sector being driven
 - for 3 s (real time, `DELTA_SHOW`) after each checkpoint (the finish and a
   circuit's line included), its delta on the best takes the timer's place,
   in the same font: signed to the millisecond (+0.210, -0.400; over 99 s to
