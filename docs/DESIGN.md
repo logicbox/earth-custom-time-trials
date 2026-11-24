@@ -166,8 +166,7 @@ A UI app with:
   each 36 x 31 px with no border (the open one brighter grey), so the four
   of them (124 px) end about as far above the bottom of a folded running
   route's panel as the bar starts below its top: a
-  house (Home, a blank panel for now; its tooltip has the add-on's name and
-  version), **+** (a new route, section 4.2), a folder (the route list) and
+  house (Home: section 4.4; its tooltip has the add-on's name and version), **+** (a new route, section 4.2), a folder (the route list) and
   a gear (the settings, section 7), with no padding round them. They work like tabs: pressing one opens it in the panel in place of
   whichever was open and shows it brighter grey; one is always open
   (pressing the open one does nothing), Home when none of the others is,
@@ -186,8 +185,9 @@ A UI app with:
   and its footer buttons stay at the bottom
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (Start, Restart, Save) on the left; Close route, Cancel,
-  Abort and a circuit's orange Stop on the right. Close route isn't shown while a run is
-  going: Abort (a sprint) or Stop (a circuit) ends it first
+  Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
+  until the run ends (the countdown included): Abort (a sprint) or Stop (a
+  circuit) ends it first
 - the route list (the folder tab), sorted by distance from the car to each
   route's start: each route in a light rounded lozenge, its name with that
   distance beside it in grey, below it "Sprint · n checkpoints" or "Circuit ·
@@ -382,6 +382,19 @@ teleports, or presses the abort key, or resets during the countdown.
 
 Missing a checkpoint does not cancel the run. The next-checkpoint marker keeps pointing
 back to it, and later checkpoints don't count until it's passed.
+
+### 4.4 Home
+
+The Home panel, what the app shows first: a banner picture across its top
+(a placeholder drawing of a car sliding through a bend, until there's a
+photo, about 640 px wide with the car to one side) fading down into the
+panel's colour; over its lower edge the logo, **Time Trials** in Open Sans
+Extrabold with "for **BeamNG.Earth**" below in small capitals (the name is
+to be confirmed), and in line with it on the right the number of routes and
+the version ("12 routes · v0.1.0"); and three buttons across the bottom:
+**New route** (orange; as the + tab), **Routes** (as the folder tab) and
+**Nearest** (loads the route whose start is nearest the car; greyed out
+with no routes). It fits the panels' shared minimum height.
 
 ## 5. Architecture
 
