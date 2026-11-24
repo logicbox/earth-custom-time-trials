@@ -359,11 +359,18 @@ angular.module('beamng.apps')
 
       // The big timer split into runs of digits and the separators and signs
       // between them (':', '.', '+', '-'), which are drawn as shapes
+      // A delta for the big timer: to the millisecond, or over 99 s to the
+      // hundredth, cut off (not rounded), so it still fits
+      function timerDelta (d) {
+        var a = Math.abs(d)
+        if (a <= 99) return scope.fmtDelta(d)
+        return (d < 0 ? '-' : '+') + (Math.floor(a * 100 + 1e-6) / 100).toFixed(2)
+      }
       // what the big timer shows: the time, or for a moment after a checkpoint
       // its delta on the best (signed, to the millisecond)
       scope.timerParts = function () {
         var d = scope.s.run && scope.s.run.flashDelta
-        if (typeof d === 'number') return scope.timeParts(null, scope.fmtDelta(d))
+        if (typeof d === 'number') return scope.timeParts(null, timerDelta(d))
         return scope.timeParts(scope.s.run && scope.s.run.time)
       }
       scope.timeParts = function (t, text) {

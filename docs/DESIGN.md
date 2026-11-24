@@ -146,7 +146,8 @@ A UI app with:
   in a box of its own, evenly spaced between the title and what follows
 - for 3 s (real time, `DELTA_SHOW`) after each checkpoint (the finish and a
   circuit's line included), its delta on the best takes the timer's place,
-  in the same font: signed to the millisecond (+0.210, -0.400), green ahead,
+  in the same font: signed to the millisecond (+0.210, -0.400; over 99 s to
+  the hundredth, cut off, so it fits: +123.45), green ahead,
   red behind, the signs drawn as slanted bars like the colon. A sprint's
   delta is on the best run, a circuit's on the best earlier lap this run at
   the same point; with nothing to compare against (a first run, a first
