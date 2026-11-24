@@ -165,7 +165,9 @@
     .ett-count.go { letter-spacing: -0.08em; }   /* "GO!" drawn tight */
     /* Home: the banner fills the panel's top, edge to edge (the panel's
        padding undone), fading into it; the logo row over its lower edge */
-    .ett .ett-mode.home { position: relative; margin: -8px -10px; }
+    /* (its negative margins undo the panel's padding, so its min height is
+       the whole panel's: the shared 139 px) */
+    .ett .ett-mode.home { position: relative; margin: -8px -10px; min-height: 139px; }
     .ett .home .banner { position: absolute; left: 0; right: 0; top: 0; height: 92px; overflow: hidden; }
     .ett .home .banner svg { display: block; width: 100%; height: 100%; }
     .ett .home .banner::after { content: ''; position: absolute; inset: 0;
