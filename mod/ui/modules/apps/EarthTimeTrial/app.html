@@ -339,7 +339,7 @@
       <h3>{{ s.route.name }}</h3>
       <span class="muted">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
     </div>
-    <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'running' || s.run.state === 'finished' }">
+    <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
     <div ng-if="s.run.state === 'approach'">
       <div ng-if="s.run.toStart && s.run.toStart.distance > 50">
