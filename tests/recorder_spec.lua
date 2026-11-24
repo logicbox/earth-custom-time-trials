@@ -159,6 +159,16 @@ describe('recorder', function()
     assert.is_true(back.checkpoints[3].needsAlt)
   end)
 
+  it('puts a GPS point where it was moved to, still waiting for a new destination', function()
+    local r = recorder.new()
+    r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })
+    local gps = { lat = 1.1, lon = 2.2 }
+    local g = r:addFromGps(gps, { lat = 1.1001, lon = 2.2 })   -- moved onto the road
+    assert.equal(1.1001, g.lat)
+    assert.is_true(r:hasGpsPoint(gps))                          -- the destination itself counts
+    assert.is_nil(r:build({ name = 'x', id = 'abcd0001' }).checkpoints[2].src)   -- not saved
+  end)
+
   it('removes any checkpoint, the later ones moving up; the start only last', function()
     local r = recorder.new()
     r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })

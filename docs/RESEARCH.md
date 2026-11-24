@@ -105,6 +105,14 @@ us, beyond the table in DESIGN.md section 3.1:
   wrong way up one-way roads. Also `getPointToPointPath`.
 - **[source]** The `onNavgraphReloaded` hook fires when the graph is
   rebuilt.
+- **[source]** BeamNG.Earth's navgraph puts a point on the road the same
+  way we do for `roadSnapGps`: `findClosestRoad`'s segment, the point
+  projected onto it in the plane. The segment's nodes have the road's centre
+  and `radius` (half its width), not its lanes. An earlier branch of this mod
+  (`claude/great-turing-bfc6zi`, "Snap new course points to the road centre
+  line") did it for driven points too, within 30 m, and used the GPS route's
+  last point (OSRM's, on the road) for a destination whose roads hadn't
+  loaded, within 150 m. Not yet tried in game in this version.
 - **[game]** Facing along the road from the graph worked, but at a crossroads
   the direction is ambiguous.
 - **[game]** Taking the direction from BeamNG.Earth's GPS route (the

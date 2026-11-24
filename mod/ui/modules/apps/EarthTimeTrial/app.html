@@ -50,6 +50,9 @@
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
                      padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
     .ett .ett-foot button { margin: 0 0 0 4px; }
+    .ett label.setting { display: block; margin-top: 8px; white-space: nowrap; }
+    .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
+    .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
@@ -242,6 +245,9 @@
     <div class="ett-body">
       <label><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Add GPS for next checkpoint</label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
+                    ng-change="settingChanged('roadSnapGps')"> Use Road Graph <span class="exp">Experimental</span>
+        <span class="hint">Moves GPS checkpoints onto the nearest road's centre</span></label>
     </div>
     <div class="ett-foot">
       <span class="left"><button class="primary" ng-click="saveSettings()" ng-disabled="!settingsDirty()">Save</button></span>

@@ -15,6 +15,7 @@ local routeStore = require('earthTimeTrial/routeStore')
 local recorderMod = require('earthTimeTrial/recorder')
 local sessionMod = require('earthTimeTrial/session')
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
+local roadSnap = require('earthTimeTrial/roadSnap')
 local heights = require('earthTimeTrial/heights')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
@@ -438,10 +439,43 @@ function M.addCheckpointFromCar()
   return g
 end
 
+-- With the roadSnapGps setting: where to put a GPS checkpoint, moved onto the
+-- nearest road (roadSnap.lua). Returns at ({lat, lon}, or nil to leave it
+-- at the destination) and a note for the player; or nil, nil, why to wait.
+local function snapGps(gps)
+  if not settings.get('roadSnapGps') or not gps or not gps.lat then return nil, nil end
+  local lat, lon, how, moved = roadSnap.snap(gps, {
+    toGame = geo.toGame,
+    toGeo = geo.toGeo,
+    -- the game's road graph: it only holds the streamed world round the car
+    closestEdge = function(p)
+      local map_ = rawget(_G, 'map')
+      if not (map_ and map_.getMap and map_.findClosestRoad and rawget(_G, 'vec3')) then return nil end
+      local okM, m = pcall(map_.getMap)
+      if not okM or type(m) ~= 'table' or type(m.nodes) ~= 'table' then return nil end
+      local ok, n1, n2 = pcall(map_.findClosestRoad, vec3(p.x, p.y, p.z or 0))
+      local a, b = ok and n1 and m.nodes[n1], ok and n2 and m.nodes[n2]
+      if not (a and b and a.pos and b.pos) then return nil end
+      return a.pos, b.pos
+    end,
+    route = geo.gpsRoute,
+    distance = geo.distance,
+  })
+  if not lat then return nil, nil, 'The GPS route is still being planned: try again in a moment' end
+  return how and { lat = lat, lon = lon } or nil, roadSnap.note(how, moved)
+end
+
 function M.addCheckpointFromGps()
   if st.mode ~= 'recording' then return end
-  local g, err = st.recorder:addFromGps(geo.gps())
-  st.message = err
+  local gps = geo.gps()
+  local at, note, wait = snapGps(gps)
+  if wait then
+    st.message = wait
+    pushState()
+    return
+  end
+  local g, err = st.recorder:addFromGps(gps, at)
+  st.message = err or (g and note) or nil
   pushState()
   return g
 end
@@ -492,7 +526,11 @@ function M.setEditFrom(source)
   elseif source == 'gps' then
     -- the start needs a heading, which only the car gives
     if e.index == 1 then err = 'The start is placed from the car'
-    else p, err = recorderMod.pointFromGps(geo.gps()) end
+    else
+      local gps = geo.gps()
+      local at, _, wait = snapGps(gps)
+      if wait then err = wait else p, err = recorderMod.pointFromGps(gps, at) end
+    end
   end
   if p then
     p.width = e.point.width   -- the width set in Advanced stays

@@ -13,6 +13,7 @@ M.PATH = 'settings/earthTimeTrial/settings.json'
 
 M.DEFAULTS = {
   gpsToNextCheckpoint = true,   -- point the GPS at the next checkpoint during a run
+  roadSnapGps = false,          -- move GPS checkpoints onto the nearest road's centre line (roadSnap.lua)
 }
 
 local backend, cache

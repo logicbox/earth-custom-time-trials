@@ -75,15 +75,20 @@ end
 -- map. gps: api.gps(). It has no altitude yet: that is measured when the car
 -- comes near (heights.lua), since the terrain there usually hasn't streamed
 -- in. Nor a direction (and only the start's is used).
-function M.pointFromGps(gps)
+-- at: { lat, lon } to put it at instead (the destination moved onto the
+-- road, roadSnap.lua); the destination itself is kept in `src` (not saved),
+-- so Add from GPS still waits for a new one.
+function M.pointFromGps(gps, at)
   if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
-  return {
-    lat = round(gps.lat, 7),
-    lon = round(gps.lon, 7),
+  local p = {
+    lat = round((at or gps).lat, 7),
+    lon = round((at or gps).lon, 7),
     needsAlt = true,
     heading = 0,
     fromGps = true,   -- placed from the map, not driven: the app asks for a test drive (not saved)
   }
+  if at then p.src = { lat = round(gps.lat, 7), lon = round(gps.lon, 7) } end
+  return p
 end
 
 -- A checkpoint position typed in (decimal degrees), as from the GPS: no
@@ -142,18 +147,19 @@ function Recorder:hasGpsPoint(gps)
   if not gps or not gps.lat then return false end
   local lat, lon = round(gps.lat, 7), round(gps.lon, 7)
   for _, g in ipairs(self.checkpoints) do
-    if g.fromGps and g.lat == lat and g.lon == lon then return true end
+    local src = g.src or g
+    if g.fromGps and src.lat == lat and src.lon == lon then return true end
   end
   return false
 end
 
--- Add a checkpoint at the GPS destination (see pointFromGps).
-function Recorder:addFromGps(gps)
+-- Add a checkpoint at the GPS destination, or at `at` (see pointFromGps).
+function Recorder:addFromGps(gps, at)
   -- the start needs a heading, which only the car gives
   if #self.checkpoints == 0 then return nil, 'Add the start from the car' end
   if not gps or not gps.lat then return nil, 'Set a destination on the world map (M) first' end
   if self:hasGpsPoint(gps) then return nil, 'Set a new destination on the world map (M) first' end
-  local g = M.pointFromGps(gps)
+  local g = M.pointFromGps(gps, at)
   g.width = self.defaultWidth
   self.checkpoints[#self.checkpoints + 1] = g
   return g
@@ -166,7 +172,7 @@ function Recorder:replace(i, p)
   local old = type(i) == 'number' and self.checkpoints[i]
   if not old or not p or not p.lat then return nil end
   local g = { lat = p.lat, lon = p.lon, alt = p.alt, heading = p.heading or 0, needsAlt = p.needsAlt,
-              fromGps = p.fromGps, width = p.width or old.width,
+              fromGps = p.fromGps, src = p.src, width = p.width or old.width,
               headingSet = p.headingSet }   -- a heading typed in (not saved: build copies what it needs)
   if i == 1 and p.fromGps and not p.headingSet then g.heading = old.heading end
   self.checkpoints[i] = g

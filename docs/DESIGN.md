@@ -761,6 +761,29 @@ origin).
 No message follows: the car is at the start, and the app's own hint says what
 to do next.
 
+### 6.8 Moving GPS checkpoints onto the road
+
+With the `roadSnapGps` setting (off by default; experimental), a checkpoint
+added from the GPS, or moved there in its edit dialog, is put on the centre
+line of the nearest road instead of exactly at the destination
+(`roadSnap.lua`), as BeamNG.Earth's own navgraph places points:
+
+1. The game's road graph, where the world has streamed in round the
+   destination (it only holds the roads near the car): the destination
+   projected onto the nearest road segment (`map.findClosestRoad`), if
+   that's within 30 m (`roadSnap.SNAP_MAX`).
+2. Otherwise BeamNG.Earth's planned GPS route to the destination: its last
+   point is where OSRM put the destination on the road, used if within
+   150 m (`ROUTE_MAX`) and the route is this destination's. While the route
+   is still being planned, the app asks to try again in a moment.
+3. Otherwise the checkpoint stays at the destination.
+
+It's the centre line of the road, not of a lane: the graph has a road's
+middle and its width, not its lanes. The app's message says what happened
+("Moved 12 m onto the road", "No road close by: ..."). The destination
+itself is remembered (not saved), so **Add from GPS** still waits for a new
+one.
+
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
@@ -768,6 +791,9 @@ fall back to the defaults). The gear button in the app's tab bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
 - **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
+- **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
+  checkpoints onto the nearest road's centre" below in smaller grey (off):
+  `roadSnapGps` (section 6.8)
 
 **Save** (left) is enabled only when something differs from what's saved; it
 saves and leaves the dialog open. **Close** (right) closes it, dropping
@@ -842,6 +868,5 @@ game's `mods` folder for quick testing.
 - run history and a splits table per route
 - packaged zip with install steps
 - share routes by copying a small JSON file or a code
-- snap checkpoints to the road using the AI road graph; draw the route on the
-  minimap
+- draw the route on the minimap
 - a time penalty system for resets (the penalty is 0 s for now)
