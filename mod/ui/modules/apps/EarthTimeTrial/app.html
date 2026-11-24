@@ -18,16 +18,17 @@
     .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; border-color: #8a96a6; }
     .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; }
     /* the panel grows with what it shows, from min to max height, then scrolls.
-       Its min height allows for the header (36 px) and the gap (6 px), so the
-       whole app is at least 320 px tall. It never grows past the app's own box
-       either (the game sizes that box): there it scrolls too. */
-    .ett .ett-panel { flex: 0 1 auto; min-height: 278px; max-height: 600px; box-sizing: border-box;
+       It never grows past the app's own box either (the game sizes that box):
+       there it scrolls too. The min height is on what it holds (.ett-mode), the
+       same for every panel: a folded running route's height (139 px, less the
+       panel's 16 px of padding). */
+    .ett .ett-panel { flex: 0 1 auto; max-height: 600px; box-sizing: border-box;
                       padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
-    .ett .ett-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    /* a loaded route, folded: just the timer, no min height */
-    .ett .ett-panel.collapsed { min-height: 0; }
+    .ett .ett-mode { flex: 1; min-height: 123px; display: flex; flex-direction: column; }
+    /* a running route opened to its timing: the taller panel it always had (278 px) */
+    .ett .ett-panel.runopen .ett-mode { min-height: 262px; }
     .ett button.fold svg { transition: transform 0.15s; }
     .ett button.fold svg.up { transform: rotate(180deg); }
     /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
@@ -167,7 +168,7 @@
   <!-- The panel: the open tab, or the loaded route. On first load there's
        none, just the header. -->
   <div class="ett-panel" ng-if="s.tab || s.mode === 'run' || s.mode === 'unavailable'"
-       ng-class="{ collapsed: s.mode === 'run' && !s.runExpanded }">
+       ng-class="{ runopen: s.mode === 'run' && s.runExpanded }">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>

@@ -136,7 +136,7 @@ A UI app with:
   top in view, unless the player has scrolled down, when the rows they're
   looking at stay put
 - a loaded route's panel is folded by default: just the timer (and before
-  Start, the hint), with no minimum height. While running or finished, a
+  Start, the hint), at the panels' shared minimum height. While running or finished, a
   double chevron button at the bottom left opens it to the detailed timing
   (the checkpoint / sector rows, or the result) at the usual height, and
   folds it again (the chevron points down to open, up to fold). Each run
@@ -166,8 +166,9 @@ A UI app with:
   Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
   switching tabs drops them, for now.)
-- the panel grows with what it shows: with the header at least 320 px tall,
-  the panel itself at most 600 px and never taller than the app's box (360
+- the panel grows with what it shows: every panel at least as tall as a
+  folded running route (139 px; a running route opened to its timing at
+  least 278 px), at most 600 px and never taller than the app's box (360
   px by default, set in `app.json`; resize it in the game's UI editor for
   more room). Beyond that its middle scrolls, with a slim pale scrollbar,
   and its footer buttons stay at the bottom
