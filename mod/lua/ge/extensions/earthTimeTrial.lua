@@ -25,6 +25,7 @@ local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
+local ROUTES_REFRESH = 5       -- s between refreshing the route list's distances while it shows
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
 -- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
@@ -814,6 +815,28 @@ local function startSession(route)
   st.mode = 'run'
 end
 
+-- The Home panel's Nearest: load the route whose start is nearest the car,
+-- worked out now (the app's list can be from before a teleport).
+function M.loadNearestRoute()
+  if not guard() then return end
+  local pose = geo.pose()
+  if not pose or not pose.lat then
+    notify('No position yet')
+    return pushState()
+  end
+  local best, bestD
+  for _, r in ipairs(routeStore.listRoutes()) do
+    local g = r.checkpoints[1]
+    local d = g and geo.distance(pose.lat, pose.lon, g.lat, g.lon)
+    if d and (not bestD or d < bestD) then best, bestD = r, d end
+  end
+  if not best then
+    notify('No routes yet')
+    return pushState()
+  end
+  M.loadRoute(best.id)
+end
+
 function M.loadRoute(id)
   if not guard() then return end
   local route = routeStore.loadRoute(id)
@@ -1086,6 +1109,16 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     return
   end
 
+  -- the route list's distances (and its order, nearest first) follow the
+  -- car while the list or Home shows them
+  if st.mode == 'idle' and (st.routesOpen or currentTab() == 'home') then
+    st.routesTimer = (st.routesTimer or 0) + dtReal
+    if st.routesTimer >= ROUTES_REFRESH then
+      st.routesTimer = 0
+      pushRoutes()
+    end
+  end
+
   if st.mode ~= 'run' or not st.session then return end
 
   -- after "Teleport to start": turn the car to the start's heading
@@ -1143,6 +1176,7 @@ function M.onBeamNGEarthTeleported(_info)
 end
 
 function M.onBeamNGEarthWorldReady(_info)
+  pushRoutes()   -- after a teleport: the distances to the routes changed
   -- a warp to a checkpoint while making a route: turn the car next frame
   if st.warpPending then
     st.warpPending = false

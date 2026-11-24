@@ -253,9 +253,9 @@
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>New route</button>
       <button class="withicon" ng-click="toggleTab('routes')">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>Routes</button>
-      <!-- the route whose start is nearest the car (the list comes sorted that way) -->
-      <button class="withicon" ng-click="load(routes[0])" ng-disabled="!routes.length || routes[0].distance === undefined"
-              title="{{ routes.length ? 'Load ' + routes[0].name : 'No routes yet' }}">
+      <!-- the route whose start is nearest the car, worked out in the extension when pressed -->
+      <button class="withicon" ng-click="loadNearest()" ng-disabled="!routes.length"
+              title="{{ routes.length ? 'Load the route that starts nearest the car' : 'No routes yet' }}">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Nearest</button>
     </div>
   </div>

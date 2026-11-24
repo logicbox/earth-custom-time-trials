@@ -393,8 +393,10 @@ Extrabold with "for **BeamNG.Earth**" below in small capitals (the name is
 to be confirmed), and in line with it on the right the number of routes and
 the version ("12 routes · v0.1.0"); and three buttons across the bottom:
 **New route** (orange; as the + tab), **Routes** (as the folder tab) and
-**Nearest** (loads the route whose start is nearest the car; greyed out
-with no routes). It fits the panels' shared minimum height.
+**Nearest** (loads the route whose start is nearest the car, worked out
+when it's pressed; greyed out with no routes). The route list's distances
+and order are refreshed every 5 s while the list or Home shows, and after a
+teleport. It fits the panels' shared minimum height.
 
 ## 5. Architecture
 
