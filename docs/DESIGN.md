@@ -171,7 +171,7 @@ A UI app with:
   whichever was open and shows it brighter grey; one is always open
   (pressing the open one does nothing), Home when none of the others is,
   as when the app first loads. With a route loaded the buttons are dimmed
-  and disabled, and the panel shows the route. Cancel or Close in a panel
+  and disabled, and the panel shows the route. Cancel in a panel
   goes to Home; saving a new route, or closing a loaded one, shows the route
   list. Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
@@ -809,16 +809,20 @@ Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
 fall back to the defaults). The gear button in the app's tab bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
-- **Add GPS for next checkpoint** (on): `gpsToNextCheckpoint`
-- **Show Checkpoint Labels**, with "START, 1/5, FINISH in a run; always
-  when making routes" below in smaller grey (off): `showLabels`
-- **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
+In two sections, **Driving** and **Creation**, a line under each but the
+last:
+
+- Driving: **Add GPS route for next checkpoint** (on), with "Doesn't work
+  well off-road" below in smaller grey: `gpsToNextCheckpoint`
+- Driving: **Show Checkpoint Labels**, with "START, 1/5, FINISH in a run;
+  always when making routes" below in smaller grey (off): `showLabels`
+- Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)
 
 **Save** (left) is enabled only when something differs from what's saved; it
-saves and leaves the dialog open. **Close** (right) closes it, dropping
-unsaved changes. As with the route form, the unsaved values are kept in the
+saves and leaves the panel open. There's no Close: it's a tab like the
+others, and going to another tab drops unsaved changes. As with the route form, the unsaved values are kept in the
 extension, so opening the map or a menu doesn't lose them.
 
 Planned:
