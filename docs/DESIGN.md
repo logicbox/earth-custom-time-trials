@@ -562,8 +562,10 @@ the lap record if it's faster. A finished sprint adds a
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
   circuit was stopped (its laps are already saved); show the summary and offer
   restart.
-- **CANCELLED**: show why; go back to APPROACH for the same route, where the
-  player presses **Start** again.
+- **CANCELLED**: show why for a moment; go back to APPROACH for the same
+  route, where the player presses **Start** again. Aborting (the player's
+  own choice) skips this and goes straight back to APPROACH, where "Run
+  aborted" shows above the hint until Start is pressed.
 
 ### 6.2 Timing
 

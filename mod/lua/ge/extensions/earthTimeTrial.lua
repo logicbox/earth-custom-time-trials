@@ -872,6 +872,7 @@ end
 function M.start()
   if not st.session or not st.session.canStart then return end
   placeAtStart()
+  st.message = nil   -- (a run aborted, say)
   if st.session:start() then
     syncFreeze()
     pushState()

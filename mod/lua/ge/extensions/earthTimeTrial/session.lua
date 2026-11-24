@@ -388,14 +388,20 @@ end
 
 -- Cancel a staged or running run. Reasons: 'reset', 'vehicle', 'teleport',
 -- 'abort', 'jump'. Elsewhere it does nothing.
+-- Aborting (the player's own choice) goes straight back to approaching the
+-- start; the others hold the cancelled state for a moment to say why.
 function Session:cancel(reason)
   if self.state ~= S.STAGED and self.state ~= S.RUNNING then return false end
-  self.state = S.CANCELLED
-  self.cancelReason = reason
-  self.cancelHold = self.opts.cancelHold
   self.countdownLeft, self.delayLeft = nil, nil
-  self.p0, self.p0Geo = nil, nil
   self.jumpPending = nil
+  if reason == 'abort' then
+    self:_toApproach()
+  else
+    self.state = S.CANCELLED
+    self.cancelReason = reason
+    self.cancelHold = self.opts.cancelHold
+    self.p0, self.p0Geo = nil, nil
+  end
   self:_emit('cancelled', { reason = reason })
   return true
 end

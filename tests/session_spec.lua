@@ -349,6 +349,18 @@ describe('sprint', function()
     assert.equal('reset', s.cancelReason)
   end)
 
+  it('goes straight back to approaching the start when aborted', function()
+    begin(s, fake, 3.5)
+    s:popEvents()
+    assert.is_true(s:cancel('abort'))
+    assert.equal('approach', s.state)          -- no cancelled pause
+    assert.equal('cancelled', events(s))       -- (the app is still told)
+    -- and any other reason still pauses to say why
+    begin(s, fake, 3.5)
+    s:cancel('vehicle')
+    assert.equal('cancelled', s.state)
+  end)
+
   it('ignores cancel requests when no run is going', function()
     assert.is_false(s:cancel('reset'))
     assert.equal('approach', s.state)

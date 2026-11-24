@@ -342,6 +342,8 @@
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
     <div ng-if="s.run.state === 'approach'">
+      <!-- a message first (a run aborted, say), then what to do -->
+      <div class="msg" ng-if="s.message">{{ s.message }}</div>
       <div ng-if="s.run.toStart && s.run.toStart.distance > 50">
         Start is {{ fmtDist(s.run.toStart.distance) }} {{ s.run.toStart.compass }}
         <div>
@@ -350,7 +352,7 @@
         </div>
       </div>
       <div class="muted" ng-if="!s.run.canStart">Drive into the green start and stop, then press Start.</div>
-      <div ng-if="s.run.canStart">In the start. Press Start when you're ready.</div>
+      <div ng-if="s.run.canStart">Press Start when you're ready.</div>
     </div>
 
     <div ng-if="s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"
@@ -434,7 +436,7 @@
       Times aren't saved for this car: its setup isn't a saved config. Save it as a config to record times.
     </div>
     <!-- (not while the run shows as cancelled: its own line says why) -->
-    <div class="msg" ng-if="s.message && s.run.state !== 'running' && s.run.state !== 'cancelled'">{{ s.message }}</div>
+    <div class="msg" ng-if="s.message && s.run.state !== 'running' && s.run.state !== 'cancelled' && s.run.state !== 'approach'">{{ s.message }}</div>
     </div>
     <div class="ett-foot">
       <span class="left">
