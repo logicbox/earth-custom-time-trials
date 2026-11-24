@@ -105,20 +105,16 @@
     .ett .big.time svg.sep { height: 0.75em; width: auto; fill: currentColor; vertical-align: baseline;
                              margin: 0 0.02em; overflow: visible; }
     /* the checkpoint / sector log fills the space left and scrolls back */
-    /* The timing list: rows in alternating light bands with a small gap between
-       them, like a table. It's exactly ROWS_SHOWN rows tall (6 x 22 px rows and
-       the 2 px gaps between them, 142 px), filled out with empty rows when there are fewer, so a row is never
-       cut off; more than that scrolls. */
-    .ett .ett-rows { flex: none; height: 142px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
-    .ett .ett-rows table { font-family: sans-serif; border-collapse: separate; border-spacing: 0; }
-    /* each row a band; the gap below it transparent (a border the band's
-       background stops short of), so whatever is behind shows through */
-    .ett .ett-rows td { height: 22px; padding: 0 6px; background: rgba(255, 255, 255, 0.03); white-space: nowrap;
-                        border-bottom: 2px solid transparent; background-clip: padding-box; }
-    .ett .ett-rows tr:last-child td { border-bottom: 0; }
-    /* background-color, not background: the shorthand would reset the clip
-       and paint the lighter rows over their gap */
-    .ett .ett-rows tr:nth-child(even) td { background-color: rgba(255, 255, 255, 0.06); }
+    /* The timing list, like a table: every other row a light band, the rest
+       clear (no gaps needed). It's exactly ROWS_SHOWN rows tall (6 x 22 px),
+       filled out with empty rows when there are fewer, so a row is never cut
+       off; more than that scrolls. Rows are sized border-box explicitly: the
+       game's UI may set box-sizing for everything. */
+    .ett .ett-rows { flex: none; height: 132px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
+    .ett .ett-rows table { font-family: sans-serif; border-collapse: collapse; border-spacing: 0; }
+    .ett .ett-rows td { box-sizing: border-box; height: 22px; padding: 0 6px; border: 0; white-space: nowrap;
+                        background: transparent; }
+    .ett .ett-rows tr:nth-child(odd) td { background-color: rgba(255, 255, 255, 0.09); }
     .ett .ett-rows tr.current td { color: #ffcf6b; }
     .ett .ett-rows tr.final td { color: #ffcf6b; }
     .ett .ett-rows tr.record td { color: #c387ff; }

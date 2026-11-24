@@ -132,8 +132,7 @@ A UI app with:
   the fastest lap
   so far this run is green there, or purple if it beats the lap record as it
   stood when the run began (a first ever record too). The list is drawn as a
-  table: rows in alternating light bands with a 2 px gap between them,
-  exactly six rows tall (filled out with empty rows when there are fewer,
+  table: every other row a light band, the rest clear, exactly six rows tall (filled out with empty rows when there are fewer,
   so no row is ever cut off), scrolling back to earlier times; a new row
   keeps the top in view, unless the player has scrolled down, when the rows
   they're looking at stay put
