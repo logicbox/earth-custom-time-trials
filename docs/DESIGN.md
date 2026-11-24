@@ -644,7 +644,10 @@ distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`), never more than 1.5 km
 tall (`MAX_HEIGHT`). So it grows with distance (2 km away on the level: 180
 m) and when the car is above it (on a ridge looking down into a valley). The
 terrain between isn't known, since it only streams in near the car, so
-this goes by the car and the distance alone. It starts 2 m below the
+this goes by the car and the distance alone. It also fades as the car closes in, so it doesn't
+fill the view: its usual opacity until the car is 100 m from its edge, then
+down to 10% opaque at 10 m and closer (`NEAR_FADE_START`, `NEAR_FADE_END`,
+`NEAR_MIN_ALPHA`), never gone; its label stays as it is. It starts 2 m below the
 ground so it doesn't float on a slope, and has its label (START, `n / N`,
 LAP n, FINISH) at eye level. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start

@@ -14,6 +14,12 @@ M.HEIGHT = 100             -- m; the shortest a column is (close by, on the leve
 -- out of the valley, and one in a valley sees it over the slope up to it),
 -- never more than MAX_HEIGHT tall. The terrain between isn't known (it only streams in
 -- near the car), so this goes by the car and the distance alone.
+-- Fading as the car closes in, so a column doesn't fill the view: its usual
+-- opacity until NEAR_FADE_START m from its edge, down to NEAR_MIN_ALPHA at
+-- NEAR_FADE_END m and closer; never gone.
+M.NEAR_FADE_START = 100    -- m from the column's edge
+M.NEAR_FADE_END = 10       -- m
+M.NEAR_MIN_ALPHA = 0.10    -- the column's opacity from there in
 M.SIGHT_ABOVE = 20         -- m
 M.SIGHT_GRADE = 0.08       -- of the horizontal distance
 M.MAX_HEIGHT = 1500        -- m
@@ -40,6 +46,17 @@ function M.columnTop(base, pos, carPos)
   return math.min(top, base + M.MAX_HEIGHT)
 end
 
+-- The column's opacity with the car at carPos: alpha (its style's) far off,
+-- fading to NEAR_MIN_ALPHA close by (never more than alpha).
+function M.nearAlpha(alpha, checkpoint, carPos)
+  if not carPos then return alpha end
+  local edge = math.max(0, checkpointDetector.horizontalDistance(checkpoint.pos, carPos) - checkpoint.width / 2)
+  local lo = math.min(alpha, M.NEAR_MIN_ALPHA)
+  local span = M.NEAR_FADE_START - M.NEAR_FADE_END
+  local k = span > 0 and math.max(0, math.min(1, (edge - M.NEAR_FADE_END) / span)) or (edge > M.NEAR_FADE_END and 1 or 0)
+  return lo + (alpha - lo) * k
+end
+
 -- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
 function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   local dd = rawget(_G, 'debugDrawer')
@@ -54,7 +71,7 @@ function M.drawCheckpoint(checkpoint, style, label, carPos, fade)
   local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
   pcall(function()
     dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, M.columnTop(base, p, carPos)),
-      checkpoint.width / 2, ColorF(c.r, c.g, c.b, c.a * fade))
+      checkpoint.width / 2, ColorF(c.r, c.g, c.b, M.nearAlpha(c.a, checkpoint, carPos) * fade))
     if label then
       dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
         ColorF(1, 1, 1, fade), true, false, ColorI(0, 0, 0, math.floor(160 * fade + 0.5)))

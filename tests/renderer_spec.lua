@@ -64,6 +64,23 @@ describe('finish flag', function()
   end)
 end)
 
+describe('fading close up', function()
+  local cp = { pos = p(0, 0), width = 8 }   -- its edge 4 m from the middle
+
+  it('keeps its opacity far off, fades to 10% by 10 m, and never goes', function()
+    assert.near(0.35, renderer.nearAlpha(0.35, cp, p(0, -204)), 1e-9)     -- 200 m from the edge
+    assert.near(0.35, renderer.nearAlpha(0.35, cp, p(0, -104)), 1e-9)     -- 100 m: starts fading
+    assert.near(0.225, renderer.nearAlpha(0.35, cp, p(0, -59)), 1e-9)     -- 55 m: halfway
+    assert.near(0.10, renderer.nearAlpha(0.35, cp, p(0, -14)), 1e-9)      -- 10 m
+    assert.near(0.10, renderer.nearAlpha(0.35, cp, p(0, 0)), 1e-9)        -- inside it: still there
+  end)
+
+  it('never makes a faint column brighter', function()
+    assert.near(0.05, renderer.nearAlpha(0.05, cp, p(0, -204)), 1e-9)
+    assert.near(0.05, renderer.nearAlpha(0.05, cp, p(0, -5)), 1e-9)
+  end)
+end)
+
 describe('column height', function()
   local cp = p(0, 0, 100)
 
