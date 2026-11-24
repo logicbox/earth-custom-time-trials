@@ -588,21 +588,6 @@ circuit, crossing the
 start/finish line to finish a lap uses the footprint like any other
 checkpoint.
 
-The finish of a sprint is the other exception: it's a line, not the
-cylinder. The **finish line** stands on the edge of the finish cylinder
-nearest the car, square to the direction from the car to the finish's centre
-(the car's own direction right on top of it), twice as wide as the finish
-(16 m for an 8 m finish) and 20 cm thick, so it turns to face the car as the
-car moves. Once the car is within 20 m of the cylinder's edge the line stops
-turning, so it doesn't look as if it's dodging the car; it turns again only
-if the car goes back beyond 30 m. The session keeps the line, so the barrier
-drawn (section 6.5) and the line tested are the same; it keeps only the
-line's direction, so a rebase doesn't move it. The run finishes when any
-part of the footprint touches the line's near face within its width
-(anywhere from there to the finish's centre counts, so a fast frame can't
-jump it), with no 10 cm allowance, timed within the frame, and with the same
-height check as a checkpoint.
-
 Only the next expected checkpoint is tested.
 
 Passing a checkpoint plays the game's own checkpoint sound
@@ -643,21 +628,18 @@ LAP n, FINISH) at eye level. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start
 itself is no longer drawn.
 
-**The finish of a sprint** is a chequered barrier, and its column too, so
-the finish can be seen from far off. The column fades out as the car closes
-in: whole until the car is 100 m from the cylinder's edge, gone by 50 m
-(`renderer.FINISH_FADE_START` and `FINISH_FADE_END`, in Lua), leaving the
-barrier. The barrier is twice as wide as the finish, 1.25 m tall and 20 cm
-thick (its base 30 cm below the finish's altitude so it doesn't float), two
-rows of black and white boxes, drawn on the finish line (section
-6.3): on the edge of the finish cylinder nearest the car and square to it, so
-it faces the car and swings round the finish's centre as the car moves, until
-the car is within 20 m and it stops turning (faint while it's the checkpoint
-after next). `debugDrawer` has no objects to
-parent, so it's a parent transform done by hand: the chequer is laid out once
-in the barrier's own frame (across and up), and each frame only that frame
-(its centre and across direction) is worked out. Circuits keep their
-start/finish column.
+**The finish of a sprint** is its column like any checkpoint (passed the
+same way, section 6.3), with a chequered flag inside it in place of the
+which-way sign: a chequer of 0.5 m black and white boxes, 8 across and 6
+up, the top left one black (4 x 3 m, 10 cm thick; `renderer.FLAG_COLS`,
+`FLAG_ROWS`, `FLAG_CELL`), its centre
+at the sign's height (2.3 m above the finish's altitude), turned to face the
+car as the sign is (right on top of it, square to the car's direction), and
+faint while the finish is the checkpoint after next. `debugDrawer` has no
+objects to parent, so it's a parent transform done by hand: the chequer is
+laid out once in the flag's own frame (across and up from its centre), and
+each frame only that frame (its centre and across direction) is worked out.
+Circuits keep their start/finish column.
 
 **Which way next**: once the next checkpoint is within
 250 m, a sign is drawn inside its column (the start's too, before Start,
@@ -667,13 +649,13 @@ start/finish each lap, as for any checkpoint), low enough to see from the cockpi
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
 up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
 1.6 m long (both `drawSquarePrism`,
-the call the columns and the finish barrier use), so from the car it's a square with a
+the call the columns and the finish flag use), so from the car it's a square with a
 triangle on it. It points one of four ways for the turn after the
 checkpoint, as the driver sees it: up for ahead, left, right, or down for
 back. The turn is measured against the line the car is approaching on, so
 the sign reads the same from any direction of approach (`turnHint.lua`). It
-goes with its checkpoint, and there's none before a sprint's finish, whose
-label already says FINISH. The first error drawing it is logged to
+goes with its checkpoint, and there's none before a sprint's finish, which
+has its chequered flag instead. The first error drawing it is logged to
 `beamng.log`.
 
 Redrawing every frame means origin shifts and streaming never leave stale

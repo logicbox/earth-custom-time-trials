@@ -75,10 +75,9 @@ describe('sprint', function()
     drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
     assert.equal('finished', s.state)
     assert.equal('split,split,finished', events(s))
-    -- the cylinder's edge at 100 - R m, and the finish line's near face 10 cm
-    -- before the finish's edge, at 20 m/s, interpolated inside the frame
+    -- the cylinders' edges at 100 - R and 200 - R m, at 20 m/s, interpolated inside the frame
     assert.near(t0 + (100 - R) / 20, s.result.splits[1], 1e-6)
-    assert.near(t0 + (200 - R - 0.1) / 20, s.result.total, 1e-6)
+    assert.near(t0 + (200 - R) / 20, s.result.total, 1e-6)
   end)
 
   it('never starts on its own', function()
@@ -369,21 +368,6 @@ describe('sprint', function()
     assert.near(t0 + (100 - R) / 20, s.splits[1], 1e-6)
   end)
 
-  it('freezes the finish line near the finish, and finishes on any part of it', function()
-    begin(s, fake, 3.5)
-    drive(s, fake, { 0, 0 }, { 0, 180 }, 20)          -- checkpoint 1 passed; 16 m from the finish
-    assert.equal(3, s:nextCheckpointIndex())
-    local line = s:finishLine(fake.carPos(0, 180, 0))
-    assert.is_true(line.frozen)
-    -- swerve off to the east: the line stays put, facing north
-    drive(s, fake, { 0, 180 }, { 7, 185 }, 20)
-    line = s:finishLine(fake.carPos(7, 185, 0))
-    assert.near(0, line.dir.x, 1e-6); assert.near(1, line.dir.y, 1e-6)
-    -- 7 m off centre misses the 8 m cylinder but not the 16 m line
-    drive(s, fake, { 7, 185 }, { 7, 205 }, 20)
-    assert.equal('finished', s.state)
-  end)
-
   it('keeps timing through a rebase', function()
     begin(s, fake, 3.5)
     local t0 = s.clock
@@ -395,7 +379,7 @@ describe('sprint', function()
     assert.equal('finished', s.state)
     -- one frame happens during the rebase; the crossing test resumes after it
     assert.near(t0 + (100 - R) / 20, s.result.splits[1], 1e-6)
-    assert.near(t0 + (200 - R - 0.1) / 20, s.result.total, 1e-6)   -- the finish line's near face
+    assert.near(t0 + (200 - R) / 20, s.result.total, 1e-6)
   end)
 
   it('cancels when a rebase is really a teleport', function()

@@ -26,29 +26,41 @@ local function p(x, y, z) return { x = x, y = y, z = z or 0 } end
 describe('finish flag', function()
   local finish = { pos = p(0, 0), width = 8 }
 
-  it('is a chequer of boxes, two rows, twice as wide as the finish', function()
-    local cells = renderer.flagLayout(8)
-    assert.equal(0, #cells % 2)
-    local left, right, blacks = math.huge, -math.huge, 0
+  it('is a chequer of 8 x 6 boxes round its centre, black top left, neighbours alternating', function()
+    local cells = renderer.flagLayout()
+    assert.equal(48, #cells)
+    local left, right, top, bottom, blacks = math.huge, -math.huge, -math.huge, math.huge, 0
+    local h = renderer.FLAG_CELL / 2
     for _, c in ipairs(cells) do
-      left = math.min(left, c.across - c.w / 2); right = math.max(right, c.across + c.w / 2)
+      left = math.min(left, c.across - h); right = math.max(right, c.across + h)
+      top = math.max(top, c.up + h); bottom = math.min(bottom, c.up - h)
       if c.black then blacks = blacks + 1 end
     end
-    assert.near(-8, left, 1e-9); assert.near(8, right, 1e-9)   -- 16 m: twice the 8 m finish
-    assert.equal(#cells / 2, blacks)
-    -- neighbours alternate, across and up
-    assert.is_true(cells[1].black ~= cells[2].black)
-    assert.is_true(cells[1].black ~= cells[3].black)
+    assert.near(-2, left, 1e-9); assert.near(2, right, 1e-9)        -- 4 m wide
+    assert.near(1.5, top, 1e-9); assert.near(-1.5, bottom, 1e-9)    -- 3 m tall
+    assert.equal(24, blacks)
+    assert.is_true(cells[1].black)                                   -- top left: black
+    assert.is_true(cells[1].black ~= cells[2].black)                 -- down
+    assert.is_true(cells[1].black ~= cells[7].black)                 -- across
   end)
 
-  it('draws one box per cell, along the barrier', function()
+  it('stands in the middle of the finish at sign height, facing the car', function()
+    local f = renderer.flagFrame(finish, p(0, -100), nil)
+    assert.near(0, f.x, 1e-9); assert.near(0, f.y, 1e-9); assert.near(renderer.SIGN_HEIGHT, f.z, 1e-9)
+    assert.near(1, f.rx, 1e-9); assert.near(0, f.ry, 1e-9)   -- across: the driver's right (east)
+    local e = renderer.flagFrame(finish, p(100, 0), nil)       -- the car to the east
+    assert.near(0, e.rx, 1e-9); assert.near(1, e.ry, 1e-9)   -- turned: right is north
+    local top = renderer.flagFrame(finish, p(0.1, 0), { x = 0, y = 1 })   -- right on top: the car's direction
+    assert.near(1, top.rx, 1e-9)
+  end)
+
+  it('draws one box per cell, across the line of sight', function()
     fakeDrawer()
-    local gd = require('earthTimeTrial/checkpointDetector')
-    renderer.drawFinishFlag(gd.finishLine(finish, p(0, -100), nil, nil), p(0, -100), false)
-    assert.equal(#renderer.flagLayout(8), #drawn.prisms)
+    renderer.drawFinishFlag(finish, p(0, -100), nil, false)
+    assert.equal(48, #drawn.prisms)
     local b = drawn.prisms[1]
-    assert.near(-4, b.a.y, 1e-9); assert.near(-4, b.b.y, 1e-9)   -- runs across (east-west) at the near edge
-    assert.near(1.25 / 2, b.size[1], 1e-9)                       -- two rows in 1.25 m
+    assert.near(0, b.a.y, 1e-9); assert.near(0, b.b.y, 1e-9)    -- runs east-west through the middle
+    assert.near(renderer.FLAG_CELL, b.size[1], 1e-9)
   end)
 end)
 
@@ -63,27 +75,15 @@ describe('drawing a run', function()
     return s, fake
   end
 
-  it('draws a sprint finish as the chequered barrier, its column fading out close up', function()
+  it('draws a sprint finish as its column with the chequered flag in it', function()
     local s, fake = running('sprint')
     -- drive past checkpoint 1: the finish (at 200 m) is next
     for i = 1, 400 do s:update({ pos = fake.carPos(0, i * 0.4, 0), speed = 24, dt = DT, dtReal = DT }) end
     assert.equal(3, s:nextCheckpointIndex())
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 140, 0), true, { x = 0, y = 1 })   -- 56 m from its edge: faint
+    renderer.drawSession(s, fake.carPos(0, 190, 0), true, { x = 0, y = 1 })   -- close up: still its column
     assert.equal(1, drawn.cylinders)
-    assert.is_true(#drawn.prisms >= #renderer.flagLayout(8))
-    fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 150, 0), true, { x = 0, y = 1 })   -- 46 m: gone
-    assert.equal(0, drawn.cylinders)
-    assert.is_true(#drawn.prisms >= #renderer.flagLayout(8))
-  end)
-
-  it('fades the finish column between 100 m and 50 m from its edge', function()
-    local finish = { pos = p(0, 0), width = 8 }
-    assert.equal(1, renderer.finishFade(finish, p(0, -104)))
-    assert.near(0.5, renderer.finishFade(finish, p(0, -79)), 1e-9)
-    assert.equal(0, renderer.finishFade(finish, p(0, -54)))
-    assert.equal(0, renderer.finishFade(finish, p(0, -10)))
+    assert.is_true(#drawn.prisms >= 48)
   end)
 
   it('draws it faintly while it is the checkpoint after next', function()

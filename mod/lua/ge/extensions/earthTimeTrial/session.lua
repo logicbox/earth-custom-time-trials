@@ -113,7 +113,6 @@ function Session:_resetRun()
   self.curLap = {}        -- this lap's time so far at each sector (1..perLap)
   self.bestAt = {}        -- best lap time so far at each sector, over completed laps
   self.rows = {}          -- the HUD's rows, made as each checkpoint is passed
-  self.finishHeld = nil   -- the finish line as last placed (finishLine)
   self.resets = 0         -- vehicle resets this run
   self.jumpPending = nil  -- s left to wait for a reset after a jump
 end
@@ -168,26 +167,6 @@ function Session:startLine()
   if not dir then return nil end
   self.cache.startLine = checkpointDetector.startLine(start, dir)
   return self.cache.startLine
-end
-
--- Is checkpoint i the finish of a sprint (a line, not a cylinder)?
-function Session:isSprintFinish(i)
-  local n = #self.route.checkpoints
-  return not self.circuit and i == n and n > 1
-end
-
--- The sprint's finish line for the car at carPos (checkpointDetector.
--- finishLine), held between calls so it stops turning near the finish; the
--- same line is drawn and tested. nil for circuits or while the world isn't
--- there.
-function Session:finishLine(carPos, carDir)
-  local n = #self.route.checkpoints
-  if not self:isSprintFinish(n) or not carPos then return nil end
-  local finish = self:checkpointFrame(n)
-  if not finish then return nil end
-  local line = checkpointDetector.finishLine(finish, carPos, carDir, self.finishHeld)
-  if line then self.finishHeld = line end
-  return line
 end
 
 -- Index of the next checkpoint the car must pass: the start while
@@ -319,14 +298,8 @@ function Session:update(input)
     local checkpoint = self:checkpointFrame(ci)
     if checkpoint then
       -- any part of the car counts (the start, while staging, needs its
-      -- centre); a sprint's finish is its chequered line
-      local f
-      local line = self:isSprintFinish(ci) and self:finishLine(p1, input.shape and input.shape.fwd)
-      if line then
-        f = checkpointDetector.lineCrossing(line, p0, p1, input.shape)
-      else
-        f = checkpointDetector.crossing(checkpoint, p0, p1, input.shape)
-      end
+      -- centre)
+      local f = checkpointDetector.crossing(checkpoint, p0, p1, input.shape)
       if f then
         t0 = t0 or (self.clock - dt)
         self:_passCheckpoint(t0 + f * (self.clock - t0))
