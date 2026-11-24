@@ -773,7 +773,7 @@ line of the nearest road instead of exactly at the destination
 1. The game's road graph, where the world has streamed in round the
    destination (it only holds the roads near the car): the destination
    projected onto the nearest road segment (`map.findClosestRoad`), if
-   that's within 30 m (`roadSnap.SNAP_MAX`).
+   that's within 20 m (`roadSnap.SNAP_MAX`).
 2. Otherwise BeamNG.Earth's planned GPS route to the destination: its last
    point is where OSRM put the destination on the road, used if within
    150 m (`ROUTE_MAX`) and the route is this destination's. While the route

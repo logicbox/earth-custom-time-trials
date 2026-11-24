@@ -14,7 +14,7 @@
 
 local M = {}
 
-M.SNAP_MAX = 30     -- m: snap to the road graph's nearest road this close
+M.SNAP_MAX = 20     -- m: snap to the road graph's nearest road this close
 M.ROUTE_MAX = 150   -- m: or move to the GPS route's end this close
 
 -- The point on segment a-b nearest (x, y), in the plane: qx, qy and the
