@@ -145,6 +145,12 @@ A UI app with:
   the finish, so the result shows. Which it is is kept in the
   extension, so it stays put when the game recreates the app. The timer sits
   in a box of its own, evenly spaced between the title and what follows
+- while running, a compass in a tab hanging under the panel's outer edge
+  (its right when the app is on the right of the screen, its left when it's
+  on the left), set in 8 px from it as the tab bar is from the panel's top,
+  a lighter grey than the panel, so it moves down when the panel opens: a
+  strip as tall as the tab bar is wide (36 px) with an arrow pointing at the
+  next checkpoint from where the car points, then the distance to it
 - while running, the footer shows in white, between its buttons, where the
   car is on the route: "Split n/N" (a sprint) or "Sector n/N" (a circuit),
   the split or sector being driven

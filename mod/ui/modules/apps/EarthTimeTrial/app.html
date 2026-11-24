@@ -30,7 +30,7 @@
        there it scrolls too. The min height is on what it holds (.ett-mode), the
        same for every panel: a folded running route's height (139 px, less the
        panel's 16 px of padding). */
-    .ett .ett-panel { flex: 1; min-width: 0; max-height: min(600px, 100%); box-sizing: border-box;
+    .ett .ett-panel { flex: 0 1 auto; min-width: 0; min-height: 0; max-height: 600px; box-sizing: border-box;
                       padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
@@ -187,6 +187,23 @@
     .ett .home .info { font-size: 11px; color: #9aa; white-space: nowrap; margin-bottom: 1px; }
     .ett .home .acts { position: absolute; left: 10px; right: 10px; bottom: 9px; display: flex; gap: 6px; }
     .ett .home .acts button { flex: 1; margin: 0; }
+    .ett .ett-stack { flex: 1; min-width: 0; max-height: 100%; display: flex; flex-direction: column; }
+    /* the compass hangs under the panel's outer edge (right when the app is on
+       the right of the screen, left when it's on the left), set in 8 px from
+       it (as the tab bar is from the panel's top) */
+    .ett.tab-left .ett-stack { align-items: flex-end; }
+    .ett.tab-right .ett-stack { align-items: flex-start; }
+    .ett.tab-left .ett-compass { margin-right: 8px; }
+    .ett.tab-right .ett-compass { margin-left: 8px; }
+    .ett .ett-stack .ett-panel { align-self: stretch; }
+    /* the compass tab: flush under the panel, rounded on its bottom corners */
+    .ett .ett-compass { flex: none; box-sizing: border-box; display: flex; align-items: center;
+                        background: rgba(20, 22, 26, 0.85); color: #fff; white-space: nowrap; }
+    .ett .ett-compass { border-radius: 0 0 6px 6px; background: rgba(58, 64, 74, 0.9);   /* lighter than the panel */
+                        /* as tall as the tab bar is wide: the compass, then the distance */
+                        height: 36px; padding: 0 10px 0 6px; gap: 6px; }
+    .ett .ett-compass svg { width: 26px; height: 26px; }
+    .ett .ett-compass .dist { font-size: 13px; font-variant-numeric: tabular-nums; }
   </style>
 
   <!-- The countdown, huge over the middle of the screen: 3, 2, 1 (nothing in
@@ -220,6 +237,8 @@
 
   <!-- The panel: the open tab, or the loaded route. On first load there's
        none, just the header. -->
+  <!-- the panel, and under it during a run the compass tab -->
+  <div class="ett-stack">
   <div class="ett-panel"
        ng-class="{ runopen: s.mode === 'run' && s.runExpanded }">
   <!-- BeamNG.Earth missing or too old -->
@@ -578,6 +597,20 @@
         <span><button ng-click="modal().cancel()">{{ modal().cancelLabel || 'Cancel' }}</button></span>
       </div>
     </div>
+  </div>
+  </div>
+
+  <!-- The compass: during a run, a tab hanging under the panel's outer edge, an
+       arrow pointing at the next checkpoint from where the car points, and
+       the distance to it. -->
+  <div class="ett-compass" ng-if="s.mode === 'run' && s.run.state === 'running' && s.run.nextDistance !== undefined">
+    <svg viewBox="-12 -12 24 24" aria-hidden="true">
+      <circle r="10.5" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"/>
+      <g ng-attr-transform="rotate({{ s.run.nextBearing || 0 }})">
+        <path d="M0 -8.5 L4.5 4.5 L0 2 L-4.5 4.5 Z" fill="#ffcf6b"/>
+      </g>
+    </svg>
+    <span class="dist">{{ fmtDist(s.run.nextDistance) }}</span>
   </div>
   </div>
 </div>

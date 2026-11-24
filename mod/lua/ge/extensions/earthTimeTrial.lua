@@ -229,6 +229,12 @@ local function buildState()
         local pos = carState(veh)
         local dx, dy = f.pos.x - pos.x, f.pos.y - pos.y
         s.run.nextDistance = math.sqrt(dx * dx + dy * dy)
+        -- for the compass: which way the checkpoint is from where the car
+        -- points, in degrees (0 ahead, + to the right)
+        local ok, d = pcall(function() return veh:getDirectionVector() end)
+        if ok and d and (d.x ~= 0 or d.y ~= 0) then
+          s.run.nextBearing = math.deg(math.atan2(dx * d.y - dy * d.x, dx * d.x + dy * d.y))
+        end
       end
     end
     if s.run.state == 'approach' or s.run.state == 'cancelled' then
