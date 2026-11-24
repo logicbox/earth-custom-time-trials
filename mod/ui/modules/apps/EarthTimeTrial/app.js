@@ -279,7 +279,7 @@ angular.module('beamng.apps')
       scope.rowLabel = function (lap, n, total) {
         if (n === undefined || n === null) return ''
         return scope.s.route && scope.s.route.type === 'circuit'
-          ? 'Lap ' + lap + ' Sector ' + n + ' / ' + total
+          ? 'L' + lap + ' Sector ' + n + '/' + total
           : 'Checkpoint ' + n + ' / ' + total
       }
 
@@ -357,14 +357,21 @@ angular.module('beamng.apps')
         return shortTime(Math.floor(Math.abs(t) * 10 + 1e-6), 10, 1, t < 0)
       }
 
-      // The big timer split into runs of digits and the separators between
-      // them (':' and '.'), which are drawn in another font
-      scope.timeParts = function (t) {
-        var str = scope.fmtTenths(t)
+      // The big timer split into runs of digits and the separators and signs
+      // between them (':', '.', '+', '-'), which are drawn as shapes
+      // what the big timer shows: the time, or for a moment after a checkpoint
+      // its delta on the best (signed, to the millisecond)
+      scope.timerParts = function () {
+        var d = scope.s.run && scope.s.run.flashDelta
+        if (typeof d === 'number') return scope.timeParts(null, scope.fmtDelta(d))
+        return scope.timeParts(scope.s.run && scope.s.run.time)
+      }
+      scope.timeParts = function (t, text) {
+        var str = text !== undefined ? text : scope.fmtTenths(t)
         if (str === scope.lastTimeStr) return scope.lastTimeParts   // the same object while it's unchanged
         var parts = []
-        str.split(/([:.])/).forEach(function (piece) {
-          if (piece !== '') parts.push({ t: piece, sep: piece === ':' || piece === '.' })
+        str.split(/([:.+-])/).forEach(function (piece) {
+          if (piece !== '') parts.push({ t: piece, sep: /^[:.+-]$/.test(piece) })
         })
         scope.lastTimeStr = str
         scope.lastTimeParts = parts

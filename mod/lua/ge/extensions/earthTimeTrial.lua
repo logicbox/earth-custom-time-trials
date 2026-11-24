@@ -22,6 +22,7 @@ local version = require('earthTimeTrial/version')
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
+local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
 -- mode: 'unavailable' | 'idle' | 'recording' | 'run' (a route is loaded)
@@ -50,6 +51,7 @@ local st = {
   routeCache = nil,    -- list from routeStore, refreshed on demand
   routesOpen = false,  -- the route list is showing (the folder tab)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
+  deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
 }
 
 local function logm(level, msg)
@@ -199,6 +201,8 @@ local function buildState()
                 checkpoints = #st.route.checkpoints }
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicleName
+    -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
+    s.run.flashDelta = st.deltaFlash and st.deltaFlash.delta or nil
     -- a setup that isn't a saved config: its times aren't recorded
     s.run.unrecorded = st.vehicle == nil
     -- once finished: whether it set a record, and the record it was up against
@@ -298,7 +302,8 @@ end
 
 -- A loaded route's panel: the detailed timing (the checkpoint / sector rows)
 -- shown or folded away (the double chevron). Kept here, so it stays as the
--- player left it when the game recreates the app.
+-- player left it when the game recreates the app. Each run starts folded
+-- (Start), and it opens by itself at the finish.
 function M.setRunExpanded(on)
   st.runExpanded = on and true or false
   pushState()
@@ -787,6 +792,7 @@ function M.loadRoute(id)
 end
 
 function M.closeRoute()
+  st.deltaFlash = nil
   cancelTurn()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
@@ -926,6 +932,8 @@ local function handleEvents()
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
       gpsToNextCheckpoint()
+      -- the delta on the best at this checkpoint takes the timer's place for a moment
+      st.deltaFlash = e.delta and { delta = e.delta, left = DELTA_SHOW } or nil
     elseif e.event == 'lap' then
       onLap(e)
     elseif e.event == 'cancelled' then
@@ -934,6 +942,9 @@ local function handleEvents()
     elseif e.event == 'restart' then
       clearRunGps()
     elseif e.event == 'staged' then
+      -- a new run starts folded, whatever the last one was left as
+      st.runExpanded = false
+      st.deltaFlash = nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
     elseif e.event == 'count' then
@@ -1050,6 +1061,14 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     if st.altTimer >= 1 then
       st.altTimer = 0
       fillAltitudes(pos)
+    end
+  end
+
+  if st.deltaFlash then
+    st.deltaFlash.left = st.deltaFlash.left - dtReal
+    if st.deltaFlash.left <= 0 then
+      st.deltaFlash = nil
+      pushState()
     end
   end
 

@@ -112,7 +112,6 @@
     .ett .ett-rows tr.head td { border-bottom: 1px solid #2a2f38; }
     .ett .ett-rows tr.final td { color: #ffcf6b; }
     .ett .ett-rows tr.record td { color: #c387ff; }
-    .ett .ett-rows td.lapdone { font-weight: bold; }
     .ett .ett-rows tr td.sessionbest { color: #4cd964; }
     .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
@@ -329,8 +328,13 @@
            cramped). The squares' box is the digits' height, sitting on the baseline. -->
       <!-- the timer's box: later it can hold a checkpoint delta in place of the time -->
       <div class="timer-box">
-      <div class="big time"><span ng-repeat="p in timeParts(s.run.time) track by $index"
-           ><span ng-if="!p.sep">{{ p.t }}</span><svg ng-if="p.t === ':'" class="sep" viewBox="0 0 23 75"
+      <!-- for DELTA_SHOW s after a checkpoint, its delta on the best takes the
+           time's place, green ahead, red behind; the signs drawn like the colon -->
+      <div class="big time" ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 }"
+           ><span ng-repeat="p in timerParts() track by $index"
+           ><span ng-if="!p.sep">{{ p.t }}</span><svg ng-if="p.t === '+'" class="sep" viewBox="0 0 36 75"
+           aria-label="+"><polygon points="6.3,43.5 32.3,43.5 33,36.5 7,36.5"/><polygon points="14.7,54 21.7,54 24.7,26 17.7,26"/></svg
+           ><svg ng-if="p.t === '-'" class="sep" viewBox="0 0 36 75" aria-label="-"><polygon points="6.2,44.5 32.2,44.5 33.2,35.5 7.2,35.5"/></svg><svg ng-if="p.t === ':'" class="sep" viewBox="0 0 23 75"
            aria-label=":"><polygon points="4.5,61 15.5,61 16.6,50 5.6,50"/><polygon points="7.8,29 18.8,29 20,18 9,18"/></svg
            ><svg ng-if="p.t === '.'" class="sep" viewBox="0 0 20 75" aria-label="."><polygon points="3,75 14,75 15.2,64 4.2,64"/></svg
            ></span></div>
@@ -358,7 +362,7 @@
             <td class="num" ng-class="{ ahead: totalDelta() < 0, behind: totalDelta() > 0 }">{{ fmtDelta(totalDelta()) }}</td>
           </tr>
           <tr ng-repeat="r in newestFirst(s.run.rows) track by $index">
-            <td ng-class="{ lapdone: isCircuit() && r.n === r.total }">{{ rowLabel(r.lap, r.n, r.total) }}</td>
+            <td>{{ rowLabel(r.lap, r.n, r.total) }}</td>
             <td class="num">{{ fmtTime(r.time) }}</td>
             <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
@@ -406,11 +410,12 @@
           </svg>
         </button>
         <button class="primary" ng-if="s.run.state === 'approach'" ng-click="start()" ng-disabled="!s.run.canStart">Start</button>
-        <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
         <button class="primary" ng-if="s.run.state === 'finished'" ng-click="restart()">Restart</button>
       </span>
       <span>
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
+        <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->
+        <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
         <!-- not mid-run: Abort (sprint) or Stop (circuit) end it first -->
         <button ng-if="s.run.state !== 'running'" ng-click="close()">Close route</button>
       </span>

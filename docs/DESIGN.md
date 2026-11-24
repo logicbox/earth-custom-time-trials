@@ -114,7 +114,7 @@ A UI app with:
   under a second: 1:10.343, 1:05.300, 12.345, 1.233, 0.999 (the big timer the
   same in tenths: 1:10.3, 1.2, 0.9); time columns are right aligned with
   even-width digits
-- `Checkpoint n / N` (sprints) or `Lap l Sector n / N` (circuits): the
+- `Checkpoint n / N` (sprints) or `Ll Sector n/N` (circuits, e.g. `L2 Sector 1/3`): the
   number of the checkpoint being driven towards, matching its in-world label.
   A sprint with a start, one checkpoint and a finish shows 1/2 from GO, then
   2/2 on the way to the finish. A circuit numbers the stretches of each lap,
@@ -124,12 +124,12 @@ A UI app with:
   towards with the distance to it, then a row for each checkpoint passed,
   newest first. Sprints: "Checkpoint 1 / 3",
   the split (time since GO) and the delta on your best run at that checkpoint.
-  Circuits: "Lap 2 Sector 1 / 3", that sector's own time, the lap time so far,
+  Circuits: "L2 Sector 1/3", that sector's own time, the lap time so far,
   and the delta of that against the best lap time at the same point in any
   earlier lap this run (none in the first lap; on the last sector it's the
   lap time against the best earlier lap). On each lap's last sector row the
-  lap time so far is the completed lap's time, shown in bold with the row's
-  label; the fastest lap
+  lap time so far is the completed lap's time (nothing in the list is bold);
+  the fastest lap
   so far this run is green there, or purple if it beats the lap record as it
   stood when the run began (a first ever record too). The list fills the
   space the app has and scrolls back to earlier times; a new row keeps the
@@ -139,11 +139,18 @@ A UI app with:
   Start, the hint), with no minimum height. While running or finished, a
   double chevron button at the bottom left opens it to the detailed timing
   (the checkpoint / sector rows, or the result) at the usual height, and
-  folds it again (the chevron points down to open, up to fold). It opens by
-  itself at the finish, so the result shows. Which it is is kept in the
+  folds it again (the chevron points down to open, up to fold). Each run
+  starts folded, however the last one was left, and it opens by itself at
+  the finish, so the result shows. Which it is is kept in the
   extension, so it stays put when the game recreates the app. The timer sits
-  in a box of its own (later a checkpoint's delta can take its place there),
-  evenly spaced between the title and what follows
+  in a box of its own, evenly spaced between the title and what follows
+- for 3 s (real time, `DELTA_SHOW`) after each checkpoint (the finish and a
+  circuit's line included), its delta on the best takes the timer's place,
+  in the same font: signed to the millisecond (+0.210, -0.400), green ahead,
+  red behind, the signs drawn as slanted bars like the colon. A sprint's
+  delta is on the best run, a circuit's on the best earlier lap this run at
+  the same point; with nothing to compare against (a first run, a first
+  lap) the timer stays
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
 - a header bar, always there, above the rest of the app: the add-on's title
   and version on the left; on the right a **+** (a new route, section 4.2),
@@ -164,8 +171,8 @@ A UI app with:
   more room). Beyond that its middle scrolls, with a slim pale scrollbar,
   and its footer buttons stay at the bottom
 - buttons in a footer that stays at the bottom of the app however it's sized:
-  the orange actions (Start, Stop, Restart, Save) on the left; Close route,
-  Cancel and Abort on the right. Close route isn't shown while a run is
+  the orange actions (Start, Restart, Save) on the left; Close route, Cancel,
+  Abort and a circuit's orange Stop on the right. Close route isn't shown while a run is
   going: Abort (a sprint) or Stop (a circuit) ends it first
 - the route list (the folder tab), sorted by distance from the car to each
   route's start: each route in a light rounded lozenge, its name with that
