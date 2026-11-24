@@ -647,7 +647,7 @@ for the way out of it, until the car is inside the start, where it would
 block the view; none during the countdown; on a circuit it's back at the
 start/finish each lap, as for any checkpoint), low enough to see from the cockpit
 (its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
-up): an arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
+up): a white arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
 1.6 m long (both `drawSquarePrism`,
 the call the columns and the finish flag use), so from the car it's a square with a
 triangle on it. It points one of four ways for the turn after the

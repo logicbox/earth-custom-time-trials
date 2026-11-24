@@ -56,7 +56,7 @@ M.SIGN_HEIGHT = 2.3      -- m above the checkpoint's altitude, the arrow's centr
 M.SIGN_BODY = 1.4        -- m, the cube's side
 M.SIGN_HEAD_WIDTH = 2.8  -- m, the pyramid's base
 M.SIGN_HEAD_LENGTH = 1.6 -- m, the pyramid's height
-M.SIGN_COLOUR = { r = 1.0, g = 0.81, b = 0.42, a = 0.9 }
+M.SIGN_COLOUR = { r = 1.0, g = 1.0, b = 1.0, a = 0.9 }   -- white
 
 -- the four ways the arrow points, as a rotation from up (degrees, + right)
 local SIGN_TURN = { ahead = 0, right = 90, back = 180, left = -90 }
