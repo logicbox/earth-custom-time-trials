@@ -27,8 +27,6 @@
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 123px; display: flex; flex-direction: column; }
-    /* a running route opened to its timing: the taller panel it always had (278 px) */
-    .ett .ett-panel.runopen .ett-mode { min-height: 262px; }
     .ett button.fold svg { transition: transform 0.15s; }
     .ett button.fold svg.up { transform: rotate(180deg); }
     /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
@@ -107,10 +105,21 @@
     .ett .big.time svg.sep { height: 0.75em; width: auto; fill: currentColor; vertical-align: baseline;
                              margin: 0 0.02em; overflow: visible; }
     /* the checkpoint / sector log fills the space left and scrolls back */
-    .ett .ett-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
-    .ett .ett-rows table { font-family: sans-serif; }
+    /* The timing list: rows in alternating light bands with a small gap between
+       them, like a table. It's exactly ROWS_SHOWN rows tall (6 x 22 px rows and
+       the 2 px gaps between them, 142 px), filled out with empty rows when there are fewer, so a row is never
+       cut off; more than that scrolls. */
+    .ett .ett-rows { flex: none; height: 142px; overflow-y: auto; margin: 4px 0; font-family: sans-serif; }
+    .ett .ett-rows table { font-family: sans-serif; border-collapse: separate; border-spacing: 0; }
+    /* each row a band; the gap below it transparent (a border the band's
+       background stops short of), so whatever is behind shows through */
+    .ett .ett-rows td { height: 22px; padding: 0 6px; background: rgba(255, 255, 255, 0.03); white-space: nowrap;
+                        border-bottom: 2px solid transparent; background-clip: padding-box; }
+    .ett .ett-rows tr:last-child td { border-bottom: 0; }
+    /* background-color, not background: the shorthand would reset the clip
+       and paint the lighter rows over their gap */
+    .ett .ett-rows tr:nth-child(even) td { background-color: rgba(255, 255, 255, 0.06); }
     .ett .ett-rows tr.current td { color: #ffcf6b; }
-    .ett .ett-rows tr.head td { border-bottom: 1px solid #2a2f38; }
     .ett .ett-rows tr.final td { color: #ffcf6b; }
     .ett .ett-rows tr.record td { color: #c387ff; }
     .ett .ett-rows tr td.sessionbest { color: #4cd964; }
@@ -368,6 +377,10 @@
             <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
           </tr>
+          <!-- empty rows, so a short list still fills the table -->
+          <tr class="filler" ng-repeat="f in fillerRows((s.run.rows || []).length + 1) track by $index">
+            <td></td><td></td><td ng-if="isCircuit()"></td><td></td>
+          </tr>
         </table>
         <!-- a stopped circuit: Best lap first, then the laps in order -->
         <table ng-if="s.run.state === 'finished' && isCircuit()">
@@ -383,6 +396,9 @@
             <td class="num" ng-class="{ ahead: lapDelta($index) < 0, behind: lapDelta($index) > 0 }">{{ fmtDelta(lapDelta($index)) }}</td>
           </tr>
           <tr ng-if="!s.run.result.lapTimes.length"><td class="muted">No laps completed</td><td></td><td></td></tr>
+          <tr class="filler" ng-repeat="f in fillerRows((s.run.result.lapTimes || []).length + 1) track by $index">
+            <td></td><td></td><td></td>
+          </tr>
         </table>
       </div>
     </div>

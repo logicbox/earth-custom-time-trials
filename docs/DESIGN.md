@@ -131,10 +131,12 @@ A UI app with:
   lap time so far is the completed lap's time (nothing in the list is bold);
   the fastest lap
   so far this run is green there, or purple if it beats the lap record as it
-  stood when the run began (a first ever record too). The list fills the
-  space the app has and scrolls back to earlier times; a new row keeps the
-  top in view, unless the player has scrolled down, when the rows they're
-  looking at stay put
+  stood when the run began (a first ever record too). The list is drawn as a
+  table: rows in alternating light bands with a 2 px gap between them,
+  exactly six rows tall (filled out with empty rows when there are fewer,
+  so no row is ever cut off), scrolling back to earlier times; a new row
+  keeps the top in view, unless the player has scrolled down, when the rows
+  they're looking at stay put
 - a loaded route's panel is folded by default: just the timer (and before
   Start, the hint), at the panels' shared minimum height. While running or finished, a
   double chevron button at the bottom left opens it to the detailed timing
@@ -167,8 +169,8 @@ A UI app with:
   recreating the app. (Leaving a route being made or unsaved settings by
   switching tabs drops them, for now.)
 - the panel grows with what it shows: every panel at least as tall as a
-  folded running route (139 px; a running route opened to its timing at
-  least 278 px), at most 600 px and never taller than the app's box (360
+  folded running route (139 px; a running route opened to its timing is as
+  tall as its six-row table makes it), at most 600 px and never taller than the app's box (360
   px by default, set in `app.json`; resize it in the game's UI editor for
   more room). Beyond that its middle scrolls, with a slim pale scrollbar,
   and its footer buttons stay at the bottom

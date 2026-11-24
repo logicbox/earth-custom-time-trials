@@ -283,6 +283,15 @@ angular.module('beamng.apps')
           : 'Checkpoint ' + n + ' / ' + total
       }
 
+      // The timing list shows ROWS_SHOWN rows (its height in app.html); a
+      // shorter list is filled out with empty rows. used: rows already shown.
+      var ROWS_SHOWN = 6
+      var fillers = {}
+      scope.fillerRows = function (used) {
+        var n = Math.max(0, ROWS_SHOWN - used)
+        if (!fillers[n]) fillers[n] = new Array(n)   // the same array while n stays put
+        return fillers[n]
+      }
       scope.isCircuit = function () { return !!(scope.s.route && scope.s.route.type === 'circuit') }
 
       // Finished sprint: the total against the previous best (none on a first
