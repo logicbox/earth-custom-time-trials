@@ -233,11 +233,15 @@ fainter one for the checkpoint after it (section 6.5).
    (**Start**, then **CP n**),
    its position, roughly how far along the route it is (the straight lines
    from the start through each checkpoint added up, shown like ~1.5km:
-   always in km or mi to 0.1 by the player's units; shown only, not saved),
+   always in km or mi to 0.1 by the player's units),
    an icon for "No height yet" (an up-down arrow over a dashed
    line) on a GPS checkpoint still waiting for its altitude, a pencil to
    edit it, and a small red **×** that removes it straight away (no
    confirmation for now); the ones after it are renumbered.
+   The footer's centre shows the total in white between **Save** and
+   **Cancel**, "Distance: ~4.2km" (to the last checkpoint, or for a
+   circuit round the lap and back to the start; 0.0km with only the start).
+   It's saved with the route as `estimatedDistance`, for sorting routes later.
 
    Each checkpoint's name is a link: it opens the standard dialog, "Warp
    the car to Checkpoint n?" (or the start) with its position, and **Warp**
@@ -487,6 +491,7 @@ Route file:
   "type": "sprint",
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
+  "estimatedDistance": 812,
   "checkpoints": [
     { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "heading": 152.0, "width": 8.0 },
     { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "heading": 0.0, "width": 8.0 }
@@ -499,6 +504,10 @@ Route file:
   finish. For a circuit the first checkpoint is also the finish line, crossed
   at the end of every lap; there's no lap count (older files' `laps` is
   ignored).
+- `estimatedDistance` is the route's rough length in whole metres: the straight
+  lines from the start through each checkpoint, and for a circuit back to the
+  start (one lap). Written at every save (`recorder:estimatedDistance`); routes
+  saved before it have none. Not used yet; it's there to sort routes by.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it

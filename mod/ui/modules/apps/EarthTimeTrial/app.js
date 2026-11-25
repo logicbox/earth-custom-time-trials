@@ -214,7 +214,7 @@ angular.module('beamng.apps')
       }
       // Roughly how far along the route checkpoint i is, in m: the straight
       // lines from the start through each checkpoint up to it added up
-      // (shown only, not saved)
+      // (the whole sum is saved with the route: recorder.estimatedDistance)
       function legMetres (a, b) {
         var R = 6371000, rad = Math.PI / 180
         var dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad
@@ -234,6 +234,13 @@ angular.module('beamng.apps')
         var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
         if (cps.length < 2) return null
         return scope.routeDistance(cps.length - 1) + legMetres(cps[cps.length - 1], cps[0])
+      }
+      // the whole route so far, for the footer: a circuit's lap, else to the
+      // last checkpoint; 0 with only the start
+      scope.totalDistance = function () {
+        var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
+        if (cps.length < 2) return 0
+        return (scope.form.circuit && scope.s.recorder.canCircuit) ? scope.lapDistance() : scope.routeDistance(cps.length - 1)
       }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {

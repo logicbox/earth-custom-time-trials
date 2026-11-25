@@ -371,7 +371,7 @@
           <span class="name"><a href="" class="link" ng-click="askWarp($index)"
                 title="Warp to it">{{ checkpointLabel($index) }}</a></span>
           <span class="pos">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</span>
-          <!-- roughly how far along the route from the start (straight lines; not saved) -->
+          <!-- roughly how far along the route from the start (straight lines) -->
           <span class="leg" title="Distance from the start (straight lines between checkpoints)">
             <span ng-if="$index > 0">~{{ fmtLong(routeDistance($index)) }}</span>
           </span>
@@ -416,6 +416,8 @@
       </div>
       <div class="ett-foot">
         <span class="left"><button class="primary" ng-click="save()">Save</button></span>
+        <!-- the route's length so far, a circuit's round the lap (saved with it) -->
+        <span class="where" title="Straight lines between checkpoints">Distance: ~{{ fmtLong(totalDistance()) }}</span>
         <span><button ng-click="cancelRecording()">Cancel</button></span>
       </div>
     </div>

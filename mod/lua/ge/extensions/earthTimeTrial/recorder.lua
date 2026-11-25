@@ -2,6 +2,7 @@
 -- Pure Lua: the pose and GPS readings are passed in.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
+local geo = require('earthTimeTrial/geo')
 
 local M = {}
 
@@ -202,6 +203,17 @@ function Recorder:setWidth(i, w)
   return true
 end
 
+-- Roughly how long the route is, in m: the straight lines from the start
+-- through each checkpoint added up, and for a circuit back to the start (one
+-- lap). The same sum the panel shows against each checkpoint; saved with the
+-- route as estimatedDistance, to sort routes by later.
+function Recorder:estimatedDistance(circuit)
+  local cps, total = self.checkpoints, 0
+  for i = 2, #cps do total = total + geo.distance(cps[i - 1].lat, cps[i - 1].lon, cps[i].lat, cps[i].lon) end
+  if circuit and #cps > 1 then total = total + geo.distance(cps[#cps].lat, cps[#cps].lon, cps[1].lat, cps[1].lon) end
+  return total
+end
+
 -- Build a route table ready for routeStore.saveRoute.
 -- opts: { name, circuit = bool, id, createdAt, createdWith }
 function Recorder:build(opts)
@@ -224,6 +236,7 @@ function Recorder:build(opts)
     type = circuit and 'circuit' or 'sprint',   -- a circuit is hot lapped: no lap count
     createdAt = opts.createdAt,
     createdWith = opts.createdWith,
+    estimatedDistance = math.floor(self:estimatedDistance(circuit) + 0.5),   -- m, whole
     checkpoints = checkpoints,
   }
 end

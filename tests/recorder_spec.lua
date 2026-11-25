@@ -1,3 +1,4 @@
+local geo = require('earthTimeTrial/geo')
 local recorder = require('earthTimeTrial/recorder')
 
 describe('recorder', function()
@@ -77,6 +78,19 @@ describe('recorder', function()
     local circuit = r:build({ name = 'Loop', circuit = true, id = 'abcd0002' })
     assert.equal('circuit', circuit.type)
     assert.is_nil(circuit.laps)   -- hot lapping: no lap count
+  end)
+
+  it('saves the route\'s estimated distance, a circuit\'s round the lap', function()
+    local r = recorder.new()
+    r:addFromCar({ lat = 0, lon = 0, alt = 0 })
+    r:addFromCar({ lat = 0.001, lon = 0, alt = 0 })
+    r:addFromGps({ lat = 0.001, lon = 0.001 })
+    local leg = geo.distance(0, 0, 0.001, 0)            -- about 111 m
+    local sprint = r:build({ name = 'S', id = 'abcd0001' })
+    assert.near(leg * 2, sprint.estimatedDistance, 1)
+    assert.equal(math.floor(sprint.estimatedDistance), sprint.estimatedDistance)   -- whole metres
+    local circuit = r:build({ name = 'C', circuit = true, id = 'abcd0002' })
+    assert.near(leg * 2 + geo.distance(0.001, 0.001, 0, 0), circuit.estimatedDistance, 1)
   end)
 
   it('waits for a new GPS destination before adding from the GPS again', function()
