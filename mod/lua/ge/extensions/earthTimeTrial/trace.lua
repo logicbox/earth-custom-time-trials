@@ -12,7 +12,8 @@
 --               evenly spaced distances from the start to the end
 --   checkpoints how far along the route each checkpoint between the start
 --               and the end was passed, as fractions of the length
---   length, climb (the smoothed rises added up), minAlt, maxAlt   m
+--   length, climb (the smoothed rises added up), descent (the falls),
+--   minAlt, maxAlt   m
 
 local geo = require('earthTimeTrial/geo')
 
@@ -140,9 +141,12 @@ function Trace:finish(lat, lon, alt)
     while s[lo][4] < d - M.SMOOTH do sum = sum - s[lo][3]; lo = lo + 1 end
     smooth[i] = sum / (hi - lo + 1)
   end
-  local climb, minAlt, maxAlt = 0, math.huge, -math.huge
+  local climb, descent, minAlt, maxAlt = 0, 0, math.huge, -math.huge
   for i = 1, #s do
-    if i > 1 and smooth[i] > smooth[i - 1] then climb = climb + smooth[i] - smooth[i - 1] end
+    if i > 1 then
+      local dz = smooth[i] - smooth[i - 1]
+      if dz > 0 then climb = climb + dz else descent = descent - dz end
+    end
     minAlt = math.min(minAlt, smooth[i])
     maxAlt = math.max(maxAlt, smooth[i])
   end
@@ -164,7 +168,7 @@ function Trace:finish(lat, lon, alt)
   end
 
   return {
-    length = round(length, 1), climb = round(climb, 1),
+    length = round(length, 1), climb = round(climb, 1), descent = round(descent, 1),
     minAlt = round(minAlt, 0.1), maxAlt = round(maxAlt, 0.1),
     points = points, heights = heights, checkpoints = checkpoints,
   }
@@ -190,8 +194,16 @@ function M.forUi(t, route)
     local x, y = M.toLocal(c.lat, c.lon, lat0, lon0)
     cps[i] = { round(x, 0.1), round(y, 0.1) }
   end
+  -- a map recorded before descent was kept: its falls from the height graph
+  local descent = t.descent
+  if descent == nil and type(t.heights) == 'table' then
+    descent = 0
+    for i = 2, #t.heights do
+      if t.heights[i] < t.heights[i - 1] then descent = descent + t.heights[i - 1] - t.heights[i] end
+    end
+  end
   return { pts = pts, cps = cps, heights = t.heights, cpFrac = t.checkpoints, length = t.length,
-           climb = t.climb, minAlt = t.minAlt, maxAlt = t.maxAlt, lat0 = lat0, lon0 = lon0 }
+           climb = t.climb, descent = descent, minAlt = t.minAlt, maxAlt = t.maxAlt, lat0 = lat0, lon0 = lon0 }
 end
 
 -- A route with no map yet: straight lines between its checkpoints (and back

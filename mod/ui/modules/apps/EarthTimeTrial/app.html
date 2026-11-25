@@ -579,7 +579,8 @@
         </svg>
         <div class="stats">
           <span>{{ fmtLong(s.route.map.length) }}{{ s.route.type === 'circuit' ? ' lap' : '' }}</span>
-          <span class="muted">↗ {{ fmtHeight(s.route.map.climb) }} climb</span>
+          <span class="muted" title="Height gained and lost along the route">↗ {{ fmtHeight(s.route.map.climb) }}
+            ↘ {{ fmtHeight(s.route.map.descent) }}</span>
           <span class="muted">{{ fmtHeight(s.route.map.minAlt) }} – {{ fmtHeight(s.route.map.maxAlt) }}</span>
         </div>
         <svg class="graph" ng-attr-view_box="0 0 {{ GRAPH_W }} {{ GRAPH_H + 12 }}" width="100%" role="img" aria-label="Height along the route">

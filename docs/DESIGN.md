@@ -392,7 +392,8 @@ Until then it's drawn at the car's height and counts at any height.
    checkpoints numbered orange dots (7.5 px across the radius, the numbers
    10.5 px), a sprint's finish a chequered square,
    and "N ↑" top right. Under it a line of figures: the length ("14.9km", or
-   "7.0km lap"), the climb ("↗ 45 m climb", the rises added up) and the
+   "7.0km lap"), the height gained and lost ("↗ 45 m ↘ 1258 m": the rises
+   added up, and the falls) and the
    height range ("385 m – 1598 m"), heights in m or ft by the player's Length
    setting. Then the height graph: height along the route as an orange area,
    with dashed lines and numbers at the checkpoints and its highest and
@@ -668,7 +669,7 @@ Trace file (the route map, section 6.9):
   "format": 1,
   "routeId": "3f1c9a2e",
   "recordedAt": "2026-11-19T16:20:00Z",
-  "length": 14912, "climb": 45.2, "minAlt": 385.1, "maxAlt": 1598.4,
+  "length": 14912, "climb": 45.2, "descent": 1258.3, "minAlt": 385.1, "maxAlt": 1598.4,
   "points": [[43.977201, 7.389512], [43.976955, 7.389844]],
   "heights": [1598.4, 1597.9],
   "checkpoints": [0.2201, 0.5003, 0.7398]
@@ -680,7 +681,9 @@ Trace file (the route map, section 6.9):
   start to the end (the finish, or the lap's end).
 - `checkpoints` is how far along the route each checkpoint between the start
   and the end was passed, as a fraction of `length`.
-- `length` and `climb` are in m; `minAlt` and `maxAlt` are the smoothed
+- `length`, `climb` (the smoothed rises added up) and `descent` (the falls)
+  are in m; a map without `descent` (recorded before it was kept) has it
+  worked out from `heights` when shown; `minAlt` and `maxAlt` are the smoothed
   altitude's lowest and highest.
 
 ## 6. Core logic
@@ -954,7 +957,8 @@ At the end it's boiled down:
   4 m of the line between its neighbours (a twisty 15 km road comes to a
   couple of hundred points, a straight to two)
 - the altitude smoothed over 50 m either side, so bumps don't count as
-  climbs: the climb is its rises added up, and it's kept at 100 evenly
+  climbs: the climb is its rises added up and the descent its falls, and
+  it's kept at 100 evenly
   spaced distances for the graph
 - where each checkpoint between the start and the end was passed, as a
   fraction of the length

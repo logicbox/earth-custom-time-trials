@@ -32,8 +32,20 @@ describe('trace', function()
     assert.equal(trace.HEIGHTS, #r.heights)
     assert.near(0.5, r.checkpoints[1], 0.01)
     assert.near(50, r.climb, 3)                              -- smoothing trims the ends a little
+    assert.near(0, r.descent, 0.5)
     assert.near(50, r.maxAlt, 1)
     assert.truthy(r.heights[1] < r.heights[50] and r.heights[50] <= r.heights[100] + 0.5)
+  end)
+
+  it('adds up the falls as well as the rises: a downhill route', function()
+    local t = trace.new()
+    drive(t, 1000, 2, function(d) return 500 - d / 5 end)   -- down 200 m
+    local r = t:finish(1000 * M1, 0, 300)
+    assert.near(0, r.climb, 0.5)
+    assert.near(200, r.descent, 15)
+    -- a map from before descent was kept: worked out from its heights
+    local ui = trace.forUi({ points = r.points, heights = { 500, 450, 460, 300 }, climb = 10 }, {})
+    assert.equal(210, ui.descent)
   end)
 
   it('leaves the finish out of the checkpoints', function()
