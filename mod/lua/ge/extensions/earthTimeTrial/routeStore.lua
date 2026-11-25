@@ -3,6 +3,7 @@
 --
 --   settings/earthTimeTrial/routes/<routeId>.json
 --   settings/earthTimeTrial/times/<routeId>.json
+--   settings/earthTimeTrial/traces/<routeId>.json  (the route map: trace.lua)
 --
 -- File access goes through a small backend (BeamNG's jsonReadFile /
 -- jsonWriteFile / FS by default) so tests can swap in an in-memory one.
@@ -42,6 +43,7 @@ end
 
 local function routePath(id) return M.ROOT .. 'routes/' .. id .. '.json' end
 local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
+local function tracePath(id) return M.ROOT .. 'traces/' .. id .. '.json' end
 
 local seeded = false
 -- A random 8-hex-digit id, so renaming a route doesn't break its best times.
@@ -175,6 +177,7 @@ function M.deleteRoute(id)
   if not id then return false end
   io_().remove(routePath(id))
   io_().remove(timesPath(id))
+  io_().remove(tracePath(id))
   return true
 end
 
@@ -184,6 +187,32 @@ function M.clearTimes(id)
   id = cleanId(id)
   if not id then return false end
   io_().remove(timesPath(id))
+  return true
+end
+
+-- The route map (trace.lua's finish), recorded on the route's first clean
+-- run; nil if there's none yet.
+function M.loadTrace(id)
+  id = cleanId(id)
+  local t = id and io_().read(tracePath(id))
+  if type(t) ~= 'table' or t.format ~= M.FORMAT or type(t.points) ~= 'table' then return nil end
+  return t
+end
+
+function M.saveTrace(id, t)
+  id = cleanId(id)
+  if not id or type(t) ~= 'table' then return false end
+  local data = { format = M.FORMAT, routeId = id, recordedAt = M.isoNow() }
+  for k, v in pairs(t) do data[k] = v end
+  return io_().write(tracePath(id), data)
+end
+
+-- Forget the route map (an edit changed the course): the next clean run
+-- records it again.
+function M.deleteTrace(id)
+  id = cleanId(id)
+  if not id then return false end
+  io_().remove(tracePath(id))
   return true
 end
 

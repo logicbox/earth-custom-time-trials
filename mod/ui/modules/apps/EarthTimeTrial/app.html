@@ -81,6 +81,13 @@
                                  cursor: pointer; }
     .ett .sort ul.sort-list li:hover { background: rgba(255, 255, 255, 0.09); }
     .ett h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+    .ett .rec { color: #ffcf6b; font-size: 12px; }   /* recording the route map */
+    /* the route page's map and height graph */
+    .ett .route-map { margin-top: 8px; }
+    .ett .route-map svg { display: block; overflow: visible; }
+    .ett .route-map .map { margin: 0 auto; }
+    .ett .route-map .stats { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0 2px; }
+    .ett .map-note { margin-top: 8px; font-size: 12px; }
     .ett .muted { color: #9aa; }
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
     .ett button { background: #2d3440; color: #eee; border: 1px solid #455; border-radius: 3px;
@@ -395,7 +402,7 @@
       <div class="ett-body ett-col create">
       <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
       <!-- editing a saved route: changing its checkpoints clears its times -->
-      <div class="msg" style="margin: 0 0 8px" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits and history when saved.</div>
+      <div class="msg" style="margin: 0 0 8px" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</div>
       <!-- GPS points are placed from the map, not driven: ask for a test run -->
       <div class="msg" style="margin: -4px 0 8px" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</div>
       <div>
@@ -471,7 +478,9 @@
   <div class="ett-mode" ng-if="s.mode === 'run'">
     <div class="row">
       <h4>{{ s.route.name }}</h4>
-      <span class="muted">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
+      <!-- the route's first clean run records its map: said here while it does -->
+      <span class="rec" ng-if="s.run.recordingMap">Recording route map</span>
+      <span class="muted" ng-if="!s.run.recordingMap">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
     </div>
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
@@ -487,6 +496,44 @@
       </div>
       <div class="muted" ng-if="!s.run.canStart">Drive into the green start and stop, then press Start.</div>
       <div ng-if="s.run.canStart">Press Start when you're ready.</div>
+      <!-- the route map and height graph, recorded on its first clean run -->
+      <div class="route-map" ng-if="mapView()">
+        <svg class="map" ng-attr-view_box="0 0 {{ MAP_W }} {{ MAP_H }}" width="100%" role="img" aria-label="Route map">
+          <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+          <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M-5 -4 L4 0 L-5 4z" fill="#e59a2a" ng-attr-transform="translate({{ mapView().arrow.x }},{{ mapView().arrow.y }}) rotate({{ mapView().arrow.deg }})"/>
+          <g ng-repeat="c in mapView().cps | orderBy:'-n' track by c.n">
+            <circle ng-if="c.n === 0" ng-attr-cx="{{ c.x }}" ng-attr-cy="{{ c.y }}" r="5.5" fill="#4cd964" stroke="#11141a" stroke-width="1.5"/>
+            <g ng-if="c.finish" ng-attr-transform="translate({{ c.x - 5 }},{{ c.y - 5 }})">
+              <rect width="10" height="10" fill="#fff" stroke="#11141a"/><path d="M0 0h5v5H0zM5 5h5v5H5z" fill="#11141a"/>
+            </g>
+            <g ng-if="c.n > 0 && !c.finish">
+              <circle ng-attr-cx="{{ c.x }}" ng-attr-cy="{{ c.y }}" r="5" fill="#e59a2a" stroke="#11141a" stroke-width="1.5"/>
+              <text ng-attr-x="{{ c.x }}" ng-attr-y="{{ c.y + 2.5 }}" font-size="7" font-weight="700" text-anchor="middle" fill="#11141a">{{ c.n }}</text>
+            </g>
+          </g>
+          <text ng-attr-x="{{ MAP_W - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
+        </svg>
+        <div class="stats">
+          <span>{{ fmtLong(s.route.map.length) }}{{ s.route.type === 'circuit' ? ' lap' : '' }}</span>
+          <span class="muted">↗ {{ fmtHeight(s.route.map.climb) }} climb</span>
+          <span class="muted">{{ fmtHeight(s.route.map.minAlt) }} – {{ fmtHeight(s.route.map.maxAlt) }}</span>
+        </div>
+        <svg class="graph" ng-attr-view_box="0 0 {{ GRAPH_W }} {{ GRAPH_H + 12 }}" width="100%" role="img" aria-label="Height along the route">
+          <defs><linearGradient id="ettHeightFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e59a2a" stop-opacity="0.7"/><stop offset="1" stop-color="#e59a2a" stop-opacity="0.08"/>
+          </linearGradient></defs>
+          <path ng-attr-d="{{ mapView().area }}" fill="url(#ettHeightFill)" stroke="#e59a2a" stroke-width="1.2"/>
+          <g ng-repeat="t in mapView().ticks track by t.n">
+            <line ng-attr-x1="{{ t.x }}" ng-attr-x2="{{ t.x }}" y1="0" ng-attr-y2="{{ GRAPH_H }}" stroke="#fff" stroke-opacity="0.25" stroke-dasharray="2 2"/>
+            <text ng-attr-x="{{ t.x }}" ng-attr-y="{{ GRAPH_H + 10 }}" font-size="9" fill="#9aa" text-anchor="middle">{{ t.n }}</text>
+          </g>
+          <text x="2" y="10" font-size="9" fill="#9aa">{{ fmtHeight(s.route.map.maxAlt) }}</text>
+          <text x="2" ng-attr-y="{{ GRAPH_H - 6 }}" font-size="9" fill="#9aa">{{ fmtHeight(s.route.map.minAlt) }}</text>
+        </svg>
+      </div>
+      <div class="muted map-note" ng-if="!s.route.map">No route map yet: it's recorded on the route's first clean run
+        (driven start to finish, or one full lap, with no resets).</div>
     </div>
 
     <div ng-if="s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished'" class="ett-col"

@@ -17,6 +17,7 @@ local sessionMod = require('earthTimeTrial/session')
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local roadSnap = require('earthTimeTrial/roadSnap')
 local heights = require('earthTimeTrial/heights')
+local traceMod = require('earthTimeTrial/trace')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local version = require('earthTimeTrial/version')
@@ -204,6 +205,10 @@ local function buildState()
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
+    -- the route map and height graph, on the route's page (not pushed
+    -- during a run: it doesn't show then)
+    local rs = st.session.state
+    if rs == 'approach' or rs == 'cancelled' then s.route.map = st.traceUi end
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
@@ -212,6 +217,8 @@ local function buildState()
     s.run.showGo = (st.goLeft and st.session.state == 'running') or nil
     -- a setup that isn't a saved config: its times aren't recorded
     s.run.unrecorded = st.vehicle == nil
+    -- the route has no map yet: this run records it, if it's clean
+    s.run.recordingMap = (st.session.state == 'staged' and not st.traceUi) or st.trace ~= nil or nil
     -- once finished: whether it set a record, and the record it was up against
     -- (sprint: isPB, best = the previous best run; circuit: isLapPB, bestLap =
     -- this run's fastest lap, prevBestLap = the lap record when the run began)
@@ -648,16 +655,21 @@ function M.saveRoute(name, circuit)
     pushState()
     return
   end
+  -- an edited route whose course changed: its times and map no longer match
+  -- it. Otherwise the length its map measured stays its estimatedDistance.
+  local changed = ed and ed.original and st.recorder:changesCourse(ed.original, circuit)
+  local t = ed and not changed and routeStore.loadTrace(ed.id)
+  if t and t.length then route.estimatedDistance = math.floor(t.length + 0.5) end
   local ok, serr = routeStore.saveRoute(route)
   if not ok then
     st.message = 'Could not save: ' .. tostring(serr)
     pushState()
     return
   end
-  -- an edited route whose course changed: its times no longer match it
-  if ed and ed.original and st.recorder:changesCourse(ed.original, circuit) then
+  if changed then
     routeStore.clearTimes(ed.id)
-    notify('Route updated: ' .. route.name .. ' (its times were cleared)')
+    routeStore.deleteTrace(ed.id)
+    notify('Route updated: ' .. route.name .. ' (its times and map were cleared)')
   else
     notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name)
   end
@@ -835,6 +847,28 @@ local function startSession(route)
   st.lapRecord = nil   -- circuits: the lap record when the current run began
   st.session = sessionMod.new(route, geo, { best = best })
   st.mode = 'run'
+  -- its map, if a clean run has recorded one (else the next clean run does)
+  st.trace = nil
+  st.traceUi = traceMod.forUi(routeStore.loadTrace(route.id), route)
+end
+
+-- The route map: the car's position, for the trace being recorded.
+local function tracePose()
+  local p = geo.pose()
+  if p and p.lat then return p.lat, p.lon, p.alt end
+end
+
+-- A clean run's end (a sprint's finish, a circuit's first lap): save the map,
+-- and the length it measured as the route's estimatedDistance.
+local function finishTrace()
+  local t = st.trace and st.trace:finish(tracePose())
+  st.trace = nil
+  if not t then return end
+  if not routeStore.saveTrace(st.route.id, t) then return end
+  st.route.estimatedDistance = math.floor(t.length + 0.5)
+  routeStore.saveRoute(st.route)
+  st.traceUi = traceMod.forUi(t, st.route)
+  notify('Route map recorded')
 end
 
 -- The Home panel's Nearest: load the route whose start is nearest the car,
@@ -1013,20 +1047,29 @@ local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
       st.runExpanded = true   -- show the result
+      -- a sprint's finish ends the map's trace; a circuit stopped before its
+      -- first lap was done has none
+      if st.route.type ~= 'circuit' then finishTrace() else st.trace = nil end
       onFinished()
       clearRunGps()
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
+      if st.trace then st.trace:mark(tracePose()) end
       gpsToNextCheckpoint()
       -- the delta on the best at this checkpoint takes the timer's place for a moment
       st.deltaFlash = e.delta and { delta = e.delta, left = DELTA_SHOW } or nil
     elseif e.event == 'lap' then
       onLap(e)
+      if st.trace then finishTrace() end   -- the map is one lap
+    elseif e.event == 'reset' then
+      st.trace = nil   -- not a clean run: no map from it
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
       clearRunGps()
+      st.trace = nil
     elseif e.event == 'restart' then
       clearRunGps()
+      st.trace = nil
     elseif e.event == 'staged' then
       -- a new run starts folded, whatever the last one was left as
       st.runExpanded = false
@@ -1042,6 +1085,11 @@ local function handleEvents()
       -- the route's been driven: lastDriven, for sorting routes by later
       st.route.lastDriven = routeStore.isoNow()
       routeStore.saveRoute(st.route)
+      -- no map yet: record it on this run (kept if the run's clean)
+      if not st.traceUi then
+        st.trace = traceMod.new()
+        st.trace:add(tracePose())
+      end
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against
       refreshVehicle()
@@ -1151,6 +1199,7 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
 
   local pos, speed = carState(veh)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
+  if st.trace and st.session.state == 'running' then st.trace:add(tracePose()) end
   handleEvents()
   syncFreeze()
 

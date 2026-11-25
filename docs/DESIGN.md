@@ -312,12 +312,13 @@ fainter one for the checkpoint after it (section 6.5).
 **Editing a route**: **Edit** (on the route page, to come) opens the same panel,
 titled **Edit Route**, with the route's checkpoints, name and type, and the
 same buttons and rules, except that its first line is a yellow warning:
-changing checkpoints clears the route's times, splits and history when it's
-saved. **Save** writes it back under its own id and shows the list. If its
-course changed (the checkpoints' positions or widths, how many there are,
-the start's heading, or sprint / circuit; not altitudes or the name), its
-times file (bests, splits, run history) is deleted, and the message says
-so; otherwise its times are kept. Edits to a checkpoint (its dialog's
+changing checkpoints clears the route's times, splits, history and route map
+when it's saved. **Save** writes it back under its own id and shows the list.
+If its course changed (the checkpoints' positions or widths, how many there
+are, the start's heading, or sprint / circuit; not altitudes or the name),
+its times file (bests, splits, run history) and its route map (section 6.9)
+are deleted, and the message says so; otherwise both are kept, and the
+length the map measured stays its `estimatedDistance`. Edits to a checkpoint (its dialog's
 Update) change only the route being edited: nothing is written until
 **Save**; **Cancel**, or the list button, goes back to
 the list without changing it. While editing, the list button shows as
@@ -342,6 +343,23 @@ Until then it's drawn at the car's height and counts at any height.
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
    car is turned to the start's heading and set down just behind the start
    line (section 6.7).
+
+   Under these, the route page shows the route's map and height graph
+   (section 6.9; to be refined). The map: the route drawn as a white line
+   with a dark edge, north up and fitted to the panel's width, the start a
+   green dot with an orange arrow the way round just after it, the
+   checkpoints numbered orange dots, a sprint's finish a chequered square,
+   and "N ↑" top right. Under it a line of figures: the length ("14.9km", or
+   "7.0km lap"), the climb ("↗ 45 m climb", the rises added up) and the
+   height range ("385 m – 1598 m"), heights in m or ft by the player's Length
+   setting. Then the height graph: height along the route as an orange area,
+   with dashed lines and numbers at the checkpoints and its highest and
+   lowest heights at the left. A route without a map yet says so in grey
+   instead: "No route map yet: it's recorded on the route's first clean run
+   (driven start to finish, or one full lap, with no resets)." While a run is
+   recording it, "Recording route map" shows in yellow in place of the
+   route's type, top right of the timer panel (from Start; it goes if a
+   reset spoils the run).
 3. Drive into the start and stop. Nothing starts on its own: after
    a teleport the world can take a while to stream in, so the player decides
    when to go. In the app it's only ever called the **Start**, never the
@@ -450,6 +468,7 @@ teleport. It fits the panels' shared minimum height.
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
+│    ├── trace          records the route map on a clean run     │
 │    ├── settings       the player's settings (JSON)             │
 │    ├── turnHint       the turn after the next checkpoint       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
@@ -504,6 +523,7 @@ Stored under the user folder so they survive mod updates:
 <userfolder>/settings/earthTimeTrial/
   routes/<routeId>.json
   times/<routeId>.json
+  traces/<routeId>.json     the route map (section 6.9)
 ```
 
 Route file:
@@ -530,10 +550,12 @@ Route file:
   finish. For a circuit the first checkpoint is also the finish line, crossed
   at the end of every lap; there's no lap count (older files' `laps` is
   ignored).
-- `estimatedDistance` is the route's rough length in whole metres: the straight
-  lines from the start through each checkpoint, and for a circuit back to the
-  start (one lap). Written at every save (`recorder:estimatedDistance`); routes
-  saved before it have none. The route list's **Distance** order uses it.
+- `estimatedDistance` is the route's length in whole metres (one lap for a
+  circuit). Until the route has a map it's the straight lines from the start
+  through each checkpoint, and for a circuit back to the start, written at
+  every save (`recorder:estimatedDistance`); once a clean run records the
+  map, it's the length that run measured (section 6.9). Routes saved before
+  it have none. The route list's **Distance** order uses it.
 - `lastDriven` is when a run on the route last started (the timer started on
   crossing the start line, finished or not), as an ISO time in UTC; the file
   is saved then. None until the route's first run. Saving an edit copies the
@@ -596,6 +618,28 @@ lap record per car. Circuits have no best total. Each hot lap is saved the
 moment it's completed: a `{ vehicle, name, lap, date }` history entry, and
 the lap record if it's faster. A finished sprint adds a
 `{ vehicle, name, total, date }` entry.
+
+Trace file (the route map, section 6.9):
+
+```json
+{
+  "format": 1,
+  "routeId": "3f1c9a2e",
+  "recordedAt": "2026-11-19T16:20:00Z",
+  "length": 14912, "climb": 45.2, "minAlt": 385.1, "maxAlt": 1598.4,
+  "points": [[43.977201, 7.389512], [43.976955, 7.389844]],
+  "heights": [1598.4, 1597.9],
+  "checkpoints": [0.2201, 0.5003, 0.7398]
+}
+```
+
+- `points` is the line as `[lat, lon]`, simplified (section 6.9).
+- `heights` is the altitude in m at 100 evenly spaced distances from the
+  start to the end (the finish, or the lap's end).
+- `checkpoints` is how far along the route each checkpoint between the start
+  and the end was passed, as a fraction of `length`.
+- `length` and `climb` are in m; `minAlt` and `maxAlt` are the smoothed
+  altitude's lowest and highest.
 
 ## 6. Core logic
 
@@ -850,6 +894,38 @@ middle and its width, not its lanes. The app's message says what happened
 itself is remembered (not saved), so **Add from GPS** still waits for a new
 one.
 
+### 6.9 The route map
+
+A route's map and height graph come from its first clean run
+(`trace.lua`, pure Lua). From GO, each frame, the car's position
+(BeamNG.Earth's `pose`: lat, lon, alt) is kept every 10 m travelled, by
+distance, not time, so the points are evenly spaced at any speed, and again
+at each checkpoint passed. It runs to the finish (a sprint) or the end of
+the first lap (a circuit). Nothing is kept if the run isn't clean: a reset
+(which otherwise lets a run carry on), a jump of more than 50 m between two
+frames (a teleport or warp), the run cancelled or aborted, Start pressed
+again, or a circuit stopped before its first lap is done; nor if it's under
+50 m. The next run tries again; once a route has a map, runs don't record.
+
+At the end it's boiled down:
+- the line simplified with Douglas–Peucker in local metres: no point within
+  4 m of the line between its neighbours (a twisty 15 km road comes to a
+  couple of hundred points, a straight to two)
+- the altitude smoothed over 50 m either side, so bumps don't count as
+  climbs: the climb is its rises added up, and it's kept at 100 evenly
+  spaced distances for the graph
+- where each checkpoint between the start and the end was passed, as a
+  fraction of the length
+
+It's saved as the route's trace file (section 5.3), and the length it
+measured replaces the route's `estimatedDistance` (the route file is saved
+too); "Route map recorded" shows. The extension sends the route page the line
+and the route's checkpoints in local metres round the line's centre
+(`trace.forUi`), not during a run; the app fits them to the panel, north up.
+
+An edit that changes the course deletes the map (section 4.2), and the next
+clean run records it again; deleting a route deletes its map.
+
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
@@ -890,7 +966,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
-      turnHint.lua
+      turnHint.lua  roadSnap.lua  trace.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -903,6 +979,7 @@ earth-time-trial/
     settings_spec.lua
     turnHint_spec.lua
     geo_spec.lua
+    trace_spec.lua
   tools/
     build.py                            # zips mod/ into dist/
 ```
