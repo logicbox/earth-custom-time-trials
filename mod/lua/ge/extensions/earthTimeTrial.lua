@@ -626,6 +626,8 @@ function M.saveRoute(name, circuit)
     id = ed and ed.id or routeStore.newId(),
     createdAt = ed and ed.createdAt or routeStore.isoNow(),
     createdWith = ed and ed.createdWith or createdWith(),
+    -- an edit keeps when the route was last driven, as it is in the file now
+    lastDriven = ed and (routeStore.loadRoute(ed.id) or ed.original).lastDriven or nil,
   })
   if not route then
     st.message = err
@@ -1023,6 +1025,9 @@ local function handleEvents()
       playSound(GO_SOUND)
       st.goLeft = GO_SHOW   -- "GO!" over the screen for a moment
       st.message = nil
+      -- the route's been driven: lastDriven, for sorting routes by later
+      st.route.lastDriven = routeStore.isoNow()
+      routeStore.saveRoute(st.route)
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against
       refreshVehicle()

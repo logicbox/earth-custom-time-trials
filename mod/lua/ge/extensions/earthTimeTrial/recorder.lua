@@ -215,7 +215,7 @@ function Recorder:estimatedDistance(circuit)
 end
 
 -- Build a route table ready for routeStore.saveRoute.
--- opts: { name, circuit = bool, id, createdAt, createdWith }
+-- opts: { name, circuit = bool, id, createdAt, createdWith, lastDriven }
 function Recorder:build(opts)
   local name = opts.name and opts.name:gsub('^%s+', ''):gsub('%s+$', '') or ''
   if name == '' then return nil, 'Give the route a name' end
@@ -236,6 +236,7 @@ function Recorder:build(opts)
     type = circuit and 'circuit' or 'sprint',   -- a circuit is hot lapped: no lap count
     createdAt = opts.createdAt,
     createdWith = opts.createdWith,
+    lastDriven = opts.lastDriven,   -- kept through an edit; set when a run starts
     estimatedDistance = math.floor(self:estimatedDistance(circuit) + 0.5),   -- m, whole
     checkpoints = checkpoints,
   }

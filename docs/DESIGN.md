@@ -492,6 +492,7 @@ Route file:
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
   "estimatedDistance": 812,
+  "lastDriven": "2026-11-19T16:18:00Z",
   "checkpoints": [
     { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "heading": 152.0, "width": 8.0 },
     { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "heading": 0.0, "width": 8.0 }
@@ -508,6 +509,11 @@ Route file:
   lines from the start through each checkpoint, and for a circuit back to the
   start (one lap). Written at every save (`recorder:estimatedDistance`); routes
   saved before it have none. Not used yet; it's there to sort routes by.
+- `lastDriven` is when a run on the route last started (the timer started on
+  crossing the start line, finished or not), as an ISO time in UTC; the file
+  is saved then. None until the route's first run. Saving an edit copies the
+  value across from the file as it is, so editing never changes it, even when
+  the edit clears the times. Not shown; it's there to sort routes by.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it

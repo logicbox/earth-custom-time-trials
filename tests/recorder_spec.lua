@@ -93,6 +93,13 @@ describe('recorder', function()
     assert.near(leg * 2 + geo.distance(0.001, 0.001, 0, 0), circuit.estimatedDistance, 1)
   end)
 
+  it('keeps when the route was last driven through an edit', function()
+    local route = { id = 'abcd0001', name = 'S', type = 'sprint', lastDriven = '2026-11-20T10:00:00Z',
+                    checkpoints = { { lat = 0, lon = 0, alt = 0 }, { lat = 0.001, lon = 0, alt = 0 } } }
+    local r = recorder.fromRoute(route)
+    assert.equal('2026-11-20T10:00:00Z', r:build({ name = 'S', id = route.id, lastDriven = route.lastDriven }).lastDriven)
+  end)
+
   it('waits for a new GPS destination before adding from the GPS again', function()
     local r = recorder.new()
     r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })
