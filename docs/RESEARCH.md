@@ -242,6 +242,58 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[game]** An inline SVG icon renders fine in an app; we used it for the
   gear button.
 
+### Points of interest: the big map and nearby activities (not implemented)
+
+Looked into listing our routes among the game's own points of interest (the
+big map's list and the prompt for activities where the car stops). Not
+planned for now; notes kept for later.
+
+- **[source]** One list per level, built by
+  `gameplay_rawPois.getRawPoiListByLevel(level)`: it calls the hook
+  `onGetRawPoiListForLevel(levelIdentifier, elements)` on every extension
+  and keeps the result until `gameplay_rawPois.clear()` (which bumps a
+  generation number; markers and their quadtree are rebuilt from it). Gas
+  stations, drift spots, missions and spawn points (`core_levels`) add
+  themselves this way. An entry, as `freeroam/gasStations.lua` makes one:
+  `{ id, data = { type = ... }, markerInfo = { bigmapMarker = { pos, icon,
+  name, description, thumbnail, previews, quickTravelPosRotFunction },
+  <world marker type> = { pos, ... } } }`. `data` needs an `id` or a
+  `missionId`.
+- **[source]** `bigmapMarker` puts it on the big map and in its list
+  (`freeroam/bigMapPoiProvider.lua`); a `data.type` the map doesn't know
+  goes under "other", shown by `formatPoiForBigmap` with its name,
+  description and pictures; `quickTravelPosRotFunction` makes it
+  quick-travelable.
+- **[source]** The world marker types are a fixed list in
+  `gameplay/playmodeMarkers.lua`: `missionMarker`, `parkingMarker`,
+  `zoneMarker`, `walkingMarker`, `gasStationMarker`, `driftLineMarker`,
+  `invisibleTrigger` (each a module under `gameplay/markers/`). We can't add
+  our own; we'd use `missionMarker` with our own `data.type`. Mission markers
+  show only with the game's "show mission markers" setting (or in career):
+  `visibleBySetting = "showMissionMarkers"`.
+- **[source]** Stopping inside a mission marker (`markerInteraction.lua`,
+  at parking speed) opens the activity prompt: it gathers the buttons with
+  the hook `onActivityAcceptGatherData(elemData, activityData)`, where
+  `elemData` is the markers' `data` tables. We'd add, for our type,
+  `{ icon, heading, preheadings, props, buttonLabel, buttonFun, sorting }`
+  with `buttonFun` loading the route (as `gasStations.lua` does for
+  refuelling).
+- **[source]** In BeamNG.Earth's level the list's positions go stale: they
+  are game coordinates, kept until `clear()`, and every rebase moves the
+  origin. We'd call `gameplay_rawPois.clear()` on `onBeamNGEarthRebased`
+  and `onBeamNGEarthTeleported`, which regathers every extension's entries,
+  and add only routes whose start is within a few km of the car (through
+  `toGame`). BeamNG.Earth already wraps `core_levels.onGetRawPoiListForLevel`
+  in its level so its own spawn points don't log errors each time the list is
+  gathered (its PR 542); the gas stations' `clear()` makes that happen often.
+- **[guess]** Unknown: whether the stock big map works in BeamNG.Earth's
+  level (it has its own world map on the same key), whether the game's route
+  planning to a marker works there, and the icon name for a time trial
+  (drift spots use `mission_drift_triangle`).
+- **[guess]** If done: first big map entries only (`bigmapMarker`, cleared on
+  rebase and teleport; quick travel through our own Teleport), then a
+  mission marker at each start with a "Drive <route>" activity button.
+
 ### Files
 
 - **[source]** `jsonReadFile(path)` and `jsonWriteFile(path, data, pretty)`
@@ -261,14 +313,19 @@ us, beyond the table in DESIGN.md section 3.1:
 
 ## Sources
 
-- BeamNG.Earth: <https://github.com/TecnaGamer/BeamNG.Earth> (`docs/ADDONS.md`,
+- BeamNG.Earth: <https://github.com/TecnaGamer/BeamNG.Earth> (its PR 542 on
+  spawn point POIs; `docs/ADDONS.md`,
   `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua` and `api.lua`)
 - A public copy of the game's UI code:
   <https://github.com/SchankIND/ui> (`ui-vue/src/bridge/libs/UIUnits.js`,
   `modules/apps/CameraDistance/app.js`, `lib/int/utilities.js`,
   `modules/apps/RaceCountdown/app.js`)
 - A public copy of the game's Lua: <https://github.com/SchankIND/lua>
-  (`ge/extensions/core/vehicles.lua`, `ge/extensions/scenario/scenarios.lua`,
+  (`ge/extensions/gameplay/rawPois.lua`, `freeroam/bigMapPoiProvider.lua`,
+  `gameplay/playmodeMarkers.lua`, `gameplay/markerInteraction.lua`,
+  `gameplay/markers/missionMarker.lua`, `gameplay/markers/invisibleTrigger.lua`,
+  `freeroam/gasStations.lua`, `gameplay/drift/freeroam/driftSpots.lua`,
+  `ge/extensions/core/vehicles.lua`, `ge/extensions/scenario/scenarios.lua`,
   `ge/extensions/flowgraph/nodes/gameplay/countdown.lua`,
   `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`,
   `ge/extensions/gameplay/race/race.lua`, `ge/extensions/core/hotlapping.lua`,
