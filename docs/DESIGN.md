@@ -169,8 +169,8 @@ A UI app with:
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
   px up over the drawer's bottom edge, so the two read as one. It holds the
   route page's map without the height graph (section 4.3): the recorded
-  route, or until a clean run records one, dashed straight lines between the
-  checkpoints (and back to the start for a circuit); and the car on it, a
+  route, or until a clean run records one, just the checkpoints' markers
+  (no lines between them); and the car on it, a
   yellow arrow the way it points, updated with the HUD. The extension sends
   the map and the car's place on it only while the map's open. With the map
   open the panel keeps its size, so the times still open, and the map moves
@@ -388,7 +388,8 @@ Until then it's drawn at the car's height and counts at any height.
    (section 6.9; to be refined). The map: the route drawn as a white line
    with a dark edge, north up and fitted to the panel's width, the start a
    green dot with an orange arrow the way round just after it, the
-   checkpoints numbered orange dots, a sprint's finish a chequered square,
+   checkpoints numbered orange dots (7.5 px across the radius, the numbers
+   10.5 px), a sprint's finish a chequered square,
    and "N ↑" top right. Under it a line of figures: the length ("14.9km", or
    "7.0km lap"), the climb ("↗ 45 m climb", the rises added up) and the
    height range ("385 m – 1598 m"), heights in m or ft by the player's Length
@@ -969,8 +970,9 @@ clean run records it again; deleting a route deletes its map.
 During a run, the compass tab's course map (section 4.1) draws the same map
 with the car on it: the car's lat/lon put into the map's metres
 (`trace.onMap`), its heading the bearing to a point 10 m ahead of it. A
-route with no map yet gets straight lines between its checkpoints instead
-(`trace.fromCheckpoints`).
+route with no map yet shows just its checkpoints' markers, placed as
+`trace.fromCheckpoints` lays them out (it makes straight lines between them
+too, which aren't drawn).
 
 ## 7. Settings
 

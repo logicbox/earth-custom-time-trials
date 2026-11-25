@@ -245,7 +245,7 @@ angular.module('beamng.apps')
       // The route map and height graph (the route page), from the extension's
       // trace in metres (x east, y north): fitted to MAP_W x MAP_H, north up,
       // and the heights as an area GRAPH_W x GRAPH_H. Worked out once per map.
-      var MAP_W = 280, MAP_H = 170, MAP_PAD = 12, GRAPH_W = 280, GRAPH_H = 64
+      var MAP_W = 280, MAP_H = 170, MAP_PAD = 14, GRAPH_W = 280, GRAPH_H = 64
       scope.MAP_W = MAP_W; scope.MAP_H = MAP_H; scope.GRAPH_W = GRAPH_W; scope.GRAPH_H = GRAPH_H
       var mapCache = { key: null, view: null }
       scope.mapView = function () {
