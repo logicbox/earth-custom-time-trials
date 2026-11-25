@@ -57,7 +57,7 @@ local st = {
   routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
   mapOpen = false,     -- the compass tab's course map is open (during a run)
-  deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
+  deltaFlash = nil,    -- a checkpoint just passed: { delta, time, left = s to show them }
   goLeft = nil,        -- s left to show "GO!" over the screen
 }
 
@@ -242,6 +242,8 @@ local function buildState()
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
     s.run.flashDelta = st.deltaFlash and st.deltaFlash.delta or nil
+    -- and for as long, its split (sprint) or sector (circuit) time in the footer
+    s.run.flashTime = st.deltaFlash and st.deltaFlash.time or nil
     -- the countdown over the screen: 3, 2, 1, then "GO!" for GO_SHOW s
     s.run.showGo = (st.goLeft and st.session.state == 'running') or nil
     -- a setup that isn't a saved config: its times aren't recorded
@@ -1093,7 +1095,10 @@ local function handleEvents()
       if st.trace then st.trace:mark(tracePose()) end
       gpsToNextCheckpoint()
       -- the delta on the best at this checkpoint takes the timer's place for a moment
-      st.deltaFlash = e.delta and { delta = e.delta, left = DELTA_SHOW } or nil
+      -- and the split (since GO) or the sector's own time takes the footer's middle
+      local rows = st.session.rows
+      local t = st.route.type == 'circuit' and rows and rows[#rows] and rows[#rows].time or e.time
+      st.deltaFlash = { delta = e.delta, time = t, left = DELTA_SHOW }
     elseif e.event == 'lap' then
       onLap(e)
       if st.trace then finishTrace() end   -- the map is one lap

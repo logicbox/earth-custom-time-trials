@@ -138,7 +138,8 @@ A UI app with:
   the fastest lap
   so far this run is green there, or purple if it beats the lap record as it
   stood when the run began (a first ever record too). The list is drawn as a
-  table: every other row a light band, the rest clear, exactly six rows tall (filled out with empty rows when there are fewer,
+  table: every other row a light band, starting clear (the first row, the
+  checkpoint being driven towards or the total, has none), exactly six rows tall (filled out with empty rows when there are fewer,
   so no row is ever cut off), scrolling back to earlier times; a new row
   keeps the top in view, unless the player has scrolled down, when the rows
   they're looking at stay put
@@ -169,10 +170,19 @@ A UI app with:
   route, or until a clean run records one, dashed straight lines between the
   checkpoints (and back to the start for a circuit); and the car on it, a
   yellow arrow the way it points, updated with the HUD. The extension sends
-  the map and the car's place on it only while the map's open
+  the map and the car's place on it only while the map's open. With the map
+  open the panel keeps its size, so the times still open, and the map moves
+  down with it at its full size, below the app's box if need be: the box's
+  height (app.json) doesn't bound the map
 - while running, the footer shows in white, between its buttons, where the
-  car is on the route: "Split n/N" (a sprint) or "Sector n/N" (a circuit),
-  the split or sector being driven
+  car is on the route: "Split n/N" (a sprint) or "Ll Sector n/N" (a
+  circuit, its lap first: "L2 Sector 1/3"), the split or sector being
+  driven. For as long as a checkpoint's delta shows (below), the time just
+  done takes its place: the split since GO (a sprint) or the sector's own
+  time (a circuit), to the millisecond, green when the delta is ahead, red
+  behind, white with nothing to compare against
+- the loaded route's name, top left, stays on one line, cut short with … if
+  it's too long for the space beside its type
 - for 3 s (real time, `DELTA_SHOW`) after each checkpoint (the finish and a
   circuit's line included), its delta on the best takes the timer's place,
   in the same font: signed to the millisecond (+0.210, -0.400; over 99 s to

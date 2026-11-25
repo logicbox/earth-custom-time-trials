@@ -1,4 +1,4 @@
-<div class="ett" ng-class="'tab-' + tabSide">
+<div class="ett" ng-class="['tab-' + tabSide, { 'map-open': s.mode === 'run' && s.mapOpen && s.run.state === 'running' }]">
   <style>
     /* The app is a panel with a tab bar beside it: on the side facing the
        middle of the screen (left when the app is on the right, right when it's
@@ -60,6 +60,9 @@
     .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
     .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
+    .ett .ett-foot .where.time { font-variant-numeric: tabular-nums; }
+    .ett .ett-foot .where.ahead { color: #4cd964; }
+    .ett .ett-foot .where.behind { color: #ff5a4f; }
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
     .ett button.icon svg { vertical-align: middle; }
@@ -81,6 +84,10 @@
                                  cursor: pointer; }
     .ett .sort ul.sort-list li:hover { background: rgba(255, 255, 255, 0.09); }
     .ett h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+    /* a loaded route's name on one line, cut short with … ; its type beside it */
+    .ett .title-row { gap: 8px; align-items: baseline; }
+    .ett .title-row h4 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .title-row > span { flex: none; white-space: nowrap; }
     .ett .rec { color: #ffcf6b; font-size: 12px; }   /* recording the route map */
     /* the route page's map and height graph */
     .ett .route-map { margin-top: 8px; }
@@ -178,7 +185,7 @@
     .ett .ett-rows table { font-family: sans-serif; border-collapse: collapse; border-spacing: 0; }
     .ett .ett-rows td { box-sizing: border-box; height: 22px; padding: 0 6px; border: 0; white-space: nowrap;
                         background: transparent; }
-    .ett .ett-rows tr:nth-child(odd) td { background-color: rgba(255, 255, 255, 0.09); }
+    .ett .ett-rows tr:nth-child(even) td { background-color: rgba(255, 255, 255, 0.09); }
     .ett .ett-rows tr.current td { color: #ffcf6b; }
     .ett .ett-rows tr.final td { color: #ffcf6b; }
     .ett .ett-rows tr.record td { color: #c387ff; }
@@ -244,18 +251,26 @@
        open, the map spans the hang under the panel, and the tab hangs under
        the map, set in 8 px from its outer edge (the same margin again) */
     .ett .ett-hang { flex: none; display: flex; flex-direction: column; align-self: stretch; margin: 0 8px; }
+    /* with the map open, the panel keeps its size (the times open as usual)
+       and the map moves down with it, its full size, below the app's box if
+       need be (the box's height from app.json doesn't bound it) */
+    .ett.map-open { overflow: visible; }
+    .ett.map-open .ett-stack { max-height: none; }
+    .ett.map-open .ett-panel { flex-shrink: 0; }
+    .ett .ett-hang .ett-compass { flex: none; }
     .ett.tab-left .ett-hang { align-items: flex-end; }
     .ett.tab-right .ett-hang { align-items: flex-start; }
     .ett.tab-left .ett-hang.open .ett-compass { margin-right: 8px; }
     .ett.tab-right .ett-hang.open .ett-compass { margin-left: 8px; }
     /* the drawer and the tab: the grey of the panel's plain buttons, edged in
        the panel's own dark */
-    .ett .ett-map { align-self: stretch; box-sizing: border-box; padding: 6px 8px; border-radius: 0 0 6px 6px;
+    .ett .ett-map { flex: none; height: 178px; display: flex; justify-content: center;
+                    align-self: stretch; box-sizing: border-box; padding: 6px 8px; border-radius: 0 0 6px 6px;
                     background: #2d3440; border: 2px solid rgba(20, 22, 26, 0.85); }
     /* the tab has no top edge, and hangs 2 px up over the drawer's bottom edge,
        so the two read as one */
     .ett .ett-hang.open .ett-compass { margin-top: -2px; position: relative; }
-    .ett .ett-map svg { display: block; overflow: visible; }
+    .ett .ett-map svg { display: block; overflow: visible; width: 100%; height: 100%; }
     .ett .ett-stack .ett-panel { align-self: stretch; }
     /* the compass tab: flush under the panel, rounded on its bottom corners */
     .ett .ett-compass { flex: none; box-sizing: border-box; display: flex; align-items: center;
@@ -508,8 +523,8 @@
 
   <!-- A loaded route -->
   <div class="ett-mode" ng-if="s.mode === 'run'">
-    <div class="row">
-      <h4>{{ s.route.name }}</h4>
+    <div class="row title-row">
+      <h4 title="{{ s.route.name }}">{{ s.route.name }}</h4>
       <!-- the route's first clean run records its map: said here while it does -->
       <span class="rec" ng-if="s.run.recordingMap">Recording route map</span>
       <span class="muted" ng-if="!s.run.recordingMap">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
@@ -667,7 +682,12 @@
         <button class="primary" ng-if="s.run.state === 'finished'" ng-click="restart()">Restart</button>
       </span>
       <!-- where the car is on the route: the split (sprint) or sector (circuit) it's driving -->
-      <span class="where" ng-if="s.run.state === 'running' && s.run.next">{{ isCircuit() ? 'Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
+      <!-- (a circuit's lap first: L2 Sector 1/3). For DELTA_SHOW s after a
+           checkpoint, the split or sector time just done instead, green
+           ahead, red behind, as the delta over it -->
+      <span class="where" ng-if="s.run.state === 'running' && s.run.next && s.run.flashTime === undefined">{{ isCircuit() ? 'L' + s.run.lap + ' Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
+      <span class="where time" ng-if="s.run.state === 'running' && s.run.flashTime !== undefined"
+            ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 }">{{ fmtTime(s.run.flashTime) }}</span>
       <span>
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
         <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->
