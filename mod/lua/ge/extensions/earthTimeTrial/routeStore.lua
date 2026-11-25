@@ -113,18 +113,20 @@ end
 -- The route list's orders, as the app's sort menu lists them.
 -- nearest: the start's distance from the car (item.distance); distance: the
 -- route's length (item.estimatedDistance); lastDriven: when a run last
--- started (item.lastDriven, ISO), most recent first; name: A to Z.
-M.SORTS = { 'nearest', 'distance', 'lastDriven', 'name' }
+-- started (item.lastDriven, ISO), most recent first; name: A to Z; type:
+-- circuits, then sprints (A to Z by type).
+M.SORTS = { 'nearest', 'distance', 'lastDriven', 'name', 'type' }
 
 local function sortKey(item, by)
   if by == 'nearest' then return item.distance end
   if by == 'distance' then return item.estimatedDistance end
   if by == 'lastDriven' then return item.lastDriven end
+  if by == 'type' then return item.type end
 end
 
 -- Pure: order route list items in place by `by` (one of M.SORTS), reversed
 -- when desc. Ascending is the first in the list above: nearest, shortest,
--- most recently driven, A. A route with nothing to sort by (no distance with
+-- most recently driven, A, circuit. A route with nothing to sort by (no distance with
 -- no car, a route saved before estimatedDistance, one never driven) goes
 -- last either way; ties go by name, A to Z.
 function M.sortList(list, by, desc)

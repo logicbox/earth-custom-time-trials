@@ -307,8 +307,8 @@
     <div class="ett-title">
       <h3>Routes</h3>
       <!-- the sort menu: the order and its direction; the others listed when open -->
-      <div class="sort" ng-if="routes.length > 1" ng-mouseenter="sortMenu.open && sortTouch()"
-           ng-mousemove="sortMenu.open && sortTouch()">
+      <div class="sort" ng-if="routes.length > 1" ng-mouseenter="sortHover(true)"
+           ng-mouseleave="sortHover(false)">
         <button class="pill" ng-click="sortPill()" ng-class="{ open: sortMenu.open }"
                 title="{{ sortMenu.open ? 'Reverse the order' : 'Sort by' }}">{{ sortBy().label }}
           <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true" ng-class="{ down: sortDesc() }">

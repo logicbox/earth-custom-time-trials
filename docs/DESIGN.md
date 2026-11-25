@@ -200,16 +200,18 @@ A UI app with:
   and a caret, up for ascending and down for descending. Clicking it lists
   the other orders under it; clicking one sorts by it, ascending, and
   clicking the pill again while open reverses the order. Any other click in
-  the app closes the list, as do 5 s with no click or hover on it. The
+  the app closes the list, as do 5 s with the mouse away from it (it stays
+  open while the mouse is over the pill or the list). The
   orders, ascending first:
   - **Nearest** (the default): distance from the car to the route's start,
     nearest first
   - **Distance**: the route's length (`estimatedDistance`), shortest first
   - **Last Driven**: `lastDriven`, most recent first
   - **Name**: A to Z, ignoring case
+  - **Type**: circuits, then sprints; by name within each
 
   Routes with nothing to sort by (no car position, no `estimatedDistance`,
-  never driven) go last either way; ties go by name. The extension keeps
+  never driven) go last either way; ties go by name, A to Z. The extension keeps
   the order and sorts the list (`routeStore.sortList`), so it lasts while the
   game runs; it's Nearest again when the game starts. Each route is in a
   light rounded lozenge, its name with that

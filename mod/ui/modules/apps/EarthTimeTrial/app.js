@@ -252,11 +252,13 @@ angular.module('beamng.apps')
       // orders; clicking it again while open reverses the order. The
       // extension keeps the order and sorts the list (sortRoutes); the menu
       // being open is the app's alone. It closes on any other click in the
-      // app, or after SORT_IDLE ms with no click or hover on it.
+      // app, or after SORT_IDLE ms with the mouse away from it (never while
+      // it's over the menu).
       var SORT_IDLE = 5000
       scope.SORTS = [
         { key: 'nearest', label: 'Nearest' }, { key: 'distance', label: 'Distance' },
-        { key: 'lastDriven', label: 'Last Driven' }, { key: 'name', label: 'Name' }
+        { key: 'lastDriven', label: 'Last Driven' }, { key: 'name', label: 'Name' },
+        { key: 'type', label: 'Type' }
       ]
       scope.sortMenu = { open: false }
       var sortTimer = null
@@ -264,10 +266,17 @@ angular.module('beamng.apps')
         clearTimeout(sortTimer); sortTimer = null
         scope.sortMenu.open = false
       }
-      // (re)start the countdown to closing: on opening, and on every click or hover in the menu
+      // the mouse over the menu: no closing until it leaves
+      var sortHover = false
+      // (re)start the countdown to closing: on opening, and when the mouse leaves the menu
       scope.sortTouch = function () {
-        clearTimeout(sortTimer)
+        clearTimeout(sortTimer); sortTimer = null
+        if (sortHover) return
         sortTimer = setTimeout(function () { scope.$evalAsync(sortClose) }, SORT_IDLE)
+      }
+      scope.sortHover = function (on) {
+        sortHover = on
+        if (scope.sortMenu.open) scope.sortTouch()
       }
       scope.sortBy = function () {
         var by = (scope.s.routeSort && scope.s.routeSort.by) || 'nearest'
