@@ -1050,6 +1050,12 @@ and the route's checkpoints in local metres round the line's centre
 An edit that changes the course deletes the map (section 4.2), and the next
 clean run records it again; deleting a route deletes its map.
 
+`beamng.log` notes each step, so a missing map can be traced: when a route
+is loaded, whether its map loaded (and how many points) or why not (no file,
+unreadable, unknown format, no points, too few points); when a run's map is
+saved, or not kept (a jump, or too short), or couldn't be saved; and when an
+edit clears it.
+
 During a run, the compass tab's course map (section 4.1) draws the same map
 with the car on it: the car's lat/lon put into the map's metres
 (`trace.onMap`), its heading the bearing to a point 10 m ahead of it. A

@@ -192,10 +192,15 @@ end
 
 -- The route map (trace.lua's finish), recorded on the route's first clean
 -- run; nil if there's none yet.
+-- A route's map, or nil and why not (for the log).
 function M.loadTrace(id)
   id = cleanId(id)
-  local t = id and io_().read(tracePath(id))
-  if type(t) ~= 'table' or t.format ~= M.FORMAT or type(t.points) ~= 'table' then return nil end
+  if not id then return nil, 'bad id' end
+  local t = io_().read(tracePath(id))
+  if t == nil then return nil, 'no file' end
+  if type(t) ~= 'table' then return nil, 'unreadable' end
+  if t.format ~= M.FORMAT then return nil, 'unknown format ' .. tostring(t.format) end
+  if type(t.points) ~= 'table' then return nil, 'no points' end
   return t
 end
 

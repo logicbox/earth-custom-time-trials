@@ -745,6 +745,7 @@ function M.saveRoute(name, circuit)
   if changed then
     routeStore.clearTimes(ed.id)
     routeStore.deleteTrace(ed.id)
+    logm('I', 'Route ' .. ed.id .. ': course changed, times and map cleared')
     notify('Route updated: ' .. route.name .. ' (its times and map were cleared)')
   else
     notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name)
@@ -925,8 +926,15 @@ local function startSession(route)
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
   st.trace = nil
-  st.traceUi = traceMod.forUi(routeStore.loadTrace(route.id), route)
+  local t, why = routeStore.loadTrace(route.id)
+  st.traceUi = traceMod.forUi(t, route)
   st.straightUi = traceMod.fromCheckpoints(route)
+  -- (in the log, so a missing map can be traced)
+  if st.traceUi then
+    logm('I', string.format('Route %s: map loaded (%d points)', route.id, #st.traceUi.pts))
+  else
+    logm('I', string.format('Route %s: no map (%s)', route.id, why or 'too few points'))
+  end
 end
 
 -- The route map: the car's position, for the trace being recorded.
@@ -938,10 +946,18 @@ end
 -- A clean run's end (a sprint's finish, a circuit's first lap): save the map,
 -- and the length it measured as the route's estimatedDistance.
 local function finishTrace()
+  local had = st.trace ~= nil
   local t = st.trace and st.trace:finish(tracePose())
   st.trace = nil
-  if not t then return end
-  if not routeStore.saveTrace(st.route.id, t) then return end
+  if not t then
+    if had then logm('I', 'Route ' .. st.route.id .. ': map not kept (a jump, or too short)') end
+    return
+  end
+  if not routeStore.saveTrace(st.route.id, t) then
+    logm('W', 'Route ' .. st.route.id .. ': could not save its map')
+    return
+  end
+  logm('I', string.format('Route %s: map saved (%d points, %.0f m)', st.route.id, #t.points, t.length))
   st.route.estimatedDistance = math.floor(t.length + 0.5)
   routeStore.saveRoute(st.route)
   st.traceUi = traceMod.forUi(t, st.route)
