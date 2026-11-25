@@ -144,9 +144,23 @@
     /* Digital leaves ~0.2em empty below its digits (no descenders): the box's
        bottom is pulled up by that, less what's added on top, so the timer sits
        evenly between the title and what follows */
-    .ett .timer-box { flex: none; padding: 4px 0 0; margin-bottom: -6px; }
-    .ett .timer-box .big { margin: 0; line-height: 1; }
-    .ett .big.time { text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums;
+    /* the timer's box looks a little like a screen: a dark face set into the
+       panel (inset: shade inside along the top and left; outside, a dark rim
+       along the top and a faint light lip along the bottom, where the
+       panel's surface meets the hollow's edge), and a faint diagonal glare
+       across its top as if it reflected the light (::after, over the digits,
+       letting clicks through) */
+    .ett .timer-box { flex: none; position: relative; overflow: hidden; padding: 5px 0 0; margin: 0;
+                      border-radius: 6px; background: rgba(0, 0, 0, 0.28);
+                      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), inset 2px 0 3px rgba(0, 0, 0, 0.3),
+                                  0 -1px 0 rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.12); }
+    .ett .timer-box::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+                             background: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 42%,
+                                                         rgba(255, 255, 255, 0) 43%); }
+    /* the line's empty space under the digits tucked out of sight, so the
+       panel keeps its size */
+    .ett .timer-box .big { margin: 0 0 -7px; line-height: 1; }
+    .ett .big.time { text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums;
                      /* the game's seven-segment font, like a stopwatch (its UI registers it),
                         spaced out a little */
                      font-family: Digital, monospace; letter-spacing: 0.03em;

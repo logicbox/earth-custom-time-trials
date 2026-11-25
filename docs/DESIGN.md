@@ -109,7 +109,13 @@ A UI app with:
   little and as big as still fits a 10-hour time (602:05.9) on one line at
   the app's default width (68 px). Its colon and point are drawn as small
   squares (inline SVG), slanted like the font's segments (Digital's own
-  colon is a bar and its point cramped)
+  colon is a bar and its point cramped). It sits in a box made to look a
+  little like a screen, subtly: a darker face set into the panel (inset:
+  shaded inside along the top and left; outside, a dark rim along the top
+  and a faint light lip along the bottom; corners rounded 6 px) and a faint diagonal glare across
+  its upper part, as if it reflected the light (a white gradient at about
+  4-9% opacity over the digits). The box is no taller than the digits'
+  line, so the folded panel keeps its 139 px
 - times are shown short, with no leading zeros except one before the point
   under a second: 1:10.343, 1:05.300, 12.345, 1.233, 0.999 (the big timer the
   same in tenths: 1:10.3, 1.2, 0.9); time columns are right aligned with
