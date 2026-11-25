@@ -9,6 +9,29 @@ work. Each item says where it comes from:
   confirmed in game.
 - **[guess]**: a likely explanation we haven't confirmed.
 
+The contents below list every section; keep them up to date when a section
+is added, renamed or removed.
+
+## Contents
+
+- [BeamNG.Earth](#beamngearth)
+  - [Its public API (beamngEarth_api)](#its-public-api-beamngearth_api)
+  - [How it places the car](#how-it-places-the-car)
+  - [The floating origin](#the-floating-origin)
+  - [Add-ons page](#add-ons-page)
+- [BeamNG.drive](#beamngdrive)
+  - [Ground height](#ground-height)
+  - [The road graph (map)](#the-road-graph-map)
+  - [Vehicles](#vehicles)
+  - [Drawing (debugDrawer)](#drawing-debugdrawer)
+  - [Fonts](#fonts)
+  - [Sounds](#sounds)
+  - [UI apps (AngularJS)](#ui-apps-angularjs)
+  - [Points of interest: the big map and nearby activities (not implemented)](#points-of-interest-the-big-map-and-nearby-activities-not-implemented)
+  - [Files](#files)
+  - [Reloading during development](#reloading-during-development)
+- [Sources](#sources)
+
 ## BeamNG.Earth
 
 ### Its public API (`beamngEarth_api`)
