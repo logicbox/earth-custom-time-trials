@@ -168,7 +168,7 @@ A UI app with:
   (where the tab was), rounded at the bottom, with the tab now hanging under
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
   px up over the drawer's bottom edge, so the two read as one. It holds the
-  route page's map without the height graph (section 4.3): the recorded
+  route page's map, scale bar included, without the height graph (section 4.3): the recorded
   route, or until a clean run records one, the checkpoints' markers joined
   by a faint dashed line (white, 90% transparent; and back to the start for
   a circuit); and the car on it, a
@@ -393,7 +393,10 @@ Until then it's drawn at the car's height and counts at any height.
    green dot with an orange arrow the way round just after it, the
    checkpoints numbered orange dots (7.5 px across the radius, the numbers
    10.5 px), a sprint's finish a chequered square,
-   and "N ↑" top right. Under it a line of figures: the length ("14.9km", or
+   "N ↑" top right, and a scale bar top left in the height labels' grey: a
+   round length (1, 2 or 5 of a power of ten) up to 64 px long, labelled
+   above its middle in m or km, or ft or mi by the player's Length setting ("2 km"). Under it
+   a line of figures: the length ("14.9km", or
    "7.0km lap"), the height gained and lost ("↗ 45 m ↘ 1258 m": the rises
    added up, and the falls) and the
    height range ("385 m – 1598 m"), heights in m or ft by the player's Length

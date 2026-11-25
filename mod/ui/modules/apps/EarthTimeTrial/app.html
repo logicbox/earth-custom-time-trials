@@ -575,6 +575,11 @@
               <text ng-attr-x="{{ c.x }}" ng-attr-y="{{ c.y + 3.7 }}" font-size="10.5" font-weight="700" text-anchor="middle" fill="#11141a">{{ c.n }}</text>
             </g>
           </g>
+          <!-- the scale, top left, in the height labels' grey -->
+          <g class="scale" ng-if="mapView().scale">
+            <text ng-attr-x="{{ 6 + mapView().scale.px / 2 }}" y="10" font-size="9" fill="#9aa" text-anchor="middle">{{ mapView().scale.label }}</text>
+            <path ng-attr-d="M6 12.5v3H{{ 6 + mapView().scale.px }}v-3" fill="none" stroke="#9aa" stroke-width="1.2"/>
+          </g>
           <text ng-attr-x="{{ MAP_W - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
         </svg>
         <div class="stats">
@@ -797,6 +802,11 @@
       <g ng-if="carMark()" ng-attr-transform="translate({{ carMark().x }},{{ carMark().y }}) rotate({{ carMark().deg }})">
         <path ng-if="carMark().heading" d="M0 -11 L8 8 L0 4 L-8 8 Z" fill="#ffcf6b" stroke="#11141a" stroke-width="1.6" stroke-linejoin="round"/>
         <circle ng-if="!carMark().heading" r="6" fill="#ffcf6b" stroke="#11141a" stroke-width="1.6"/>
+      </g>
+      <!-- the scale, top left, in the height labels' grey -->
+      <g class="scale" ng-if="mapView().scale">
+        <text ng-attr-x="{{ 6 + mapView().scale.px / 2 }}" y="10" font-size="9" fill="#9aa" text-anchor="middle">{{ mapView().scale.label }}</text>
+        <path ng-attr-d="M6 12.5v3H{{ 6 + mapView().scale.px }}v-3" fill="none" stroke="#9aa" stroke-width="1.2"/>
       </g>
       <text ng-attr-x="{{ MAP_W - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
     </svg>

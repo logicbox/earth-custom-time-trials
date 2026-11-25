@@ -283,7 +283,8 @@ angular.module('beamng.apps')
         h.forEach(function (v, i) { area += ' L' + (i / Math.max(h.length - 1, 1) * GRAPH_W).toFixed(1) + ' ' + Y(v) })
         area += ' L' + GRAPH_W + ' ' + GRAPH_H + 'Z'
         var ticks = (m.cpFrac || []).map(function (f, i) { return { x: +(f * GRAPH_W).toFixed(1), n: i + 1 } })
-        mapCache = { key: key, view: { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight } }
+        mapCache = { key: key, view: { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight,
+                                       scale: mapScale(sc) } }
         return mapCache.view
       }
       // the car on the compass tab's course map: where, and which way it points
@@ -305,6 +306,30 @@ angular.module('beamng.apps')
       }
       // the compass tab opens and closes the course map (kept in the extension)
       scope.toggleMap = function () { call('setMapOpen', !scope.s.mapOpen) }
+      // The map's scale bar: a round length (1, 2 or 5 of a power of ten) of
+      // up to SCALE_MAX px, in m / km or ft / mi by the player's Length
+      // setting. sc: px per m. { px, label }
+      var SCALE_MAX = 64
+      function niceBelow (v) {
+        var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p
+        return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p
+      }
+      function mapScale (sc) {
+        var maxM = SCALE_MAX / sc
+        if (isImperial()) {
+          var mi = maxM / 1609.344
+          if (mi >= 0.1) { var nm = niceBelow(mi); return { px: +(nm * 1609.344 * sc).toFixed(1), label: nm + ' mi' } }
+          var ft = niceBelow(maxM / 0.3048)
+          return { px: +(ft * 0.3048 * sc).toFixed(1), label: ft + ' ft' }
+        }
+        var m = niceBelow(maxM)
+        return { px: +(m * sc).toFixed(1), label: m >= 1000 ? (m / 1000) + ' km' : m + ' m' }
+      }
+      function isImperial () {
+        var units = window.UiUnits
+        if (!units || !units.length) return false
+        try { var conv = units.length(1000); return !!conv && (conv.unit === 'mi' || conv.unit === 'ft') } catch (e) { return false }
+      }
       // a height, by the player's Length setting: m or ft, whole
       scope.fmtHeight = function (m) {
         if (m === undefined || m === null) return ''
