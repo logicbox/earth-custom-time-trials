@@ -55,8 +55,8 @@ local st = {
   routeCache = nil,    -- list from routeStore, refreshed on demand
   routesOpen = false,  -- the route list is showing (the list tab)
   routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
-  runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
-  mapOpen = false,     -- the compass tab's course map is open (during a run)
+  runExpanded = false, -- a loaded route's panel shows the detailed timing (as last left: settings timesOpen)
+  mapOpen = false,     -- the compass tab's course map is open (during a run; settings mapOpen)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, time, left = s to show them }
   goLeft = nil,        -- s left to show "GO!" over the screen
 }
@@ -353,13 +353,16 @@ end
 -- player left it when the game recreates the app. Each run starts folded
 -- (Start), and it opens by itself at the finish.
 -- The compass tab: open or close its course map (kept while the game runs).
+-- (both kept in the settings file, so they last between play sessions)
 function M.setMapOpen(on)
   st.mapOpen = on and true or false
+  settings.set('mapOpen', st.mapOpen)
   pushState()
 end
 
 function M.setRunExpanded(on)
   st.runExpanded = on and true or false
+  settings.set('timesOpen', st.runExpanded)
   pushState()
 end
 
@@ -1091,7 +1094,7 @@ end
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
-      st.runExpanded = true   -- show the result
+      st.runExpanded = true   -- show the result (the player's own choice is kept for the next run)
       -- a sprint's finish ends the map's trace; a circuit stopped before its
       -- first lap was done has none
       if st.route.type ~= 'circuit' then finishTrace() else st.trace = nil end
@@ -1119,8 +1122,9 @@ local function handleEvents()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'staged' then
-      -- a new run starts folded, whatever the last one was left as
-      st.runExpanded = false
+      -- a new run starts as the player last left the times (opened or folded
+      -- with the button, kept between play sessions), not as the finish left them
+      st.runExpanded = settings.get('timesOpen')
       st.deltaFlash, st.goLeft = nil, nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
@@ -1183,6 +1187,9 @@ end
 
 function M.onExtensionLoaded()
   logm('I', 'Earth Time Trial ' .. tostring(version.mod) .. ' loaded')
+  -- the times and the map as they were left last play session
+  st.runExpanded = settings.get('timesOpen')
+  st.mapOpen = settings.get('mapOpen')
   checkAvailable()
 end
 

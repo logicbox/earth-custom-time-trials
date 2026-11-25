@@ -17,6 +17,20 @@ M.DEFAULTS = {
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
 }
 
+-- What the app was last left showing, kept in the same file so it lasts
+-- between play sessions. Not settings: not in all(), so not in the settings
+-- panel.
+M.UI_DEFAULTS = {
+  timesOpen = false,   -- a loaded route's timing list opened (its fold button)
+  mapOpen = false,     -- the compass tab's course map opened
+}
+
+local function default(key)
+  local d = M.DEFAULTS[key]
+  if d == nil then d = M.UI_DEFAULTS[key] end
+  return d
+end
+
 local backend, cache
 
 local function gameBackend()
@@ -38,18 +52,20 @@ local function load()
   local ok, data = pcall(io_().read, M.PATH)
   cache = {}
   if ok and type(data) == 'table' then
-    for k, default in pairs(M.DEFAULTS) do
-      -- only keep a saved value of the default's type
-      if type(data[k]) == type(default) then cache[k] = data[k] end
+    for _, defaults in ipairs({ M.DEFAULTS, M.UI_DEFAULTS }) do
+      for k, d in pairs(defaults) do
+        -- only keep a saved value of the default's type
+        if type(data[k]) == type(d) then cache[k] = data[k] end
+      end
     end
   end
   return cache
 end
 
--- A setting's value: the saved one, else the default.
+-- A setting's (or kept UI state's) value: the saved one, else the default.
 function M.get(key)
   local v = load()[key]
-  if v == nil then return M.DEFAULTS[key] end
+  if v == nil then return default(key) end
   return v
 end
 
@@ -66,10 +82,10 @@ function M.valid(key, value)
   return default ~= nil and type(value) == type(default)
 end
 
--- Change a known setting and save. Returns ok.
+-- Change a known setting (or kept UI state) and save. Returns ok.
 function M.set(key, value)
-  local default = M.DEFAULTS[key]
-  if default == nil or type(value) ~= type(default) then return false end
+  local d = default(key)
+  if d == nil or type(value) ~= type(d) then return false end
   load()[key] = value
   return pcall(io_().write, M.PATH, cache) and true or false
 end

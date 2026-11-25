@@ -149,9 +149,12 @@ A UI app with:
   double chevron button at the bottom left opens it to the detailed timing
   (the checkpoint / sector rows, or the result) at the usual height, and
   folds it again (the chevron points down to open, up to fold). Each run
-  starts folded when Start is pressed, however the last one was left, and it opens by itself at
-  the finish, so the result shows. Which it is is kept in the
-  extension, so it stays put when the game recreates the app. The timer sits
+  starts as the player last left it with that button (folded the first
+  time), and it opens by itself at the finish, so the result shows, without
+  that counting as the player's choice. Which it is is kept in the
+  extension, so it stays put when the game recreates the app, and the
+  player's choice is saved in the settings file (`timesOpen`), so it lasts
+  between play sessions. The timer sits
   in a box of its own, evenly spaced between the title and what follows
 - from Start (the countdown included, so its map can be opened or closed
   before GO) and while running, a compass in a tab hanging under the panel's outer edge
@@ -163,7 +166,8 @@ A UI app with:
   strip as tall as the tab bar is wide (36 px) with an arrow pointing at the
   next checkpoint from where the car points, then the distance to it.
   Clicking the tab opens the course map (clicking again closes it; open or
-  closed is kept in the extension while the game runs): a drawer in the
+  closed is kept in the extension and saved in the settings file,
+  `mapOpen`, so it lasts between play sessions): a drawer in the
   tab's grey and dark edge under the panel, set in 8 px from both its sides
   (where the tab was), rounded at the bottom, with the tab now hanging under
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
@@ -986,7 +990,11 @@ straight line (`trace.fromCheckpoints`).
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
-fall back to the defaults). The gear button in the app's tab bar opens a
+fall back to the defaults). The same file keeps what the app was last left
+showing, so it lasts between play sessions: `timesOpen` (the timing list
+opened with its button) and `mapOpen` (the compass tab's map), both false
+at first. Those aren't settings and aren't in the dialog
+(`settings.UI_DEFAULTS`). The gear button in the app's tab bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
 In two sections, **Driving** and **Creation**, a line under each but the

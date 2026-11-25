@@ -53,4 +53,17 @@ describe('settings', function()
     settings.setBackend(b)
     assert.is_false(settings.get('gpsToNextCheckpoint'))
   end)
+
+  it('keeps what the app was left showing, without it being a setting', function()
+    local files, b = memory(nil)
+    settings.setBackend(b)
+    assert.is_false(settings.get('mapOpen'))
+    assert.is_true(settings.set('mapOpen', true))
+    assert.is_true(settings.set('timesOpen', true))
+    assert.is_nil(settings.all().mapOpen)   -- not in the settings panel
+    settings.setBackend(b)                   -- the next play session
+    assert.is_true(settings.get('mapOpen'))
+    assert.is_true(settings.get('timesOpen'))
+    assert.is_true(files[settings.PATH].mapOpen)
+  end)
 end)
