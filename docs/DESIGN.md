@@ -77,7 +77,7 @@ additions are announced through `has(name)`. We need **1.7 or later** for
 | `onBeamNGEarthTeleported` hook | Cancel a run in progress. |
 | `gps()` | The GPS destination's `lat`/`lon` for **Add from GPS**. |
 | `gpsSet(lat, lon, name)`, `gpsClear()` | **Navigate to start**: set the route's start as the GPS destination. During a run, point the GPS at the next checkpoint and clear it when the run ends (section 7). |
-| `teleport(lat, lon, name)` | **Teleport to start**, followed by `onBeamNGEarthWorldReady` before placing the car (section 6.7). It takes no heading, so the mod turns and places the car itself. |
+| `teleport(lat, lon, name)` | **Teleport**, followed by `onBeamNGEarthWorldReady` before placing the car (section 6.7). It takes no heading, so the mod turns and places the car itself. |
 | `notify(text, seconds)` | Short on-screen messages (run cancelled, route saved). |
 
 Things we might use later: `gpsSetRoute` (up to 11 waypoints) to show a whole
@@ -144,15 +144,17 @@ A UI app with:
   keeps the top in view, unless the player has scrolled down, when the rows
   they're looking at stay put
 - a loaded route's panel is folded by default: just the timer (and before
-  Start, the hint), at the panels' shared minimum height. While running or finished, a
+  Start, the hint), at the panels' shared minimum height. From Start (the
+  countdown, so it can be opened before GO), while running and finished, a
   double chevron button at the bottom left opens it to the detailed timing
   (the checkpoint / sector rows, or the result) at the usual height, and
   folds it again (the chevron points down to open, up to fold). Each run
-  starts folded, however the last one was left, and it opens by itself at
+  starts folded when Start is pressed, however the last one was left, and it opens by itself at
   the finish, so the result shows. Which it is is kept in the
   extension, so it stays put when the game recreates the app. The timer sits
   in a box of its own, evenly spaced between the title and what follows
-- while running, a compass in a tab hanging under the panel's outer edge
+- from Start (the countdown included, so its map can be opened or closed
+  before GO) and while running, a compass in a tab hanging under the panel's outer edge
   (its right when the app is on the right of the screen, its left when it's
   on the left), set in 8 px from it as the tab bar is from the panel's top,
   in the grey of the panel's plain buttons (#2d3440; it lightens on hover as
@@ -248,7 +250,8 @@ A UI app with:
   game runs; it's Nearest again when the game starts.
 
   Each route is a light rounded lozenge, the whole of it to click; on hover
-  it turns lighter, with an orange left edge and a › chevron on the right.
+  it's tinted the action orange (the orange buttons' #c77d10, at 35%), with
+  an orange left edge and a › chevron on the right.
   In it: a small icon in a rounded square for its type (a sprint: a dotted
   road from a start dot to a chequered flag; a circuit: a loop with a
   chequered start line), its name in bold (cut short with … if too long),
@@ -256,12 +259,10 @@ A UI app with:
   "9.1km · 4 sectors" for a circuit, a lap's sectors counting the run back to
   the line as the HUD does; "–" for the length of a route saved before
   `estimatedDistance`), and on the right in grey how far away its start is.
-  Clicking a route loads it for now; it's to open a route page later, with
-  **Drive**, **Edit** (section 4.2) and **Delete** (the standard dialog asks
-  "Delete <name>?", warning that its best times, splits and run history will
-  be lost too and it can't be undone, with a red **Delete** and **Cancel**;
-  deleting removes the route and its times file, and closes it if it's
-  loaded). Until then Edit and Delete aren't in the app.
+  Clicking a route loads it, opening its page (section 4.3), where it can
+  be edited. (Deleting a route isn't in the app for now; its dialog, "Delete
+  <name>?" with a red **Delete**, warning that its times, splits, run history
+  and route map go too, is kept for when it comes back.)
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
@@ -281,7 +282,7 @@ fainter one for the checkpoint after it (section 6.5).
 
    The first checkpoint is the start. It can only be added from the car (the
    **Add from GPS** button stays disabled until there is one), because its
-   heading, the car's, is the way the car faces after **Teleport to start**.
+   heading, the car's, is the way the car faces after **Teleport**.
    Checkpoints added from the car later store the car's heading too, but it
    isn't used or shown; GPS checkpoints get 0. Each heading saved is logged to
    `beamng.log`.
@@ -341,7 +342,8 @@ fainter one for the checkpoint after it (section 6.5).
      included (`recorder.CIRCUIT_MIN`): until then the box is disabled, and
      removing a checkpoint below that makes the route a sprint again.
 
-**Editing a route**: **Edit** (on the route page, to come) opens the same panel,
+**Editing a route**: **Edit** on the route's page (section 4.3; it closes
+the route first) opens the same panel,
 titled **Edit Route**, with the route's checkpoints, name and type, and the
 same buttons and rules, except that its first line is a yellow warning:
 changing checkpoints clears the route's times, splits, history and route map
@@ -370,11 +372,16 @@ Until then it's drawn at the car's height and counts at any height.
 ### 4.3 Running a route
 
 1. Open the app, pick a route from the list (nearest first unless sorted otherwise).
-2. If you're far from the start, the app says how far and in which direction,
-   and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
-   **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the
-   car is turned to the start's heading and set down just behind the start
-   line (section 6.7).
+2. The route's page. Top right, floated so the first lines run beside it:
+   **Edit** (a plain button with a pencil; section 4.2). Its lines are
+   spaced as paragraphs. If you're far from the
+   start, it says how far and in which direction ("Start is 2.4 km NE"),
+   then a row of orange action buttons with icons: **Navigate to start** (a
+   navigation arrow; sets the BeamNG.Earth GPS) and **Teleport** (a dropped pin;
+   BeamNG.Earth's own teleport). After a teleport the car is turned to the
+   start's heading and set down just behind the start line (section 6.7).
+   Then "Drive into the green start and stop, then press Start." in grey, or
+   once you're there, "Press Start when you're ready.".
 
    Under these, the route page shows the route's map and height graph
    (section 6.9; to be refined). The map: the route drawn as a white line
@@ -400,7 +407,7 @@ Until then it's drawn at the car's height and counts at any height.
    it would block the view. The app's **Start** button is enabled while the car is
    inside the start, nearly stopped; where its nose is doesn't matter.
    Pressing Start:
-   - puts the car in the same spot as after **Teleport to start**, just
+   - puts the car in the same spot as after **Teleport**, just
      behind the **start line** (across the front edge of the start, at
      right angles to its heading; not drawn) and centred (section 6.7),
      however it was driven in, so every run starts from the same place and
@@ -451,7 +458,7 @@ Until then it's drawn at the car's height and counts at any height.
 
    Press Restart (or the restart key) to go again, or close the route. After
    a finished sprint, Restart teleports straight back to the start (as
-   **Teleport to start**, placing the car behind the start line) for quick
+   **Teleport**, placing the car behind the start line) for quick
    repeats; after a stopped hot lap, it goes back to approaching the start.
 
 **Resets are allowed.** Resetting or recovering the vehicle during a run
@@ -597,7 +604,7 @@ Route file:
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
-  was added, and after **Teleport to start** the car is set down facing it
+  was added, and after **Teleport** the car is set down facing it
   (section 6.7). Other checkpoints store the car's heading too (0 for GPS
   checkpoints), unused for now. Values outside the range are wrapped into it
   (360 reads as 0, -10 as 350); one that isn't a number makes the route

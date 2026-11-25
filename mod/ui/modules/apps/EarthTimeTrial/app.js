@@ -145,12 +145,12 @@ angular.module('beamng.apps')
           cancel: function () { scope.confirmBox = null }
         }
       }
-      // the bin on a route in the list: delete it, and everything it holds?
+      // Delete on a route's page: delete it, and everything it holds?
       scope.askDelete = function (r) {
         scope.confirm({
           title: 'Delete route',
           text: 'Delete ' + r.name + '?',
-          detail: 'Its best times, splits and run history will be lost too. This can\'t be undone.',
+          detail: 'Its best times, splits, run history and route map will be lost too. This can\'t be undone.',
           okLabel: 'Delete', danger: true,
           ok: function () { call('deleteRoute', r.id) }
         })

@@ -234,7 +234,7 @@ local function buildState()
     -- the compass tab's course map, open during a run: the recorded map, or
     -- straight lines between the checkpoints, and the car on it
     s.mapOpen = st.mapOpen
-    if st.mapOpen and rs == 'running' then
+    if st.mapOpen and (rs == 'staged' or rs == 'running') then
       s.route.map = st.traceUi or st.straightUi
       s.route.carOnMap = carOnMap(s.route.map)
     end
@@ -475,7 +475,14 @@ end
 -- under its own id; if its course changed (recorder:changesCourse) its times
 -- (bests, splits, history) are cleared, else kept.
 function M.editRoute(id)
-  if not guard() or st.mode ~= 'idle' then return end
+  if not guard() then return end
+  -- from the route's page: close it first (not mid-run: Abort or Stop first)
+  if st.mode == 'run' and st.session then
+    local rs = st.session.state
+    if rs == 'staged' or rs == 'running' then return end
+    M.closeRoute()
+  end
+  if st.mode ~= 'idle' then return end
   local route = routeStore.loadRoute(id)
   if not route then
     notify('That route could not be loaded')
