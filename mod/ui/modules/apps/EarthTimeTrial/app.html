@@ -65,6 +65,21 @@
     .ett button.icon svg { vertical-align: middle; }
     .ett h3 { margin: -10px 0 8px; font-size: 15px; font-weight: 600; padding: 10px 5px 0px; 
              border-left: 4px solid #e59a2a; font-family: 'Open Sans Extrabold'; }
+    /* a panel's title with something floated top right of it (the route list's sort menu) */
+    .ett .ett-title { position: relative; flex: none; }
+    .ett .sort { position: absolute; top: -4px; right: 0; z-index: 5; }
+    .ett .sort button.pill { margin: 0; padding: 2px 10px; height: 20px; border-radius: 10px;
+                             background: rgba(20, 22, 26, 0.85); border: 1px solid #8a96a6; color: #fff;
+                             font-size: 12px; line-height: 14px; white-space: nowrap; }
+    .ett .sort button.pill:hover, .ett .sort button.pill.open { background: #2d3440; }
+    .ett .sort button.pill svg { margin-left: 4px; vertical-align: 0; transition: transform 0.15s; }
+    .ett .sort button.pill svg.down { transform: rotate(180deg); }
+    .ett .sort ul.sort-list { position: absolute; top: 22px; right: 0; margin: 0; padding: 3px 0; min-width: 100%;
+                              box-sizing: border-box; background: #1b1e23; border: 1px solid #8a96a6;
+                              border-radius: 10px; }
+    .ett .sort ul.sort-list li { padding: 3px 10px; border: 0; color: #fff; font-size: 12px; white-space: nowrap;
+                                 cursor: pointer; }
+    .ett .sort ul.sort-list li:hover { background: rgba(255, 255, 255, 0.09); }
     .ett h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
     .ett .muted { color: #9aa; }
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
@@ -289,7 +304,21 @@
 
   <!-- Route list -->
   <div class="ett-mode" ng-if="s.tab === 'routes'">
-    <h3>Routes</h3>
+    <div class="ett-title">
+      <h3>Routes</h3>
+      <!-- the sort menu: the order and its direction; the others listed when open -->
+      <div class="sort" ng-if="routes.length > 1" ng-mouseenter="sortMenu.open && sortTouch()"
+           ng-mousemove="sortMenu.open && sortTouch()">
+        <button class="pill" ng-click="sortPill()" ng-class="{ open: sortMenu.open }"
+                title="{{ sortMenu.open ? 'Reverse the order' : 'Sort by' }}">{{ sortBy().label }}
+          <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true" ng-class="{ down: sortDesc() }">
+            <path fill="#fff" d="M5 1.5 9.5 8h-9z"/></svg>
+        </button>
+        <ul class="sort-list" ng-if="sortMenu.open">
+          <li ng-repeat="o in sortOthers() track by o.key" ng-click="sortPick(o)">{{ o.label }}</li>
+        </ul>
+      </div>
+    </div>
     <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
     <div class="muted" ng-if="!routes.length">No routes yet. Press + to make one.</div>

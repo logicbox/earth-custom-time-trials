@@ -194,8 +194,25 @@ A UI app with:
   Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
   until the run ends (the countdown included): Abort (a sprint) or Stop (a
   circuit) ends it first
-- the route list (the list tab), sorted by distance from the car to each
-  route's start: each route in a light rounded lozenge, its name with that
+- the route list (the list tab), in the order its sort menu picks: a pill
+  floated top right, opposite the "Routes" title (white text, the panel's
+  grey, a light grey border; shown with two routes or more), with the order
+  and a caret, up for ascending and down for descending. Clicking it lists
+  the other orders under it; clicking one sorts by it, ascending, and
+  clicking the pill again while open reverses the order. Any other click in
+  the app closes the list, as do 5 s with no click or hover on it. The
+  orders, ascending first:
+  - **Nearest** (the default): distance from the car to the route's start,
+    nearest first
+  - **Distance**: the route's length (`estimatedDistance`), shortest first
+  - **Last Driven**: `lastDriven`, most recent first
+  - **Name**: A to Z, ignoring case
+
+  Routes with nothing to sort by (no car position, no `estimatedDistance`,
+  never driven) go last either way; ties go by name. The extension keeps
+  the order and sorts the list (`routeStore.sortList`), so it lasts while the
+  game runs; it's Nearest again when the game starts. Each route is in a
+  light rounded lozenge, its name with that
   distance beside it in grey, below it "Sprint · n checkpoints" or "Circuit ·
   n sectors" (a lap's sectors, the run back to the line included, as the
   HUD counts them), and
@@ -508,12 +525,13 @@ Route file:
 - `estimatedDistance` is the route's rough length in whole metres: the straight
   lines from the start through each checkpoint, and for a circuit back to the
   start (one lap). Written at every save (`recorder:estimatedDistance`); routes
-  saved before it have none. Not used yet; it's there to sort routes by.
+  saved before it have none. The route list's **Distance** order uses it.
 - `lastDriven` is when a run on the route last started (the timer started on
   crossing the start line, finished or not), as an ISO time in UTC; the file
   is saved then. None until the route's first run. Saving an edit copies the
   value across from the file as it is, so editing never changes it, even when
-  the edit clears the times. Not shown; it's there to sort routes by.
+  the edit clears the times. Not shown; the route list's **Last Driven**
+  order uses it.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
@@ -900,7 +918,7 @@ game's `mods` folder for quick testing.
 - route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
   and **Save** with **Make a circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
-- route list sorted by distance, with Drive, Edit and Delete
+- route list sorted by its sort menu (nearest first by default), with Drive, Edit and Delete
 - **Navigate to start** and **Teleport to start**
 - running sprints, and hot lapping circuits until **Stop**: start checkpoint
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,

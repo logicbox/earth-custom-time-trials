@@ -53,6 +53,7 @@ local st = {
   altTimer = 0,
   routeCache = nil,    -- list from routeStore, refreshed on demand
   routesOpen = false,  -- the route list is showing (the list tab)
+  routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
   goLeft = nil,        -- s left to show "GO!" over the screen
@@ -185,7 +186,7 @@ end
 
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
-              runExpanded = st.runExpanded }
+              runExpanded = st.runExpanded, routeSort = st.routeSort }
   -- the settings dialog (route list only): the unsaved values are kept here,
   -- not only in the app, which the game can recreate (menus, the map)
   if st.settingsDraft and st.mode == 'idle' then
@@ -255,15 +256,12 @@ local function pushRoutes()
   local list = {}
   for _, r in ipairs(routeStore.listRoutes()) do
     local g = r.checkpoints[1]
-    local item = { id = r.id, name = r.name, type = r.type, checkpoints = #r.checkpoints }
+    local item = { id = r.id, name = r.name, type = r.type, checkpoints = #r.checkpoints,
+                   estimatedDistance = r.estimatedDistance, lastDriven = r.lastDriven }
     if pose and pose.lat then item.distance = geo.distance(pose.lat, pose.lon, g.lat, g.lon) end
     list[#list + 1] = item
   end
-  table.sort(list, function(a, b)
-    if a.distance and b.distance then return a.distance < b.distance end
-    if a.distance or b.distance then return a.distance ~= nil end
-    return a.name:lower() < b.name:lower()
-  end)
+  routeStore.sortList(list, st.routeSort.by, st.routeSort.desc)
   if rawget(_G, 'guihooks') then guihooks.trigger('EarthTimeTrialRoutes', list) end
 end
 
@@ -345,6 +343,22 @@ function M.toggleTab(tab)
     st.routesOpen = true
     pushRoutes()
   end
+  pushState()
+end
+
+-- The route list's sort menu: a different order sorts by it, ascending; the
+-- same one again reverses it. Kept here, not in the app, so it lasts while
+-- the game's running (the app can be recreated); Nearest when it starts.
+function M.sortRoutes(by)
+  local known = false
+  for _, k in ipairs(routeStore.SORTS) do if k == by then known = true end end
+  if not known then return end
+  if st.routeSort.by == by then
+    st.routeSort.desc = not st.routeSort.desc
+  else
+    st.routeSort = { by = by, desc = false }
+  end
+  pushRoutes()
   pushState()
 end
 

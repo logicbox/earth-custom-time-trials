@@ -247,6 +247,61 @@ angular.module('beamng.apps')
         call('saveRoute', scope.form.name, !!scope.form.circuit)
       }
       scope.load = function (r) { call('loadRoute', r.id) }
+      // The route list's sort menu: a pill top right with the order and a
+      // caret (up ascending, down descending). Clicking it lists the other
+      // orders; clicking it again while open reverses the order. The
+      // extension keeps the order and sorts the list (sortRoutes); the menu
+      // being open is the app's alone. It closes on any other click in the
+      // app, or after SORT_IDLE ms with no click or hover on it.
+      var SORT_IDLE = 5000
+      scope.SORTS = [
+        { key: 'nearest', label: 'Nearest' }, { key: 'distance', label: 'Distance' },
+        { key: 'lastDriven', label: 'Last Driven' }, { key: 'name', label: 'Name' }
+      ]
+      scope.sortMenu = { open: false }
+      var sortTimer = null
+      function sortClose () {
+        clearTimeout(sortTimer); sortTimer = null
+        scope.sortMenu.open = false
+      }
+      // (re)start the countdown to closing: on opening, and on every click or hover in the menu
+      scope.sortTouch = function () {
+        clearTimeout(sortTimer)
+        sortTimer = setTimeout(function () { scope.$evalAsync(sortClose) }, SORT_IDLE)
+      }
+      scope.sortBy = function () {
+        var by = (scope.s.routeSort && scope.s.routeSort.by) || 'nearest'
+        for (var i = 0; i < scope.SORTS.length; i++) if (scope.SORTS[i].key === by) return scope.SORTS[i]
+        return scope.SORTS[0]
+      }
+      scope.sortDesc = function () { return !!(scope.s.routeSort && scope.s.routeSort.desc) }
+      scope.sortOthers = function () {
+        var by = scope.sortBy().key
+        return scope.SORTS.filter(function (o) { return o.key !== by })
+      }
+      scope.sortPill = function () {
+        if (scope.sortMenu.open) {   // the same order again: reversed
+          sortClose()
+          call('sortRoutes', scope.sortBy().key)
+        } else {
+          scope.sortMenu.open = true
+          scope.sortTouch()
+        }
+      }
+      scope.sortPick = function (o) {
+        sortClose()
+        call('sortRoutes', o.key)
+      }
+      // any other click in the app closes it
+      function sortOutside (e) {
+        if (!scope.sortMenu.open || (e.target.closest && e.target.closest('.sort'))) return
+        scope.$evalAsync(sortClose)
+      }
+      element[0].addEventListener('mousedown', sortOutside, true)
+      scope.$on('$destroy', function () {
+        clearTimeout(sortTimer)
+        element[0].removeEventListener('mousedown', sortOutside, true)
+      })
       scope.loadNearest = function () { call('loadNearestRoute') }
       scope.setRunExpanded = function (on) { call('setRunExpanded', !!on) }
       // Edit Route: the route's name and type come from the extension with it

@@ -84,6 +84,28 @@ describe('routes', function()
     assert.is_false((store.saveRoute(r)))
   end)
 
+  it('sorts the route list four ways, either way round, the ones without a value last', function()
+    local function list()
+      return {
+        { id = 'a', name = 'bravo', distance = 300, estimatedDistance = 5000, lastDriven = '2026-11-20T10:00:00Z' },
+        { id = 'b', name = 'Alpha', distance = 100, lastDriven = '2026-11-24T09:00:00Z' },
+        { id = 'c', name = 'charlie', distance = 200, estimatedDistance = 1200 },
+      }
+    end
+    local function ids(l) local t = {} for i, r in ipairs(l) do t[i] = r.id end return table.concat(t) end
+    assert.equal('bca', ids(store.sortList(list(), 'nearest')))
+    assert.equal('acb', ids(store.sortList(list(), 'nearest', true)))
+    assert.equal('cab', ids(store.sortList(list(), 'distance')))        -- b has none: last
+    assert.equal('acb', ids(store.sortList(list(), 'distance', true)))  -- still last
+    assert.equal('bac', ids(store.sortList(list(), 'lastDriven')))      -- most recent first; c never driven
+    assert.equal('abc', ids(store.sortList(list(), 'lastDriven', true)))
+    assert.equal('bac', ids(store.sortList(list(), 'name')))            -- case doesn't matter
+    assert.equal('cab', ids(store.sortList(list(), 'name', true)))
+    -- no car: no distances, by name
+    local l = list(); for _, r in ipairs(l) do r.distance = nil end
+    assert.equal('bac', ids(store.sortList(l, 'nearest')))
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)

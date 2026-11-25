@@ -110,6 +110,43 @@ function M.listRoutes()
   return out
 end
 
+-- The route list's orders, as the app's sort menu lists them.
+-- nearest: the start's distance from the car (item.distance); distance: the
+-- route's length (item.estimatedDistance); lastDriven: when a run last
+-- started (item.lastDriven, ISO), most recent first; name: A to Z.
+M.SORTS = { 'nearest', 'distance', 'lastDriven', 'name' }
+
+local function sortKey(item, by)
+  if by == 'nearest' then return item.distance end
+  if by == 'distance' then return item.estimatedDistance end
+  if by == 'lastDriven' then return item.lastDriven end
+end
+
+-- Pure: order route list items in place by `by` (one of M.SORTS), reversed
+-- when desc. Ascending is the first in the list above: nearest, shortest,
+-- most recently driven, A. A route with nothing to sort by (no distance with
+-- no car, a route saved before estimatedDistance, one never driven) goes
+-- last either way; ties go by name, A to Z.
+function M.sortList(list, by, desc)
+  table.sort(list, function(a, b)
+    local ka, kb = sortKey(a, by), sortKey(b, by)
+    if ka ~= nil and kb ~= nil and ka ~= kb then
+      local less = ka < kb
+      if by == 'lastDriven' then less = not less end   -- a later time first
+      if desc then return not less end
+      return less
+    end
+    if (ka == nil) ~= (kb == nil) then return ka ~= nil end
+    local na, nb = a.name:lower(), b.name:lower()
+    if na ~= nb then
+      if by == 'name' and desc then return na > nb end
+      return na < nb
+    end
+    return a.id < b.id
+  end)
+  return list
+end
+
 function M.loadRoute(id)
   id = cleanId(id)
   if not id then return nil end
