@@ -873,7 +873,7 @@ m) and when the car is above it (on a ridge looking down into a valley). The
 terrain between isn't known, since it only streams in near the car, so
 this goes by the car and the distance alone. It also fades as the car closes in, so it doesn't
 fill the view: its usual opacity until the car is 100 m from its edge, then
-down to 5% opaque at 10 m and closer (`NEAR_FADE_START`, `NEAR_FADE_END`,
+down to 10% opaque at 10 m and closer (`NEAR_FADE_START`, `NEAR_FADE_END`,
 `NEAR_MIN_ALPHA`), never gone. Its which-way arrow fades the same way; its
 label stays as it is, and a sprint's finish (its column and flag) doesn't
 fade. It starts 2 m below the
