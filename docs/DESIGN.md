@@ -128,7 +128,8 @@ A UI app with:
   shows Sector 1/3, 2/3, 3/3, then 1/3 again on the next lap
 - a running list, newest at the top: a row for the checkpoint being driven
   towards with the distance to it, then a row for each checkpoint passed,
-  newest first. Sprints: "Checkpoint 1 / 3",
+  newest first. Sprints: "Checkpoint 1 / 3" for the one being driven
+  towards and "Split 1 / 3" once it's passed,
   the split (time since GO) and the delta on your best run at that checkpoint.
   Circuits: "L2 Sector 1/3", that sector's own time, the lap time so far,
   and the delta of that against the best lap time at the same point in any
@@ -159,11 +160,11 @@ A UI app with:
 - from Start (the countdown included, so its map can be opened or closed
   before GO) and while running, a compass in a tab hanging under the panel's outer edge
   (its right when the app is on the right of the screen, its left when it's
-  on the left), set in 8 px from it as the tab bar is from the panel's top,
+  on the left), set in 8 px from it as the nav bar is from the panel's top,
   in the grey of the panel's plain buttons (#2d3440; it lightens on hover as
   they do) with a 2 px edge in the panel's own dark, no top edge, so it moves down
   when the panel opens: a
-  strip as tall as the tab bar is wide (36 px) with an arrow pointing at the
+  strip as tall as the nav bar is wide (36 px) with an arrow pointing at the
   next checkpoint from where the car points, then the distance to it.
   Clicking the tab opens the course map (clicking again closes it; open or
   closed is kept in the extension and saved in the settings file,
@@ -206,7 +207,7 @@ A UI app with:
   the same point; with nothing to compare against (a first run, a first
   lap) the timer stays
 - **Abort** while running a sprint; **Stop** while hot lapping a circuit
-- a tab bar, always there, beside the panel: on the side facing the middle
+- a nav bar, always there, beside the panel: on the side facing the middle
   of the screen (to the panel's left when the app is on the right half of
   the screen, to its right when it's on the left; checked as the app loads
   and every second after, so it follows the app when it's moved), 36 px
@@ -219,13 +220,15 @@ A UI app with:
   a gear (the settings, section 7), with no padding round them. They work like tabs: pressing one opens it in the panel in place of
   whichever was open and shows it brighter grey; one is always open
   (pressing the open one does nothing), Home when none of the others is,
-  as when the app first loads. With a route loaded the buttons are dimmed
-  and disabled, and the panel shows the route. Cancel in a panel
+  as when the app first loads. With a route loaded none is open and the
+  panel shows the route; pressing one closes the route and opens it. Only
+  once a run is started (the countdown and the run itself) are the buttons
+  dimmed and disabled. Cancel in a panel
   goes to Home; saving a new route, or closing a loaded one, shows the route
   list. Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
   switching tabs drops them, for now.) The app's default box (`app.json`) is
-  356 x 500 px: the 320 px panel and the tab bar, tall enough for the opened
+  356 x 500 px: the 320 px panel and the nav bar, tall enough for the opened
   timing with the course map under it
 - the panel grows with what it shows: every panel at least as tall as a
   folded running route (139 px; a running route opened to its timing is as
@@ -279,9 +282,11 @@ fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
-1. Press the **+** in the app's tab bar.
-2. The app's panel, **Create Route**, holds the route creation UI. Add
-   checkpoints with either button:
+1. Press the **+** in the app's nav bar.
+2. The app's panel, **Create Route**, holds the route creation UI, under a
+   grey note: "The first checkpoint is the start. Add it from your vehicle,
+   facing the desired direction of your route." Add checkpoints with either
+   button:
    - **Add from car** (a car icon): a checkpoint at the car's current
      position, with the car's heading.
    - **Add from GPS** (a GPS icon): a checkpoint at the GPS position
@@ -308,7 +313,8 @@ fainter one for the checkpoint after it (section 6.5).
    confirmation for now); the ones after it are renumbered.
    The footer's centre shows the total in white between **Save** and
    **Cancel**, "Distance: ~4.2km" (to the last checkpoint, or for a
-   circuit round the lap and back to the start; 0.0km with only the start).
+   circuit round the lap and back to the start; 0.0km with only the start;
+   hidden until there's a checkpoint).
    It's saved with the route as `estimatedDistance`, for sorting routes later.
    Editing a route with a recorded map, while its checkpoints and type are
    as saved, it shows the length the map measured instead, with no ~
@@ -398,7 +404,7 @@ Until then it's drawn at the car's height and counts at any height.
    navigation arrow; sets the BeamNG.Earth GPS) and **Teleport** (a dropped pin;
    BeamNG.Earth's own teleport). After a teleport the car is turned to the
    start's heading and set down just behind the start line (section 6.7).
-   Then "Drive into the green start and stop, then press Start." in grey, or
+   Then "Drive into the checkpoint, stop, then press Start." in grey, or
    once you're there, "Press Start when you're ready.".
 
    Under these, the route page shows the route's map and height graph
@@ -633,7 +639,8 @@ Route file:
   (360 reads as 0, -10 as 350); one that isn't a number makes the route
   invalid.
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
-  the car comes near and its altitude is measured (section 6.6).
+  the car comes near and its altitude is measured, or drives through it on a
+  run (section 6.6).
 - `format` lets us migrate old files later.
 
 Times file:
@@ -891,6 +898,13 @@ So, once a second while a route is loaded and the world is ready:
   repair themselves.
 - When anything changes, save the route.
 
+And whenever the car drives through a checkpoint that still has no altitude
+during a run (the start at GO, each checkpoint and the finish as it's
+passed), that checkpoint takes the car's altitude there, as **Add from car**
+does, and the route is saved (logged to `beamng.log`). So a checkpoint never
+keeps `needsAlt` once it's been driven through, even if the measurement
+above never succeeds for it.
+
 ### 6.7 Placing the car at the start
 
 BeamNG.Earth's public `teleport` takes no heading, so after **Teleport to
@@ -1004,7 +1018,7 @@ fall back to the defaults). The same file keeps what the app was last left
 showing, so it lasts between play sessions: `timesOpen` (the timing list
 opened with its button) and `mapOpen` (the compass tab's map), both false
 at first. Those aren't settings and aren't in the dialog
-(`settings.UI_DEFAULTS`). The gear button in the app's tab bar opens a
+(`settings.UI_DEFAULTS`). The gear button in the app's nav bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
 In two sections, **Driving** and **Creation**, a line under each but the

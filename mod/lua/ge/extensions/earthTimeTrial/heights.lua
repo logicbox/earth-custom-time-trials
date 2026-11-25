@@ -7,7 +7,9 @@
 -- from just above the car, and only accept an altitude that is plausible for
 -- how far the checkpoint is from the car. A saved altitude that isn't
 -- plausible (a bad measurement from an older version, say) is dropped and
--- measured again, so such routes repair themselves.
+-- measured again, so such routes repair themselves. And a checkpoint still
+-- without one when the car drives through it takes the car's altitude there
+-- (as Add from car does), so it never stays unmeasured once it's been passed.
 
 local M = {}
 
@@ -48,6 +50,16 @@ function M.update(route, car, distance, measure)
     end
   end
   return changed
+end
+
+-- The car passed checkpoint i (an index into route.checkpoints) at altitude
+-- alt: if it still needs one, it has the car's now. Returns true if it
+-- changed (the caller saves the route).
+function M.passed(route, i, alt)
+  local c = route and route.checkpoints and route.checkpoints[i]
+  if not c or not c.needsAlt or type(alt) ~= 'number' then return false end
+  c.alt, c.needsAlt = math.floor(alt * 100 + 0.5) / 100, nil
+  return true
 end
 
 return M

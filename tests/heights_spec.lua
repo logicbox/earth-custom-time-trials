@@ -70,4 +70,19 @@ describe('update', function()
     local c = { lat = 10, lon = 0, needsAlt = true }
     assert.is_false(heights.update(route(c), { lat = 0, lon = 0 }, dist, function() return 800 end))
   end)
+
+  it('gives a passed checkpoint without an altitude the car\'s', function()
+    local c = { lat = 10, lon = 0, needsAlt = true }
+    assert.is_true(heights.passed(route(c), 1, 812.345))
+    assert.equal(812.35, c.alt)
+    assert.is_nil(c.needsAlt)
+  end)
+
+  it('leaves a passed checkpoint that has an altitude alone', function()
+    local c = { lat = 10, lon = 0, alt = 800 }
+    assert.is_false(heights.passed(route(c), 1, 812))
+    assert.equal(800, c.alt)
+    assert.is_false(heights.passed(route(c), 2, 812))
+    assert.is_false(heights.passed(route({ lat = 1, lon = 0, needsAlt = true }), 1, nil))
+  end)
 end)

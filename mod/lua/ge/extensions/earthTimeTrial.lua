@@ -164,6 +164,8 @@ end
 
 -- Which of the header's tabs is open: 'new' (making a route), 'settings',
 -- 'routes' (the list), or nil (just the header). None with a route loaded.
+local dropRoute   -- closes the loaded route (defined with closeRoute)
+
 local function currentTab()
   if st.mode == 'recording' then return (st.recorder and st.recorder.editing) and 'edit' or 'new' end
   if st.mode ~= 'idle' then return nil end
@@ -386,7 +388,13 @@ end
 -- of the others is). Not while a route is loaded. (Leaving a route being
 -- made, or unsaved settings, just drops them for now.)
 function M.toggleTab(tab)
-  if not guard() or st.mode == 'run' then return end
+  if not guard() then return end
+  if st.mode == 'run' then
+    -- disabled once a run is started; otherwise the route is closed
+    local rs = st.session and st.session.state
+    if rs == 'staged' or rs == 'running' then return end
+    dropRoute()
+  end
   -- the open tab stays open: pressing it again does nothing
   if tab == currentTab() then return pushState() end
   if st.mode == 'recording' then
@@ -974,14 +982,20 @@ function M.loadRoute(id)
   pushState()
 end
 
-function M.closeRoute()
+-- (declared before toggleTab, which uses it)
+function dropRoute()
   st.deltaFlash, st.goLeft = nil, nil
   cancelTurn()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
+  st.trace = nil
   syncFreeze()
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
+end
+
+function M.closeRoute()
+  dropRoute()
   st.routesOpen = true   -- back to the list it was loaded from
   st.message = nil
   pushState()
@@ -1107,6 +1121,17 @@ local function playSound(event)
   if not ok then logm('W', 'Could not play ' .. event .. ': ' .. tostring(err)) end
 end
 
+-- The car is passing checkpoint i: one still without an altitude takes the
+-- car's (heights.passed), and the route is saved.
+local function altitudeFromCar(i)
+  local p = geo.pose()
+  if p and heights.passed(st.route, i, p.alt) then
+    logm('I', string.format('%s altitude set from the car: %.2f m', i == 1 and 'Start' or ('Checkpoint ' .. (i - 1)), p.alt))
+    routeStore.saveRoute(st.route)
+    st.session:invalidate()
+  end
+end
+
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
@@ -1118,6 +1143,7 @@ local function handleEvents()
       clearRunGps()
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
+      altitudeFromCar(e.checkpoint)
       if st.trace then st.trace:mark(tracePose()) end
       gpsToNextCheckpoint()
       -- the delta on the best at this checkpoint takes the timer's place for a moment
@@ -1151,7 +1177,9 @@ local function handleEvents()
       st.goLeft = GO_SHOW   -- "GO!" over the screen for a moment
       st.message = nil
       -- the route's been driven: lastDriven, for sorting routes by later
+      -- (and the car's in the start: its altitude, if it hasn't one)
       st.route.lastDriven = routeStore.isoNow()
+      altitudeFromCar(1)
       routeStore.saveRoute(st.route)
       -- no map yet: record it on this run (kept if the run's clean)
       if not st.traceUi then

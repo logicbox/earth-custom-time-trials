@@ -12,19 +12,19 @@
            display: flex; flex-direction: row; align-items: flex-start;
            color: #eee; font-family: sans-serif; font-size: 13px; }
     .ett.tab-right { flex-direction: row-reverse; }
-    .ett .ett-head { flex: none; box-sizing: border-box; width: 36px; margin-top: 8px;
+    .ett .ett-nav { flex: none; box-sizing: border-box; width: 36px; margin-top: 8px;
                      display: flex; flex-direction: column; align-items: stretch; gap: 0;
                      padding: 0;
                      background: rgba(20, 22, 26, 0.85); overflow: hidden; }
-    .ett.tab-left .ett-head { border-radius: 6px 0 0 6px; }
-    .ett.tab-right .ett-head { border-radius: 0 6px 6px 0; }
+    .ett.tab-left .ett-nav { border-radius: 6px 0 0 6px; }
+    .ett.tab-right .ett-nav { border-radius: 0 6px 6px 0; }
     /* the buttons fill the bar, edge to edge, one under another */
-    .ett .ett-head button { margin: 0; height: 31px; padding: 0; border: 0; border-radius: 0; background: transparent; }
-    .ett .ett-head button:hover { background: rgba(255, 255, 255, 0.08); }
-    /* the header's buttons are tabs: the open one brighter; with a route
-       loaded they're dimmed */
-    .ett .ett-head button.active, .ett .ett-head button.active:hover { background: #5a6676; }
-    .ett .ett-head button:disabled, .ett .ett-head button:disabled:hover { opacity: 0.35; background: transparent; }
+    .ett .ett-nav button { margin: 0; height: 31px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+    .ett .ett-nav button:hover { background: rgba(255, 255, 255, 0.08); }
+    /* the nav bar's buttons are tabs: the open one brighter; once a run is
+       started they're dimmed */
+    .ett .ett-nav button.active, .ett .ett-nav button.active:hover { background: #5a6676; }
+    .ett .ett-nav button:disabled, .ett .ett-nav button:disabled:hover { opacity: 0.35; background: transparent; }
     /* the panel grows with what it shows, from min to max height, then scrolls.
        It never grows past the app's own box either (the game sizes that box):
        there it scrolls too. The min height is on what it holds (.ett-mode), the
@@ -298,7 +298,7 @@
   <div class="ett-count" ng-if="countText()" ng-class="{ go: countText() === 'GO!' }">{{ countText() }}</div>
 
   <!-- The tab bar: always there, beside the panel -->
-  <div class="ett-head">
+  <div class="ett-nav">
     <button class="icon" ng-class="{ active: s.tab === 'home' }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
             title="Earth Time Trial {{ s.version }}" aria-label="Home">
       <!-- a house (Material Icons "home", Apache-2.0) -->
@@ -454,7 +454,7 @@
       <h3>{{ s.recorder.editing ? 'Edit Route' : 'Create Route' }}</h3>
       <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->
       <div class="ett-body ett-col create">
-      <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from the car, facing the way the route goes.</div>
+      <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from your vehicle, facing the desired direction of your route.</div>
       <!-- editing a saved route: changing its checkpoints clears its times -->
       <div class="msg" style="margin: 0 0 8px" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</div>
       <!-- GPS points are placed from the map, not driven: ask for a test run -->
@@ -522,7 +522,7 @@
       <div class="ett-foot">
         <span class="left"><button class="primary" ng-click="save()">Save</button></span>
         <!-- the route's length so far, a circuit's round the lap (saved with it) -->
-        <span class="where" title="{{ (s.recorder.measured && distanceLabel()[0] !== '~') ? 'As the route map measured it' : 'Straight lines between checkpoints' }}">Distance: {{ distanceLabel() }}</span>
+        <span class="where" ng-if="s.recorder.checkpoints.length" title="{{ (s.recorder.measured && distanceLabel()[0] !== '~') ? 'As the route map measured it' : 'Straight lines between checkpoints' }}">Distance: {{ distanceLabel() }}</span>
         <span><button ng-click="cancelRecording()">Cancel</button></span>
       </div>
     </div>
@@ -557,7 +557,7 @@
           <!-- a pin dropped on a line (Material Icons "pin_drop", Apache-2.0) -->
           <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>Teleport</button>
       </p>
-      <p class="muted" ng-if="!s.run.canStart">Drive into the green start and stop, then press Start.</p>
+      <p class="muted" ng-if="!s.run.canStart">Drive into the checkpoint, stop, then press Start.</p>
       <p ng-if="s.run.canStart">Press Start when you're ready.</p>
       <!-- the route map and height graph, recorded on its first clean run -->
       <div class="route-map" ng-if="mapView()">
@@ -646,7 +646,7 @@
             <td class="num" ng-class="{ ahead: totalDelta() < 0, behind: totalDelta() > 0 }">{{ fmtDelta(totalDelta()) }}</td>
           </tr>
           <tr ng-repeat="r in newestFirst(s.run.rows) track by $index">
-            <td>{{ rowLabel(r.lap, r.n, r.total) }}</td>
+            <td>{{ rowLabel(r.lap, r.n, r.total, true) }}</td>
             <td class="num">{{ fmtTime(r.time) }}</td>
             <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>

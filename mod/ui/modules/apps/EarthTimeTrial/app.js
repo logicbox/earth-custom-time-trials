@@ -106,7 +106,11 @@ angular.module('beamng.apps')
         clearInterval(sideTimer)
         window.removeEventListener('resize', placeTabs)
       })
-      scope.tabsOff = function () { return scope.s.mode !== 'idle' && scope.s.mode !== 'recording' }
+      // the nav bar is off once a run is started (staged or running)
+      scope.tabsOff = function () {
+        var r = scope.s.mode === 'run' && scope.s.run
+        return !!r && (r.state === 'staged' || r.state === 'running')
+      }
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false }
         scope.formSynced = true
@@ -498,12 +502,13 @@ angular.module('beamng.apps')
       }
       scope.ceil = Math.ceil
 
-      // "Checkpoint 1 / 3" for sprints, "Lap 1 Sector 1 / 3" for circuits
-      scope.rowLabel = function (lap, n, total) {
+      // "Checkpoint 1 / 3" for sprints ("Split 1 / 3" once passed: done), "L1
+      // Sector 1/3" for circuits
+      scope.rowLabel = function (lap, n, total, done) {
         if (n === undefined || n === null) return ''
         return scope.s.route && scope.s.route.type === 'circuit'
           ? 'L' + lap + ' Sector ' + n + '/' + total
-          : 'Checkpoint ' + n + ' / ' + total
+          : (done ? 'Split ' : 'Checkpoint ') + n + ' / ' + total
       }
 
       // The timing list shows ROWS_SHOWN rows (its height in app.html); a
