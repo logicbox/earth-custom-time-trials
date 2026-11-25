@@ -207,6 +207,15 @@ local function carOnMap(ui)
   return car
 end
 
+-- Editing a route with a recorded map: { length, circuit (its saved type),
+-- cpsChanged (its checkpoints no longer as saved) }, else nil.
+local function recorderMeasured()
+  local ed = st.recorder and st.recorder.editing
+  if not ed or not ed.traceLength or not ed.original then return nil end
+  local circuit = ed.original.type == 'circuit'
+  return { length = ed.traceLength, circuit = circuit, cpsChanged = st.recorder:changesCourse(ed.original, circuit) }
+end
+
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
@@ -219,6 +228,10 @@ local function buildState()
     local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
+                   -- editing a mapped route: the length its map measured, while
+                   -- its checkpoints are as saved (cpsChanged) and its type too
+                   -- (the app checks that, as the player ticks the box)
+                   measured = recorderMeasured(),
                    canCircuit = st.recorder:canCircuit(),
                    gpsSet = gpsAddable(),   -- Add from GPS needs a new destination
                    gpsAny = (gps and gps.lat) and true or false,   -- editing: any destination will do
@@ -465,11 +478,13 @@ end
 
 function M.cancelRecording()
   if st.mode ~= 'recording' then return end
-  -- editing a saved route: back to the list it came from
-  st.routesOpen = (st.recorder and st.recorder.editing) and true or false
+  -- editing a saved route: back to its page, where Edit was pressed
+  local ed = st.recorder and st.recorder.editing
+  st.routesOpen = false
   st.recorder = nil
   st.mode = 'idle'
   st.message = nil
+  if ed then return M.loadRoute(ed.id) end
   pushState()
 end
 
@@ -495,8 +510,9 @@ function M.editRoute(id)
   st.settingsDraft = nil
   st.routesOpen = false
   st.recorder = recorderMod.fromRoute(route)
+  local trace = routeStore.loadTrace(route.id)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
-                          original = route }
+                          original = route, traceLength = trace and trace.length }
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -722,9 +738,9 @@ function M.saveRoute(name, circuit)
   end
   st.recorder = nil
   st.mode = 'idle'
-  st.routesOpen = true   -- show it in the list
-  pushState()
   pushRoutes()
+  -- its page, as saved (a new route's too)
+  M.loadRoute(route.id)
 end
 
 -- Route list ------------------------------------------------------------------

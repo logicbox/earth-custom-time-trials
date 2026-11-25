@@ -310,6 +310,10 @@ fainter one for the checkpoint after it (section 6.5).
    **Cancel**, "Distance: ~4.2km" (to the last checkpoint, or for a
    circuit round the lap and back to the start; 0.0km with only the start).
    It's saved with the route as `estimatedDistance`, for sorting routes later.
+   Editing a route with a recorded map, while its checkpoints and type are
+   as saved, it shows the length the map measured instead, with no ~
+   ("Distance: 14.9km"); moving, adding or removing a checkpoint, or
+   changing sprint / circuit, puts the ~ estimate back.
 
    Each checkpoint's name is a link: it opens the standard dialog, "Warp
    the car to Checkpoint n?" (or the start) with its position, and **Warp**
@@ -339,12 +343,14 @@ fainter one for the checkpoint after it (section 6.5).
    faded so it doesn't look like a checkpoint the player added. Only the
    list scrolls (the intro, the add buttons, the name and the circuit box
    stay in view), and when a checkpoint is added it scrolls to the end, so
-   the new one shows. The start can only be removed once it's the
+   the new one shows; opened to edit a route, it starts at the top. A gap
+   (8 px) separates it from the name field below. The start can only be removed once it's the
    only one, since the next checkpoint would become a start without a
    heading. Once a checkpoint has been added from the GPS, a yellow line
    under the intro says "GPS routes need test driving to get terrain
    height".
-3. Name the route and press **Save**.
+3. Name the route and press **Save**: it's saved and its page opens
+   (section 4.3).
    - By default the route is a sprint, and the last checkpoint is the finish.
    - Tick **Make a circuit** and the start doubles as the finish line. A
      circuit is for hot lapping: there's no lap count; you lap until you
@@ -357,15 +363,16 @@ the route first) opens the same panel,
 titled **Edit Route**, with the route's checkpoints, name and type, and the
 same buttons and rules, except that its first line is a yellow warning:
 changing checkpoints clears the route's times, splits, history and route map
-when it's saved. **Save** writes it back under its own id and shows the list.
+when it's saved. **Save** writes it back under its own id and opens the
+route's page again, as saved.
 If its course changed (the checkpoints' positions or widths, how many there
 are, the start's heading, or sprint / circuit; not altitudes or the name),
 its times file (bests, splits, run history) and its route map (section 6.9)
 are deleted, and the message says so; otherwise both are kept, and the
 length the map measured stays its `estimatedDistance`. Edits to a checkpoint (its dialog's
 Update) change only the route being edited: nothing is written until
-**Save**; **Cancel**, or the list button, goes back to
-the list without changing it. While editing, the list button shows as
+**Save**; **Cancel** goes back to the route's page (where Edit was pressed),
+and the list button to the list, without changing it. While editing, the list button shows as
 the open tab.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road

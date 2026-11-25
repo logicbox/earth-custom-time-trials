@@ -47,8 +47,14 @@ angular.module('beamng.apps')
           if (ed) showAdvanced(ed.point)
           scope.editKey = edKey
           // a checkpoint added: scroll the checkpoint list to the end, so the new one shows
+          // (not for the ones a route opens with, to edit it: then the list starts at the top)
           var count = (scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.checkpoints)
             ? scope.s.recorder.checkpoints.length : 0
+          if (scope.s.mode === 'recording' && !scope.cpSeen) {
+            scope.cpSeen = true
+            scope.cpCount = count
+          }
+          if (scope.s.mode !== 'recording') scope.cpSeen = false
           if (count > (scope.cpCount || 0)) {
             setTimeout(function () {
               var list = element[0].querySelector('.ett-mode ul.cps')
@@ -237,6 +243,14 @@ angular.module('beamng.apps')
       }
       // the whole route so far, for the footer: a circuit's lap, else to the
       // last checkpoint; 0 with only the start
+      // the footer's figure: editing a mapped route whose checkpoints and type
+      // are as saved, the length its map measured; else the straight-line
+      // estimate, marked ~
+      scope.distanceLabel = function () {
+        var m = scope.s.recorder && scope.s.recorder.measured
+        if (m && !m.cpsChanged && !!scope.form.circuit === m.circuit) return scope.fmtLong(m.length)
+        return '~' + scope.fmtLong(scope.totalDistance())
+      }
       scope.totalDistance = function () {
         var cps = (scope.s.recorder && scope.s.recorder.checkpoints) || []
         if (cps.length < 2) return 0

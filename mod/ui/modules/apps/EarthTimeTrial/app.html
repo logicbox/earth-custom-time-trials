@@ -46,7 +46,7 @@
     .ett .ett-body { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
     .ett .ett-body.create > * { flex: none; }
-    .ett .ett-body.create > ul.cps { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding-right: 4px; margin-bottom: 0; }
+    .ett .ett-body.create > ul.cps { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding-right: 4px; margin-bottom: 8px; }
     /* a fixed height (a button's 24 px, the padding and the line), so it
        doesn't move when its buttons come and go (none during the countdown) */
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
@@ -522,7 +522,7 @@
       <div class="ett-foot">
         <span class="left"><button class="primary" ng-click="save()">Save</button></span>
         <!-- the route's length so far, a circuit's round the lap (saved with it) -->
-        <span class="where" title="Straight lines between checkpoints">Distance: ~{{ fmtLong(totalDistance()) }}</span>
+        <span class="where" title="{{ (s.recorder.measured && distanceLabel()[0] !== '~') ? 'As the route map measured it' : 'Straight lines between checkpoints' }}">Distance: {{ distanceLabel() }}</span>
         <span><button ng-click="cancelRecording()">Cancel</button></span>
       </div>
     </div>
