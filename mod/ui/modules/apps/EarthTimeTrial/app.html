@@ -63,13 +63,15 @@
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
     .ett button.icon svg { vertical-align: middle; }
-    .ett h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+    .ett h3 { margin: -10px 0 8px; font-size: 15px; font-weight: 600; padding: 10px 5px 0px; 
+             border-left: 4px solid #e59a2a; font-family: 'Open Sans Extrabold'; }
+    .ett h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
     .ett .muted { color: #9aa; }
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
     .ett button { background: #2d3440; color: #eee; border: 1px solid #455; border-radius: 3px;
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
-    .ett button.primary { background: #c77d10; border-color: #e59a2a; }
+    .ett button.primary { background: #e59a2a; border-color: #e59a2a; }
     .ett button.primary.danger { background: #b3261e; border-color: #e0483f; }   /* a dialog's OK that loses something */
     .ett button:disabled svg { opacity: 0.45; }
     .ett button:disabled, .ett button:disabled:hover { background: #2d3440; border-color: #455;
@@ -288,6 +290,7 @@
   <!-- Route list -->
   <div class="ett-mode" ng-if="s.tab === 'routes'">
     <div class="ett-body">
+    <h3>Routes</h3>
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
     <div class="muted" ng-if="!routes.length">No routes yet. Press + to make one.</div>
     <ul class="routes">
@@ -421,7 +424,7 @@
   <!-- A loaded route -->
   <div class="ett-mode" ng-if="s.mode === 'run'">
     <div class="row">
-      <h3>{{ s.route.name }}</h3>
+      <h4>{{ s.route.name }}</h4>
       <span class="muted">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
     </div>
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
