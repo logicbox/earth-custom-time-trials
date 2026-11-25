@@ -213,17 +213,23 @@ A UI app with:
   Routes with nothing to sort by (no car position, no `estimatedDistance`,
   never driven) go last either way; ties go by name, A to Z. The extension keeps
   the order and sorts the list (`routeStore.sortList`), so it lasts while the
-  game runs; it's Nearest again when the game starts. Each route is in a
-  light rounded lozenge, its name with that
-  distance beside it in grey, below it "Sprint · n checkpoints" or "Circuit ·
-  n sectors" (a lap's sectors, the run back to the line included, as the
-  HUD counts them), and
-  icon buttons on the right that turn lighter grey on hover: **Drive** (a
-  car; loads the route), **Edit** (a pencil; section 4.2) and **Delete** (a
-  bin: the standard dialog asks "Delete <name>?", warning that its best
-  times, splits and run history will be lost too and it can't be undone,
-  with a red **Delete** and **Cancel**; deleting removes the route and its
-  times file, and closes it if it's loaded)
+  game runs; it's Nearest again when the game starts.
+
+  Each route is a light rounded lozenge, the whole of it to click; on hover
+  it turns lighter, with an orange left edge and a › chevron on the right.
+  In it: a small icon in a rounded square for its type (a sprint: a dotted
+  road from a start dot to a chequered flag; a circuit: a loop with a
+  chequered start line), its name in bold (cut short with … if too long),
+  under it in grey its length and checkpoints ("14.6km · 3 checkpoints", or
+  "9.1km · 4 sectors" for a circuit, a lap's sectors counting the run back to
+  the line as the HUD does; "–" for the length of a route saved before
+  `estimatedDistance`), and on the right in grey how far away its start is.
+  Clicking a route loads it for now; it's to open a route page later, with
+  **Drive**, **Edit** (section 4.2) and **Delete** (the standard dialog asks
+  "Delete <name>?", warning that its best times, splits and run history will
+  be lost too and it can't be undone, with a red **Delete** and **Cancel**;
+  deleting removes the route and its times file, and closes it if it's
+  loaded). Until then Edit and Delete aren't in the app.
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
@@ -303,7 +309,7 @@ fainter one for the checkpoint after it (section 6.5).
      included (`recorder.CIRCUIT_MIN`): until then the box is disabled, and
      removing a checkpoint below that makes the route a sprint again.
 
-**Editing a route**: the pencil on a route in the list opens the same panel,
+**Editing a route**: **Edit** (on the route page, to come) opens the same panel,
 titled **Edit Route**, with the route's checkpoints, name and type, and the
 same buttons and rules, except that its first line is a yellow warning:
 changing checkpoints clears the route's times, splits and history when it's
@@ -330,7 +336,7 @@ Until then it's drawn at the car's height and counts at any height.
 
 ### 4.3 Running a route
 
-1. Open the app, pick a route from the list (sorted by distance from you).
+1. Open the app, pick a route from the list (nearest first unless sorted otherwise).
 2. If you're far from the start, the app says how far and in which direction,
    and offers **Navigate to start** (sets the BeamNG.Earth GPS) or
    **Teleport to start** (BeamNG.Earth's own teleport). After a teleport the

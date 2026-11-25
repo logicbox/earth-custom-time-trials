@@ -95,13 +95,21 @@
                   border-radius: 3px; padding: 3px 5px; font-size: 12px; }
     .ett ul { list-style: none; padding: 0; margin: 4px 0; }
     .ett li { padding: 4px 0; border-bottom: 1px solid #2a2f38; }
-    /* the route list: each route a light lozenge, its buttons on the right */
-    .ett ul.routes li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; margin: 0 0 6px;
-                        border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.09); }
+    /* the route list: each route a light lozenge to click, lighter with an
+       orange left edge and a chevron on hover */
+    .ett ul.routes li { display: flex; align-items: center; gap: 10px; padding: 6px 4px 6px 6px; margin: 0 0 5px;
+                        border: none; border-left: 3px solid transparent; border-radius: 8px;
+                        background: rgba(255, 255, 255, 0.09); cursor: pointer; }
+    .ett ul.routes li:hover { background: rgba(255, 255, 255, 0.18); border-left-color: #e59a2a; }
+    .ett ul.routes .badge { flex: none; width: 28px; height: 28px; border-radius: 6px; background: rgba(255, 255, 255, 0.08);
+                            display: flex; align-items: center; justify-content: center; }
+    .ett ul.routes .badge svg { display: block; }
     .ett ul.routes .info { flex: 1; min-width: 0; }
-    .ett ul.routes .actions { flex: none; display: flex; gap: 4px; }
-    .ett ul.routes .actions button { margin: 0; }
-    .ett ul.routes .actions button:hover { background: #5a6676; border-color: #8a96a6; }
+    .ett ul.routes .name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett ul.routes .sub { font-size: 12px; white-space: nowrap; }
+    .ett ul.routes .away { flex: none; font-size: 12px; white-space: nowrap; }
+    .ett ul.routes .chev { flex: none; opacity: 0; }
+    .ett ul.routes li:hover .chev { opacity: 1; }
     .ett .big { font-size: 60px; line-height: 1.1; font-family: monospace; text-align: center; margin: 2px 0;
                 flex: none; }
     .ett .row { display: flex; justify-content: space-between; }
@@ -322,28 +330,35 @@
     <div class="ett-body">
     <div class="msg" ng-if="s.message">{{ s.message }}</div>
     <div class="muted" ng-if="!routes.length">No routes yet. Press + to make one.</div>
+    <!-- each route an item to click (loads it): a sprint or circuit icon, the
+         name, its length and checkpoints, how far away its start is -->
     <ul class="routes">
-      <li ng-repeat="r in routes track by r.id">
-        <div class="info">
-          <div><strong>{{ r.name }}</strong> <span class="muted">{{ fmtDist(r.distance) }}</span></div>
-          <!-- a circuit's lap has one sector per checkpoint, the run back to the line included (as the HUD) -->
-          <div class="muted" ng-if="r.type === 'circuit'">Circuit · {{ r.checkpoints }} sectors</div>
-          <div class="muted" ng-if="r.type !== 'circuit'">Sprint · {{ r.checkpoints - 1 }} checkpoints</div>
-        </div>
-        <span class="actions">
-          <button class="icon" ng-click="load(r)" title="Drive" aria-label="Drive">
-            <!-- a car (Material Icons "directions_car", Apache-2.0) -->
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
-          </button>
-          <button class="icon" ng-click="editRoute(r)" title="Edit" aria-label="Edit">
-            <!-- a pencil (Material Icons "edit", Apache-2.0) -->
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
-          </button>
-          <button class="icon" ng-click="askDelete(r)" title="Delete" aria-label="Delete">
-            <!-- a bin (Material Icons "delete", Apache-2.0) -->
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-          </button>
+      <li ng-repeat="r in routes track by r.id" ng-click="load(r)" title="Drive {{ r.name }}">
+        <span class="badge">
+          <!-- a sprint: a dotted road from a start dot to a chequered flag -->
+          <svg ng-if="r.type !== 'circuit'" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="Sprint">
+            <path d="M4.5 19.5c3-1 2-6 6.5-7.5s5.5-3 6-6.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"/>
+            <circle cx="4.5" cy="19.5" r="2.4" fill="#fff"/>
+            <path d="M16 2.5v10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+            <path fill="#fff" d="M16 2.5h3v2.5h-3zM19 5h3v2.5h-3zM16 7.5h3v2.5h-3z"/>
+            <path d="M16 2.5h6v7.5h-6z" fill="none" stroke="#fff" stroke-width="0.8"/>
+          </svg>
+          <!-- a circuit: a loop with a chequered start line -->
+          <svg ng-if="r.type === 'circuit'" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="Circuit">
+            <rect x="2.5" y="6" width="19" height="12.5" rx="6.25" fill="none" stroke="#fff" stroke-width="2"/>
+            <path fill="#fff" d="M10 3.5h2v2h-2zM12 5.5h2v2h-2zM10 7.5h2v1.5h-2z"/>
+            <path d="M10 3.5h4v5.5h-4z" fill="none" stroke="#fff" stroke-width="0.8"/>
+          </svg>
         </span>
+        <span class="info">
+          <span class="name">{{ r.name }}</span>
+          <!-- a circuit's lap has one sector per checkpoint, the run back to the line included (as the HUD) -->
+          <span class="muted sub">{{ r.estimatedDistance !== undefined && r.estimatedDistance !== null ? fmtLong(r.estimatedDistance) : '–' }}
+            · {{ r.type === 'circuit' ? r.checkpoints + ' sectors' : (r.checkpoints - 1) + ' checkpoints' }}</span>
+        </span>
+        <span class="muted away">{{ fmtDist(r.distance) }}</span>
+        <!-- a chevron on hover: it goes on to the route -->
+        <svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg>
       </li>
     </ul>
     </div>
