@@ -645,8 +645,10 @@
             <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
           </tr>
-          <!-- empty rows, so a short list still fills the table -->
-          <tr class="filler" ng-repeat="f in fillerRows((s.run.rows || []).length + 1) track by $index">
+          <!-- empty rows, so a short list still fills the table (the head row,
+               the checkpoint ahead or the total, counted when there is one:
+               none in the countdown) -->
+          <tr class="filler" ng-repeat="f in fillerRows((s.run.rows || []).length + (s.run.state === 'staged' ? 0 : 1)) track by $index">
             <td></td><td></td><td ng-if="isCircuit()"></td><td></td>
           </tr>
         </table>
