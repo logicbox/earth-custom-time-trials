@@ -239,15 +239,33 @@
        it (as the tab bar is from the panel's top) */
     .ett.tab-left .ett-stack { align-items: flex-end; }
     .ett.tab-right .ett-stack { align-items: flex-start; }
-    .ett.tab-left .ett-compass { margin-right: 8px; }
-    .ett.tab-right .ett-compass { margin-left: 8px; }
+    /* the compass and its course map hang together (.ett-hang): set in 8 px
+       from the panel's sides. Closed, the tab alone sits on the outer side;
+       open, the map spans the hang under the panel, and the tab hangs under
+       the map, set in 8 px from its outer edge (the same margin again) */
+    .ett .ett-hang { flex: none; display: flex; flex-direction: column; align-self: stretch; margin: 0 8px; }
+    .ett.tab-left .ett-hang { align-items: flex-end; }
+    .ett.tab-right .ett-hang { align-items: flex-start; }
+    .ett.tab-left .ett-hang.open .ett-compass { margin-right: 8px; }
+    .ett.tab-right .ett-hang.open .ett-compass { margin-left: 8px; }
+    /* the drawer and the tab: the grey of the panel's plain buttons, edged in
+       the panel's own dark */
+    .ett .ett-map { align-self: stretch; box-sizing: border-box; padding: 6px 8px; border-radius: 0 0 6px 6px;
+                    background: #2d3440; border: 2px solid rgba(20, 22, 26, 0.85); }
+    /* the tab has no top edge, and hangs 2 px up over the drawer's bottom edge,
+       so the two read as one */
+    .ett .ett-hang.open .ett-compass { margin-top: -2px; position: relative; }
+    .ett .ett-map svg { display: block; overflow: visible; }
     .ett .ett-stack .ett-panel { align-self: stretch; }
     /* the compass tab: flush under the panel, rounded on its bottom corners */
     .ett .ett-compass { flex: none; box-sizing: border-box; display: flex; align-items: center;
                         background: rgba(20, 22, 26, 0.85); color: #fff; white-space: nowrap; }
-    .ett .ett-compass { border-radius: 0 0 6px 6px; background: rgba(58, 64, 74, 0.9);   /* lighter than the panel */
+    .ett .ett-compass { border-radius: 0 0 6px 6px; background: #2d3440;   /* as the panel's plain buttons */
+                        border: 2px solid rgba(20, 22, 26, 0.85); border-top: 0;
                         /* as tall as the tab bar is wide: the compass, then the distance */
                         height: 36px; padding: 0 10px 0 6px; gap: 6px; }
+    .ett .ett-compass { cursor: pointer; }
+    .ett .ett-compass:hover { background: #3b4554; }   /* as a plain button's hover */
     .ett .ett-compass svg { width: 26px; height: 26px; }
     .ett .ett-compass .dist { font-size: 13px; font-variant-numeric: tabular-nums; }
   </style>
@@ -712,8 +730,34 @@
 
   <!-- The compass: during a run, a tab hanging under the panel's outer edge, an
        arrow pointing at the next checkpoint from where the car points, and
-       the distance to it. -->
-  <div class="ett-compass" ng-if="s.mode === 'run' && s.run.state === 'running' && s.run.nextDistance !== undefined">
+       the distance to it. Clicking it opens the course map between the panel
+       and the tab: the route (recorded, or straight lines between the
+       checkpoints until it is) with the car on it. -->
+  <div class="ett-hang" ng-class="{ open: s.mapOpen }" ng-if="s.mode === 'run' && s.run.state === 'running' && s.run.nextDistance !== undefined">
+  <div class="ett-map" ng-if="s.mapOpen && mapView()">
+    <svg ng-attr-view_box="0 0 {{ MAP_W }} {{ MAP_H }}" width="100%" role="img" aria-label="Course map">
+      <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"
+                ng-attr-stroke-dasharray="{{ mapView().straight ? '7 5' : undefined }}"/>
+      <g ng-repeat="c in mapView().cps | orderBy:'-n' track by c.n">
+        <circle ng-if="c.n === 0" ng-attr-cx="{{ c.x }}" ng-attr-cy="{{ c.y }}" r="5.5" fill="#4cd964" stroke="#11141a" stroke-width="1.5"/>
+        <g ng-if="c.finish" ng-attr-transform="translate({{ c.x - 5 }},{{ c.y - 5 }})">
+          <rect width="10" height="10" fill="#fff" stroke="#11141a"/><path d="M0 0h5v5H0zM5 5h5v5H5z" fill="#11141a"/>
+        </g>
+        <g ng-if="c.n > 0 && !c.finish">
+          <circle ng-attr-cx="{{ c.x }}" ng-attr-cy="{{ c.y }}" r="5" fill="#e59a2a" stroke="#11141a" stroke-width="1.5"/>
+          <text ng-attr-x="{{ c.x }}" ng-attr-y="{{ c.y + 2.5 }}" font-size="7" font-weight="700" text-anchor="middle" fill="#11141a">{{ c.n }}</text>
+        </g>
+      </g>
+      <!-- the car: a yellow arrow the way it points (a dot if that's not known) -->
+      <g ng-if="carMark()" ng-attr-transform="translate({{ carMark().x }},{{ carMark().y }}) rotate({{ carMark().deg }})">
+        <path ng-if="carMark().heading" d="M0 -11 L8 8 L0 4 L-8 8 Z" fill="#ffcf6b" stroke="#11141a" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle ng-if="!carMark().heading" r="6" fill="#ffcf6b" stroke="#11141a" stroke-width="1.6"/>
+      </g>
+      <text ng-attr-x="{{ MAP_W - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
+    </svg>
+  </div>
+  <div class="ett-compass" ng-click="toggleMap()" title="{{ s.mapOpen ? 'Close the course map' : 'Show the course map' }}">
     <svg viewBox="-12 -12 24 24" aria-hidden="true">
       <circle r="10.5" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"/>
       <g ng-attr-transform="rotate({{ s.run.nextBearing || 0 }})">
@@ -721,6 +765,7 @@
       </g>
     </svg>
     <span class="dist">{{ fmtDist(s.run.nextDistance) }}</span>
+  </div>
   </div>
   </div>
 </div>

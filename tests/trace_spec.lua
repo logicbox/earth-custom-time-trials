@@ -70,4 +70,13 @@ describe('trace', function()
     assert.near(0, ui.pts[1][1], 0.2)
     assert.near(500, ui.cps[2][2], 0.2)
   end)
+
+  it('draws a route with no map yet as straight lines, round to the start for a circuit', function()
+    local route = { type = 'circuit', checkpoints = { { lat = 0, lon = 0 }, { lat = 1000 * M1, lon = 0 }, { lat = 1000 * M1, lon = 1000 * M1 } } }
+    local ui = trace.fromCheckpoints(route)
+    assert.is_true(ui.straight)
+    assert.equal(4, #ui.pts)
+    local x, y = trace.onMap(ui, 500 * M1, 500 * M1)   -- the middle of the square the three span
+    assert.near(0, x, 0.5); assert.near(0, y, 0.5)
+  end)
 end)

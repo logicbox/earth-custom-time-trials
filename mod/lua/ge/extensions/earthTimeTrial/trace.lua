@@ -191,7 +191,27 @@ function M.forUi(t, route)
     cps[i] = { round(x, 0.1), round(y, 0.1) }
   end
   return { pts = pts, cps = cps, heights = t.heights, cpFrac = t.checkpoints, length = t.length,
-           climb = t.climb, minAlt = t.minAlt, maxAlt = t.maxAlt }
+           climb = t.climb, minAlt = t.minAlt, maxAlt = t.maxAlt, lat0 = lat0, lon0 = lon0 }
+end
+
+-- A route with no map yet: straight lines between its checkpoints (and back
+-- to the start for a circuit), for the timer panel's map. straight = true.
+function M.fromCheckpoints(route)
+  local cs = route and route.checkpoints or {}
+  if #cs < 2 then return nil end
+  local points = {}
+  for i, c in ipairs(cs) do points[i] = { c.lat, c.lon } end
+  if route.type == 'circuit' then points[#points + 1] = { cs[1].lat, cs[1].lon } end
+  local ui = M.forUi({ points = points }, route)
+  if ui then ui.straight = true end
+  return ui
+end
+
+-- Where (lat, lon) is on a map from forUi or fromCheckpoints, in its metres.
+function M.onMap(ui, lat, lon)
+  if not ui or not ui.lat0 or type(lat) ~= 'number' then return nil end
+  local x, y = M.toLocal(lat, lon, ui.lat0, ui.lon0)
+  return round(x, 0.1), round(y, 0.1)
 end
 
 return M

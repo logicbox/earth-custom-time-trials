@@ -56,6 +56,7 @@ local st = {
   routesOpen = false,  -- the route list is showing (the list tab)
   routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
+  mapOpen = false,     -- the compass tab's course map is open (during a run)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
   goLeft = nil,        -- s left to show "GO!" over the screen
 }
@@ -185,6 +186,27 @@ local function gpsKey()
   return tostring(gpsAddable()) .. tostring((gps and gps.lat) and true or false)
 end
 
+-- The car on a course map (trace.forUi's metres): { x, y, heading } (degrees
+-- clockwise from north), or nil.
+local function carOnMap(ui)
+  local pose = geo.pose()
+  if not ui or not pose or not pose.lat then return nil end
+  local x, y = traceMod.onMap(ui, pose.lat, pose.lon)
+  if not x then return nil end
+  local car = { x = x, y = y }
+  -- its heading: where a point 10 m ahead of it is, on the globe
+  local veh = playerVehicle()
+  local ok, d = pcall(function() return veh:getDirectionVector() end)
+  if ok and d and (d.x ~= 0 or d.y ~= 0) then
+    local p = veh:getPosition()
+    local len = math.sqrt(d.x * d.x + d.y * d.y)
+    local lat2, lon2 = geo.toGeo({ x = p.x + d.x / len * 10, y = p.y + d.y / len * 10, z = p.z })
+    local lat1, lon1 = geo.toGeo({ x = p.x, y = p.y, z = p.z })
+    if lat1 and lat2 then car.heading = geo.bearing(lat1, lon1, lat2, lon2) end
+  end
+  return car
+end
+
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
@@ -209,6 +231,13 @@ local function buildState()
     -- during a run: it doesn't show then)
     local rs = st.session.state
     if rs == 'approach' or rs == 'cancelled' then s.route.map = st.traceUi end
+    -- the compass tab's course map, open during a run: the recorded map, or
+    -- straight lines between the checkpoints, and the car on it
+    s.mapOpen = st.mapOpen
+    if st.mapOpen and rs == 'running' then
+      s.route.map = st.traceUi or st.straightUi
+      s.route.carOnMap = carOnMap(s.route.map)
+    end
     s.run = st.session:snapshot()
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
@@ -321,6 +350,12 @@ end
 -- shown or folded away (the double chevron). Kept here, so it stays as the
 -- player left it when the game recreates the app. Each run starts folded
 -- (Start), and it opens by itself at the finish.
+-- The compass tab: open or close its course map (kept while the game runs).
+function M.setMapOpen(on)
+  st.mapOpen = on and true or false
+  pushState()
+end
+
 function M.setRunExpanded(on)
   st.runExpanded = on and true or false
   pushState()
@@ -850,6 +885,7 @@ local function startSession(route)
   -- its map, if a clean run has recorded one (else the next clean run does)
   st.trace = nil
   st.traceUi = traceMod.forUi(routeStore.loadTrace(route.id), route)
+  st.straightUi = traceMod.fromCheckpoints(route)
 end
 
 -- The route map: the car's position, for the trace being recorded.

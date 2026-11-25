@@ -154,9 +154,22 @@ A UI app with:
 - while running, a compass in a tab hanging under the panel's outer edge
   (its right when the app is on the right of the screen, its left when it's
   on the left), set in 8 px from it as the tab bar is from the panel's top,
-  a lighter grey than the panel, so it moves down when the panel opens: a
+  in the grey of the panel's plain buttons (#2d3440; it lightens on hover as
+  they do) with a 2 px edge in the panel's own dark, no top edge, so it moves down
+  when the panel opens: a
   strip as tall as the tab bar is wide (36 px) with an arrow pointing at the
-  next checkpoint from where the car points, then the distance to it
+  next checkpoint from where the car points, then the distance to it.
+  Clicking the tab opens the course map (clicking again closes it; open or
+  closed is kept in the extension while the game runs): a drawer in the
+  tab's grey and dark edge under the panel, set in 8 px from both its sides
+  (where the tab was), rounded at the bottom, with the tab now hanging under
+  the drawer, set in 8 px from its outer edge (the same margin again) and 2
+  px up over the drawer's bottom edge, so the two read as one. It holds the
+  route page's map without the height graph (section 4.3): the recorded
+  route, or until a clean run records one, dashed straight lines between the
+  checkpoints (and back to the start for a circuit); and the car on it, a
+  yellow arrow the way it points, updated with the HUD. The extension sends
+  the map and the car's place on it only while the map's open
 - while running, the footer shows in white, between its buttons, where the
   car is on the route: "Split n/N" (a sprint) or "Sector n/N" (a circuit),
   the split or sector being driven
@@ -931,6 +944,12 @@ and the route's checkpoints in local metres round the line's centre
 
 An edit that changes the course deletes the map (section 4.2), and the next
 clean run records it again; deleting a route deletes its map.
+
+During a run, the compass tab's course map (section 4.1) draws the same map
+with the car on it: the car's lat/lon put into the map's metres
+(`trace.onMap`), its heading the bearing to a point 10 m ahead of it. A
+route with no map yet gets straight lines between its checkpoints instead
+(`trace.fromCheckpoints`).
 
 ## 7. Settings
 
