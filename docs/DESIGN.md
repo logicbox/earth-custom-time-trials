@@ -412,7 +412,11 @@ Until then it's drawn at the car's height and counts at any height.
    with a dark edge, north up and fitted to the panel's width, the start a
    green dot with an orange arrow the way round just after it, the
    checkpoints numbered orange dots (7.5 px across the radius, the numbers
-   10.5 px), a sprint's finish a chequered square,
+   10.5 px), a sprint's finish a chequered square. A checkpoint with no
+   altitude yet (`needsAlt`, section 6.6) is warning red instead: a red dot
+   with a white number, a red start dot, or red and dark checks for the
+   finish (on the compass tab's map too, where it turns back as soon as the
+   altitude's set);
    "N ↑" top right, and a scale bar top left in the height labels' grey: a
    round length (1, 2 or 5 of a power of ten) up to 64 px long, labelled
    above its middle in m or km, or ft or mi by the player's Length setting ("2 km"). Under it

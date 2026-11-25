@@ -275,7 +275,8 @@ angular.module('beamng.apps')
         if (!m || !m.pts || m.pts.length < 2) return null
         var size = kind === 'drawer' ? scope.drawerSize : { w: MAP_W, h: MAP_H }
         var W = size.w, H = size.h
-        var key = scope.s.route.id + ':' + m.length + ':' + m.pts.length + ':' + !!m.straight + ':' + W + 'x' + H
+        var na = scope.s.route.needsAlt || []
+        var key = scope.s.route.id + ':' + m.length + ':' + m.pts.length + ':' + !!m.straight + ':' + W + 'x' + H + ':' + na.join(',')
         var cached = mapCache[kind || 'page']
         if (cached && cached.key === key) return cached.view
         var all = m.pts.concat(m.cps || [])
@@ -290,7 +291,8 @@ angular.module('beamng.apps')
         var circuit = scope.s.route.type === 'circuit'
         var cps = (m.cps || []).map(function (c, i) {
           var q = P(c)
-          return { x: q[0], y: q[1], n: i, finish: !circuit && i === m.cps.length - 1 && i > 0 }
+          // noAlt: no altitude yet (warning red)
+          return { x: q[0], y: q[1], n: i, finish: !circuit && i === m.cps.length - 1 && i > 0, noAlt: na.indexOf(i) >= 0 }
         })
         // the way round: an arrow on the line a little way from the start
         // (clear of its dot), along the stretch it's on

@@ -242,6 +242,11 @@ local function buildState()
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
+    -- the checkpoints still without an altitude (indices from 0, the start),
+    -- drawn in red on the maps
+    local na = {}
+    for i, g in ipairs(st.route.checkpoints) do if g.needsAlt then na[#na + 1] = i - 1 end end
+    s.route.needsAlt = na
     -- the route map and height graph, on the route's page (not pushed
     -- during a run: it doesn't show then)
     local rs = st.session.state
