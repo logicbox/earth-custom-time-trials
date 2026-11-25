@@ -373,7 +373,8 @@ Until then it's drawn at the car's height and counts at any height.
 
 1. Open the app, pick a route from the list (nearest first unless sorted otherwise).
 2. The route's page. Top right, floated so the first lines run beside it:
-   **Edit** (a plain button with a pencil; section 4.2). Its lines are
+   **Edit** (a plain button with a pencil; section 4.2), hidden once the car
+   is ready in the start ("Press Start when you're ready."). Its lines are
    spaced as paragraphs. If you're far from the
    start, it says how far and in which direction ("Start is 2.4 km NE"),
    then a row of orange action buttons with icons: **Navigate to start** (a

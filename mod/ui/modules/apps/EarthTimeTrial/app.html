@@ -539,8 +539,9 @@
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
     <div class="route-page" ng-if="s.run.state === 'approach'">
-      <!-- the route's own action, top right: Edit -->
-      <div class="route-acts">
+      <!-- the route's own action, top right: Edit (not once the car's ready in
+           the start: then it's Start's turn) -->
+      <div class="route-acts" ng-if="!s.run.canStart">
         <button class="withicon" ng-click="editRoute(s.route)" title="Edit this route">
           <!-- a pencil (Material Icons "edit", Apache-2.0) -->
           <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>Edit</button>
