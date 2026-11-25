@@ -169,8 +169,9 @@ A UI app with:
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
   px up over the drawer's bottom edge, so the two read as one. It holds the
   route page's map without the height graph (section 4.3): the recorded
-  route, or until a clean run records one, just the checkpoints' markers
-  (no lines between them); and the car on it, a
+  route, or until a clean run records one, the checkpoints' markers joined
+  by a faint dashed line (white, 90% transparent; and back to the start for
+  a circuit); and the car on it, a
   yellow arrow the way it points, updated with the HUD. The extension sends
   the map and the car's place on it only while the map's open. With the map
   open the panel keeps its size, so the times still open, and the map moves
@@ -970,9 +971,8 @@ clean run records it again; deleting a route deletes its map.
 During a run, the compass tab's course map (section 4.1) draws the same map
 with the car on it: the car's lat/lon put into the map's metres
 (`trace.onMap`), its heading the bearing to a point 10 m ahead of it. A
-route with no map yet shows just its checkpoints' markers, placed as
-`trace.fromCheckpoints` lays them out (it makes straight lines between them
-too, which aren't drawn).
+route with no map yet shows its checkpoints' markers joined by a faint dashed
+straight line (`trace.fromCheckpoints`).
 
 ## 7. Settings
 

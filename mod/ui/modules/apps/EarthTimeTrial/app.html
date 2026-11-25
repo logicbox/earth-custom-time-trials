@@ -774,8 +774,10 @@
   <div class="ett-hang" ng-class="{ open: s.mapOpen }" ng-if="s.mode === 'run' && (s.run.state === 'staged' || s.run.state === 'running') && s.run.nextDistance !== undefined">
   <div class="ett-map" ng-if="s.mapOpen && mapView()">
     <svg ng-attr-view_box="0 0 {{ MAP_W }} {{ MAP_H }}" width="100%" role="img" aria-label="Course map">
-      <!-- the route's line: only once a clean run has recorded it (no lines
-           between the checkpoints before then, just their markers) -->
+      <!-- the route's line once a clean run has recorded it; before then just
+           a faint dashed line between the checkpoints (90% transparent) -->
+      <polyline ng-if="mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-opacity="0.1"
+                stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round"/>
       <polyline ng-if="!mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
       <polyline ng-if="!mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
       <g ng-repeat="c in mapView().cps | orderBy:'-n' track by c.n">
