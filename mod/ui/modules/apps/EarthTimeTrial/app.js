@@ -275,11 +275,13 @@ angular.module('beamng.apps')
         if (!m || !m.pts || m.pts.length < 2) return null
         var size = kind === 'drawer' ? scope.drawerSize : { w: MAP_W, h: MAP_H }
         var W = size.w, H = size.h
-        var na = scope.s.route.needsAlt || []
+        // lists from Lua: an empty one arrives as {}, not []
+        function arr (v) { return Array.isArray(v) ? v : [] }
+        var na = arr(scope.s.route.needsAlt)
         var key = scope.s.route.id + ':' + m.length + ':' + m.pts.length + ':' + !!m.straight + ':' + W + 'x' + H + ':' + na.join(',')
         var cached = mapCache[kind || 'page']
         if (cached && cached.key === key) return cached.view
-        var all = m.pts.concat(m.cps || [])
+        var all = m.pts.concat(arr(m.cps))
         var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity
         all.forEach(function (p) {
           minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1])
@@ -289,7 +291,7 @@ angular.module('beamng.apps')
         function P (p) { return [+(ox + (p[0] - minx) * sc).toFixed(1), +(oy + (maxy - p[1]) * sc).toFixed(1)] }
         var line = m.pts.map(function (p) { return P(p).join(',') }).join(' ')
         var circuit = scope.s.route.type === 'circuit'
-        var cps = (m.cps || []).map(function (c, i) {
+        var cps = arr(m.cps).map(function (c, i) {
           var q = P(c)
           // noAlt: no altitude yet (warning red)
           return { x: q[0], y: q[1], n: i, finish: !circuit && i === m.cps.length - 1 && i > 0, noAlt: na.indexOf(i) >= 0 }
@@ -304,12 +306,12 @@ angular.module('beamng.apps')
         var a = q[k - 1], b = q[k]
         var arrow = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, deg: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }
         // the height graph: an area under the smoothed heights, the lowest at the bottom
-        var h = m.heights || [], lo = m.minAlt || 0, span = Math.max((m.maxAlt || 0) - lo, 20)
+        var h = arr(m.heights), lo = m.minAlt || 0, span = Math.max((m.maxAlt || 0) - lo, 20)
         function Y (v) { return +(GRAPH_H - 4 - (v - lo) / span * (GRAPH_H - 14)).toFixed(1) }
         var area = 'M0 ' + GRAPH_H
         h.forEach(function (v, i) { area += ' L' + (i / Math.max(h.length - 1, 1) * GRAPH_W).toFixed(1) + ' ' + Y(v) })
         area += ' L' + GRAPH_W + ' ' + GRAPH_H + 'Z'
-        var ticks = (m.cpFrac || []).map(function (f, i) { return { x: +(f * GRAPH_W).toFixed(1), n: i + 1 } })
+        var ticks = arr(m.cpFrac).map(function (f, i) { return { x: +(f * GRAPH_W).toFixed(1), n: i + 1 } })
         var view = { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight,
                      scale: mapScale(sc), w: W, h: H }
         mapCache[kind || 'page'] = { key: key, view: view }

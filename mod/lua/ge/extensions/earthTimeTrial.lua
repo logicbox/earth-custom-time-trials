@@ -246,7 +246,7 @@ local function buildState()
     -- drawn in red on the maps
     local na = {}
     for i, g in ipairs(st.route.checkpoints) do if g.needsAlt then na[#na + 1] = i - 1 end end
-    s.route.needsAlt = na
+    s.route.needsAlt = #na > 0 and na or nil   -- (an empty table would reach the app as {}, not [])
     -- the route map and height graph, on the route's page (not pushed
     -- during a run: it doesn't show then)
     local rs = st.session.state
