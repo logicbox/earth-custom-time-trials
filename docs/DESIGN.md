@@ -172,7 +172,9 @@ A UI app with:
   route, or until a clean run records one, the checkpoints' markers joined
   by a faint dashed line (white, 90% transparent; and back to the start for
   a circuit); and the car on it, a
-  yellow arrow the way it points, updated with the HUD. The extension sends
+  yellow arrow the way it points, updated with the HUD (driven off the
+  map, it's held 10 px inside the map's edge on the side the car is, still
+  pointing its way). The extension sends
   the map and the car's place on it only while the map's open. With the map
   open the panel keeps its size, so the times still open, and the map moves
   down with it, always inside the app's box. The box is 500 px high by

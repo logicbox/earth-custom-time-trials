@@ -289,12 +289,17 @@ angular.module('beamng.apps')
       // the car on the compass tab's course map: where, and which way it points
       // (worked out once per update from the extension, so the view watches one object)
       var carCache = { c: null, v: null, mark: null }
+      var CAR_EDGE = 10   // px: the car's arrow is kept this far inside the map's edges
       scope.carMark = function () {
         var v = scope.mapView(), c = scope.s.route && scope.s.route.carOnMap
         if (!v || !c) return null
         if (carCache.c !== c || carCache.v !== v) {
+          // off the map (way off course): held at its edge, CAR_EDGE in, so it
+          // moves round the edge on the side the car is, still pointing its way
           var q = v.P([c.x, c.y])
-          carCache = { c: c, v: v, mark: { x: q[0], y: q[1], deg: c.heading || 0, heading: c.heading !== undefined && c.heading !== null } }
+          var x = Math.max(CAR_EDGE, Math.min(MAP_W - CAR_EDGE, q[0]))
+          var y = Math.max(CAR_EDGE, Math.min(MAP_H - CAR_EDGE, q[1]))
+          carCache = { c: c, v: v, mark: { x: x, y: y, deg: c.heading || 0, heading: c.heading !== undefined && c.heading !== null } }
         }
         return carCache.mark
       }
