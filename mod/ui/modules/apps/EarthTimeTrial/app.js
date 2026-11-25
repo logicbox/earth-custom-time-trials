@@ -242,24 +242,31 @@ angular.module('beamng.apps')
         if (cps.length < 2) return 0
         return (scope.form.circuit && scope.s.recorder.canCircuit) ? scope.lapDistance() : scope.routeDistance(cps.length - 1)
       }
-      // The route map and height graph (the route page), from the extension's
-      // trace in metres (x east, y north): fitted to MAP_W x MAP_H, north up,
-      // and the heights as an area GRAPH_W x GRAPH_H. Worked out once per map.
+      // The route map and height graph, from the extension's trace in metres
+      // (x east, y north): fitted, north up, to MAP_W x MAP_H on the route page,
+      // or on the compass tab's drawer ('drawer') to the drawer's own size, as
+      // measured (drawerSize), so a long or tall route uses the room there is;
+      // and the heights as an area GRAPH_W x GRAPH_H. Worked out once per map
+      // and size.
       var MAP_W = 280, MAP_H = 170, MAP_PAD = 14, GRAPH_W = 280, GRAPH_H = 64
       scope.MAP_W = MAP_W; scope.MAP_H = MAP_H; scope.GRAPH_W = GRAPH_W; scope.GRAPH_H = GRAPH_H
-      var mapCache = { key: null, view: null }
-      scope.mapView = function () {
+      scope.drawerSize = { w: MAP_W, h: MAP_H }
+      var mapCache = {}
+      scope.mapView = function (kind) {
         var m = scope.s.route && scope.s.route.map
         if (!m || !m.pts || m.pts.length < 2) return null
-        var key = scope.s.route.id + ':' + m.length + ':' + m.pts.length + ':' + !!m.straight
-        if (mapCache.key === key) return mapCache.view
+        var size = kind === 'drawer' ? scope.drawerSize : { w: MAP_W, h: MAP_H }
+        var W = size.w, H = size.h
+        var key = scope.s.route.id + ':' + m.length + ':' + m.pts.length + ':' + !!m.straight + ':' + W + 'x' + H
+        var cached = mapCache[kind || 'page']
+        if (cached && cached.key === key) return cached.view
         var all = m.pts.concat(m.cps || [])
         var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity
         all.forEach(function (p) {
           minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1])
         })
-        var sc = Math.min((MAP_W - 2 * MAP_PAD) / Math.max(maxx - minx, 1), (MAP_H - 2 * MAP_PAD) / Math.max(maxy - miny, 1))
-        var ox = (MAP_W - (maxx - minx) * sc) / 2, oy = (MAP_H - (maxy - miny) * sc) / 2
+        var sc = Math.min((W - 2 * MAP_PAD) / Math.max(maxx - minx, 1), (H - 2 * MAP_PAD) / Math.max(maxy - miny, 1))
+        var ox = (W - (maxx - minx) * sc) / 2, oy = (H - (maxy - miny) * sc) / 2
         function P (p) { return [+(ox + (p[0] - minx) * sc).toFixed(1), +(oy + (maxy - p[1]) * sc).toFixed(1)] }
         var line = m.pts.map(function (p) { return P(p).join(',') }).join(' ')
         var circuit = scope.s.route.type === 'circuit'
@@ -283,23 +290,39 @@ angular.module('beamng.apps')
         h.forEach(function (v, i) { area += ' L' + (i / Math.max(h.length - 1, 1) * GRAPH_W).toFixed(1) + ' ' + Y(v) })
         area += ' L' + GRAPH_W + ' ' + GRAPH_H + 'Z'
         var ticks = (m.cpFrac || []).map(function (f, i) { return { x: +(f * GRAPH_W).toFixed(1), n: i + 1 } })
-        mapCache = { key: key, view: { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight,
-                                       scale: mapScale(sc) } }
-        return mapCache.view
+        var view = { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight,
+                     scale: mapScale(sc), w: W, h: H }
+        mapCache[kind || 'page'] = { key: key, view: view }
+        return view
       }
+      // the drawer's map area, in px (its SVG fills the drawer inside its
+      // padding): measured when it opens, and every second after (the app's
+      // box can be resized), so the map is drawn to fit it
+      function measureDrawer () {
+        var el = element[0].querySelector('.ett-map svg')
+        if (!el) return
+        var r = el.getBoundingClientRect()
+        var w = Math.round(r.width), h = Math.round(r.height)
+        if (w > 20 && h > 20 && (w !== scope.drawerSize.w || h !== scope.drawerSize.h)) {
+          scope.$evalAsync(function () { scope.drawerSize = { w: w, h: h } })
+        }
+      }
+      scope.$watch('s.mapOpen', function () { setTimeout(measureDrawer, 0) })
+      var drawerTimer = setInterval(measureDrawer, 1000)
+      scope.$on('$destroy', function () { clearInterval(drawerTimer) })
       // the car on the compass tab's course map: where, and which way it points
       // (worked out once per update from the extension, so the view watches one object)
       var carCache = { c: null, v: null, mark: null }
       var CAR_EDGE = 10   // px: the car's arrow is kept this far inside the map's edges
       scope.carMark = function () {
-        var v = scope.mapView(), c = scope.s.route && scope.s.route.carOnMap
+        var v = scope.mapView('drawer'), c = scope.s.route && scope.s.route.carOnMap
         if (!v || !c) return null
         if (carCache.c !== c || carCache.v !== v) {
           // off the map (way off course): held at its edge, CAR_EDGE in, so it
           // moves round the edge on the side the car is, still pointing its way
           var q = v.P([c.x, c.y])
-          var x = Math.max(CAR_EDGE, Math.min(MAP_W - CAR_EDGE, q[0]))
-          var y = Math.max(CAR_EDGE, Math.min(MAP_H - CAR_EDGE, q[1]))
+          var x = Math.max(CAR_EDGE, Math.min(v.w - CAR_EDGE, q[0]))
+          var y = Math.max(CAR_EDGE, Math.min(v.h - CAR_EDGE, q[1]))
           carCache = { c: c, v: v, mark: { x: x, y: y, deg: c.heading || 0, heading: c.heading !== undefined && c.heading !== null } }
         }
         return carCache.mark

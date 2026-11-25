@@ -780,15 +780,15 @@
        and the tab: the route (recorded, or straight lines between the
        checkpoints until it is) with the car on it. -->
   <div class="ett-hang" ng-class="{ open: s.mapOpen }" ng-if="s.mode === 'run' && (s.run.state === 'staged' || s.run.state === 'running') && s.run.nextDistance !== undefined">
-  <div class="ett-map" ng-if="s.mapOpen && mapView()">
-    <svg ng-attr-view_box="0 0 {{ MAP_W }} {{ MAP_H }}" width="100%" role="img" aria-label="Course map">
+  <div class="ett-map" ng-if="s.mapOpen && mapView('drawer')">
+    <svg ng-attr-view_box="0 0 {{ mapView('drawer').w }} {{ mapView('drawer').h }}" width="100%" role="img" aria-label="Course map">
       <!-- the route's line once a clean run has recorded it; before then just
            a faint dashed line between the checkpoints (90% transparent) -->
-      <polyline ng-if="mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-opacity="0.1"
+      <polyline ng-if="mapView('drawer').straight" ng-attr-points="{{ mapView('drawer').line }}" fill="none" stroke="#fff" stroke-opacity="0.1"
                 stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round"/>
-      <polyline ng-if="!mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
-      <polyline ng-if="!mapView().straight" ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-      <g ng-repeat="c in mapView().cps | orderBy:'-n' track by c.n">
+      <polyline ng-if="!mapView('drawer').straight" ng-attr-points="{{ mapView('drawer').line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline ng-if="!mapView('drawer').straight" ng-attr-points="{{ mapView('drawer').line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <g ng-repeat="c in mapView('drawer').cps | orderBy:'-n' track by c.n">
         <circle ng-if="c.n === 0" ng-attr-cx="{{ c.x }}" ng-attr-cy="{{ c.y }}" r="8.25" fill="#4cd964" stroke="#11141a" stroke-width="2"/>
         <g ng-if="c.finish" ng-attr-transform="translate({{ c.x - 7.5 }},{{ c.y - 7.5 }})">
           <rect width="15" height="15" fill="#fff" stroke="#11141a" stroke-width="1.5"/><path d="M0 0h7.5v7.5H0zM7.5 7.5H15V15H7.5z" fill="#11141a"/>
@@ -804,11 +804,11 @@
         <circle ng-if="!carMark().heading" r="6" fill="#ffcf6b" stroke="#11141a" stroke-width="1.6"/>
       </g>
       <!-- the scale, top left, in the height labels' grey -->
-      <g class="scale" ng-if="mapView().scale">
-        <text ng-attr-x="{{ 6 + mapView().scale.px / 2 }}" y="10" font-size="9" fill="#9aa" text-anchor="middle">{{ mapView().scale.label }}</text>
-        <path ng-attr-d="M6 12.5v3H{{ 6 + mapView().scale.px }}v-3" fill="none" stroke="#9aa" stroke-width="1.2"/>
+      <g class="scale" ng-if="mapView('drawer').scale">
+        <text ng-attr-x="{{ 6 + mapView('drawer').scale.px / 2 }}" y="10" font-size="9" fill="#9aa" text-anchor="middle">{{ mapView('drawer').scale.label }}</text>
+        <path ng-attr-d="M6 12.5v3H{{ 6 + mapView('drawer').scale.px }}v-3" fill="none" stroke="#9aa" stroke-width="1.2"/>
       </g>
-      <text ng-attr-x="{{ MAP_W - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
+      <text ng-attr-x="{{ mapView('drawer').w - 6 }}" y="12" font-size="10" fill="#9aa" text-anchor="end">N ↑</text>
     </svg>
   </div>
   <div class="ett-compass" ng-click="toggleMap()" title="{{ s.mapOpen ? 'Close the course map' : 'Show the course map' }}">

@@ -172,7 +172,10 @@ A UI app with:
   (where the tab was), rounded at the bottom, with the tab now hanging under
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
   px up over the drawer's bottom edge, so the two read as one. It holds the
-  route page's map, scale bar included, without the height graph (section 4.3): the recorded
+  route page's map, scale bar included, without the height graph (section 4.3),
+  drawn to fit the drawer's own width and height (measured as it opens and
+  every second, as the app's box can be resized), so a long or tall route
+  uses the room there is: the recorded
   route, or until a clean run records one, the checkpoints' markers joined
   by a faint dashed line (white, 90% transparent; and back to the start for
   a circuit); and the car on it, a
