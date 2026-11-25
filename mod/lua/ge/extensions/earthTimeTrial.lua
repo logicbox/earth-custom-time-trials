@@ -52,7 +52,7 @@ local st = {
   checkTimer = 0,
   altTimer = 0,
   routeCache = nil,    -- list from routeStore, refreshed on demand
-  routesOpen = false,  -- the route list is showing (the folder tab)
+  routesOpen = false,  -- the route list is showing (the list tab)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (folded by default)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, left = s to show it }
   goLeft = nil,        -- s left to show "GO!" over the screen
@@ -322,7 +322,7 @@ function M.setRunExpanded(on)
 end
 
 -- The header's tabs ---------------------------------------------------------------
--- The home (a blank panel), + (a new route), folder (the route list) and
+-- The home (a blank panel), + (a new route), list (the route list) and
 -- gear (settings) buttons work like tabs: pressing one opens it in the app's
 -- panel in place of whichever was open; one is always open (Home when none
 -- of the others is). Not while a route is loaded. (Leaving a route being
@@ -338,7 +338,7 @@ function M.toggleTab(tab)
   st.settingsDraft = nil
   st.routesOpen = false
   st.message = nil
-  -- (the folder while editing a route goes back to the list, the route's own)
+  -- (the list while editing a route goes back to the list, the route's own)
   if tab == 'new' then return M.newRoute() end
   if tab == 'settings' then st.settingsDraft = settings.all() end
   if tab == 'routes' then

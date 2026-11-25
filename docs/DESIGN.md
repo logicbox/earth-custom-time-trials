@@ -172,7 +172,7 @@ A UI app with:
   each 36 x 31 px with no border (the open one brighter grey), so the four
   of them (124 px) end about as far above the bottom of a folded running
   route's panel as the bar starts below its top: a
-  house (Home: section 4.4; its tooltip has the add-on's name and version), **+** (a new route, section 4.2), a folder (the route list) and
+  house (Home: section 4.4; its tooltip has the add-on's name and version), **+** (a new route, section 4.2), a list (the route list) and
   a gear (the settings, section 7), with no padding round them. They work like tabs: pressing one opens it in the panel in place of
   whichever was open and shows it brighter grey; one is always open
   (pressing the open one does nothing), Home when none of the others is,
@@ -194,7 +194,7 @@ A UI app with:
   Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
   until the run ends (the countdown included): Abort (a sprint) or Stop (a
   circuit) ends it first
-- the route list (the folder tab), sorted by distance from the car to each
+- the route list (the list tab), sorted by distance from the car to each
   route's start: each route in a light rounded lozenge, its name with that
   distance beside it in grey, below it "Sprint · n checkpoints" or "Circuit ·
   n sectors" (a lap's sectors, the run back to the line included, as the
@@ -290,8 +290,8 @@ the start's heading, or sprint / circuit; not altitudes or the name), its
 times file (bests, splits, run history) is deleted, and the message says
 so; otherwise its times are kept. Edits to a checkpoint (its dialog's
 Update) change only the route being edited: nothing is written until
-**Save**; **Cancel**, or the folder button, goes back to
-the list without changing it. While editing, the folder button shows as
+**Save**; **Cancel**, or the list button, goes back to
+the list without changing it. While editing, the list button shows as
 the open tab.
 
 Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
@@ -398,7 +398,7 @@ panel's colour; over its lower edge the logo, **Time Trials** in Open Sans
 Extrabold with "for **BeamNG.Earth**" below in small capitals (the name is
 to be confirmed), and in line with it on the right the number of routes and
 the version ("12 routes · v0.1.0"); and three buttons across the bottom:
-**New route** (orange; as the + tab), **Routes** (as the folder tab) and
+**New route** (orange; as the + tab), **Routes** (as the list tab) and
 **Nearest** (loads the route whose start is nearest the car, worked out
 when it's pressed; greyed out with no routes). The route list's distances
 and order are refreshed every 5 s while the list or Home shows, and after a

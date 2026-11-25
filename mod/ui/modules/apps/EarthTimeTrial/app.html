@@ -227,8 +227,8 @@
     </button>
     <button class="icon" ng-class="{ active: s.tab === 'routes' || s.tab === 'edit' }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
             title="Routes" aria-label="Routes">
-      <!-- a folder (Material Icons "folder", Apache-2.0) -->
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+      <!-- a list: three bullets and lines, as tall as the other icons (4 to 20) -->
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 4h3.5v3.5H3zM9 4h12v3.5H9zM3 10.25h3.5v3.5H3zM9 10.25h12v3.5H9zM3 16.5h3.5v3.5H3zM9 16.5h12v3.5H9z"/></svg>
     </button>
     <button class="icon" ng-class="{ active: s.tab === 'settings' }" ng-click="toggleTab('settings')" ng-disabled="tabsOff()"
             title="Settings" aria-label="Settings">
@@ -279,7 +279,7 @@
       <button class="primary withicon" ng-click="toggleTab('new')">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>New route</button>
       <button class="withicon" ng-click="toggleTab('routes')">
-        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>Routes</button>
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 4h3.5v3.5H3zM9 4h12v3.5H9zM3 10.25h3.5v3.5H3zM9 10.25h12v3.5H9zM3 16.5h3.5v3.5H3zM9 16.5h12v3.5H9z"/></svg>Routes</button>
       <!-- the route whose start is nearest the car, worked out in the extension when pressed -->
       <button class="withicon" ng-click="loadNearest()" ng-disabled="!routes.length"
               title="{{ routes.length ? 'Load the route that starts nearest the car' : 'No routes yet' }}">
