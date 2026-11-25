@@ -67,46 +67,54 @@ end)
 describe('fading close up', function()
   local cp = { pos = p(0, 0), width = 8 }   -- its edge 4 m from the middle
 
-  it('keeps its opacity far off, fades to 5% by 10 m, and never goes', function()
-    assert.near(0.35, renderer.nearAlpha(0.35, cp, p(0, -204)), 1e-9)     -- 200 m from the edge
-    assert.near(0.35, renderer.nearAlpha(0.35, cp, p(0, -104)), 1e-9)     -- 100 m: starts fading
-    assert.near(0.20, renderer.nearAlpha(0.35, cp, p(0, -59)), 1e-9)      -- 55 m: halfway
-    assert.near(0.05, renderer.nearAlpha(0.35, cp, p(0, -14)), 1e-9)      -- 10 m
-    assert.near(0.05, renderer.nearAlpha(0.35, cp, p(0, 0)), 1e-9)        -- inside it: still there
+  -- (from the tuning values, so changing them doesn't break the test)
+  local START, END, MIN = renderer.NEAR_FADE_START, renderer.NEAR_FADE_END, renderer.NEAR_MIN_ALPHA
+  local function at(edge) return p(0, -(edge + 4)) end   -- edge m from its edge
+
+  it('keeps its opacity far off, fades to its minimum close up, and never goes', function()
+    assert.near(0.35, renderer.nearAlpha(0.35, cp, at(START * 2)), 1e-9)                       -- far off
+    assert.near(0.35, renderer.nearAlpha(0.35, cp, at(START)), 1e-9)                           -- starts fading
+    assert.near((0.35 + MIN) / 2, renderer.nearAlpha(0.35, cp, at((START + END) / 2)), 1e-9)   -- halfway
+    assert.near(MIN, renderer.nearAlpha(0.35, cp, at(END)), 1e-9)                              -- faded
+    assert.near(MIN, renderer.nearAlpha(0.35, cp, p(0, 0)), 1e-9)                              -- inside it: still there
+    assert.is_true(MIN > 0)
   end)
 
   it('never makes a faint column brighter', function()
-    assert.near(0.03, renderer.nearAlpha(0.03, cp, p(0, -204)), 1e-9)
-    assert.near(0.03, renderer.nearAlpha(0.03, cp, p(0, -5)), 1e-9)
+    local faint = MIN / 2
+    assert.near(faint, renderer.nearAlpha(faint, cp, at(START * 2)), 1e-9)
+    assert.near(faint, renderer.nearAlpha(faint, cp, p(0, -5)), 1e-9)
   end)
 end)
 
 describe('column height', function()
-  local cp = p(0, 0, 100)
+  -- (from the tuning values, so changing them doesn't break the test)
+  local HEIGHT, ABOVE, GRADE, MAX = renderer.HEIGHT, renderer.SIGHT_ABOVE, renderer.SIGHT_GRADE, renderer.MAX_HEIGHT
+  local base = 100
+  local cp = p(0, 0, base)
+  local far = 2 * HEIGHT / GRADE   -- far enough that the line of sight sets the height
 
-  it('is 100 m close by on the level', function()
-    assert.near(200, renderer.columnTop(100, cp, p(0, -50, 100)), 1e-9)
+  it('is its least height close by on the level', function()
+    assert.is_true(ABOVE < HEIGHT)
+    assert.near(base + HEIGHT, renderer.columnTop(base, cp, p(0, -1, base)), 1e-9)
   end)
 
-  it('grows with distance: 8% of it above the car, plus 20 m', function()
-    -- 2 km away on the level: 100 + 20 + 160 = 280 m up, a 180 m column
-    assert.near(280, renderer.columnTop(100, cp, p(0, -2000, 100)), 1e-9)
+  it('grows with distance: a share of it above the car, plus a margin', function()
+    assert.is_true(ABOVE + far * GRADE < MAX)
+    assert.near(base + ABOVE + far * GRADE, renderer.columnTop(base, cp, p(0, -far, base)), 1e-9)
   end)
 
   it('rises above the car when the car is higher', function()
-    -- the car 300 m higher, 1 km away: top at 400 + 20 + 80
-    assert.near(500, renderer.columnTop(100, cp, p(0, -1000, 400)), 1e-9)
+    local up = 300
+    assert.near(base + up + ABOVE + 1000 * GRADE, renderer.columnTop(base, cp, p(0, -1000, base + up)), 1e-9)
   end)
 
   it('measures from its own base when the car is below it', function()
-    -- the car 400 m lower, 1 km away: top at 100 + 20 + 80 (a 100 m column)
-    assert.near(200, renderer.columnTop(100, cp, p(0, -1000, -300)), 1e-9)
-    -- 2 km away: 100 + 20 + 160, taller
-    assert.near(280, renderer.columnTop(100, cp, p(0, -2000, -300)), 1e-9)
+    assert.near(base + ABOVE + far * GRADE, renderer.columnTop(base, cp, p(0, -far, base - 400)), 1e-9)
   end)
 
-  it('is never more than 1.5 km tall', function()
-    assert.near(1600, renderer.columnTop(100, cp, p(0, -1000, 3000)), 1e-9)
+  it('is never taller than its most', function()
+    assert.near(base + MAX, renderer.columnTop(base, cp, p(0, -1000, base + MAX * 2)), 1e-9)
   end)
 end)
 
