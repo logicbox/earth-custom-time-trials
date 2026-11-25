@@ -252,11 +252,11 @@
        the map, set in 8 px from its outer edge (the same margin again) */
     .ett .ett-hang { flex: none; display: flex; flex-direction: column; align-self: stretch; margin: 0 8px; }
     /* with the map open, the panel keeps its size (the times open as usual)
-       and the map moves down with it, its full size, below the app's box if
-       need be (the box's height from app.json doesn't bound it) */
-    .ett.map-open { overflow: visible; }
-    .ett.map-open .ett-stack { max-height: none; }
+       and the map moves down with it, inside the app's box (500 px high by
+       default, room for both): if the box is made shorter, the map shrinks,
+       keeping its shape, before the panel would */
     .ett.map-open .ett-panel { flex-shrink: 0; }
+    .ett.map-open .ett-hang { flex: 0 1 auto; min-height: 36px; }
     .ett .ett-hang .ett-compass { flex: none; }
     .ett.tab-left .ett-hang { align-items: flex-end; }
     .ett.tab-right .ett-hang { align-items: flex-start; }
@@ -264,7 +264,7 @@
     .ett.tab-right .ett-hang.open .ett-compass { margin-left: 8px; }
     /* the drawer and the tab: the grey of the panel's plain buttons, edged in
        the panel's own dark */
-    .ett .ett-map { flex: none; height: 178px; display: flex; justify-content: center;
+    .ett .ett-map { flex: 0 1 178px; min-height: 0; display: flex; justify-content: center;
                     align-self: stretch; box-sizing: border-box; padding: 6px 8px; border-radius: 0 0 6px 6px;
                     background: #2d3440; border: 2px solid rgba(20, 22, 26, 0.85); }
     /* the tab has no top edge, and hangs 2 px up over the drawer's bottom edge,

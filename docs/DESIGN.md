@@ -172,8 +172,10 @@ A UI app with:
   yellow arrow the way it points, updated with the HUD. The extension sends
   the map and the car's place on it only while the map's open. With the map
   open the panel keeps its size, so the times still open, and the map moves
-  down with it at its full size, below the app's box if need be: the box's
-  height (app.json) doesn't bound the map
+  down with it, always inside the app's box. The box is 500 px high by
+  default (app.json), room for the open times, the map and the tab; if the
+  player makes it shorter, the map shrinks (keeping its shape) to fit, the
+  tab staying whole
 - while running, the footer shows in white, between its buttons, where the
   car is on the route: "Split n/N" (a sprint) or "Ll Sector n/N" (a
   circuit, its lap first: "L2 Sector 1/3"), the split or sector being
@@ -211,10 +213,11 @@ A UI app with:
   list. Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by
   switching tabs drops them, for now.) The app's default box (`app.json`) is
-  356 x 360 px: the 320 px panel and the tab bar
+  356 x 500 px: the 320 px panel and the tab bar, tall enough for the opened
+  timing with the course map under it
 - the panel grows with what it shows: every panel at least as tall as a
   folded running route (139 px; a running route opened to its timing is as
-  tall as its six-row table makes it), at most 600 px and never taller than the app's box (360
+  tall as its six-row table makes it), at most 600 px and never taller than the app's box (500
   px by default, set in `app.json`; resize it in the game's UI editor for
   more room). Beyond that its middle scrolls, with a slim pale scrollbar,
   and its footer buttons stay at the bottom
