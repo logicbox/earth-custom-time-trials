@@ -20,7 +20,7 @@ M.HEIGHT = 100             -- m; the shortest a column is (close by, on the leve
 -- sprint's finish doesn't fade.
 M.NEAR_FADE_START = 100    -- m from the column's edge
 M.NEAR_FADE_END = 10       -- m
-M.NEAR_MIN_ALPHA = 0.05    -- the opacity from there in
+M.NEAR_MIN_ALPHA = 0.1    -- the opacity from there in
 M.SIGHT_ABOVE = 20         -- m
 M.SIGHT_GRADE = 0.08       -- of the horizontal distance
 M.MAX_HEIGHT = 1500        -- m
