@@ -523,6 +523,47 @@ when it's pressed; greyed out with no routes). The route list's distances
 and order are refreshed every 5 s while the list or Home shows, and after a
 teleport. It fits the panels' shared minimum height.
 
+### 4.5 Panels at a glance
+
+Every panel the app shows, and the modes and sub-panels within each. The
+names in code are in brackets (`mode` and `tab` from the extension's state,
+the run's `state`).
+
+- **Nav bar** (beside the panel): Home, +, Routes, Settings; disabled during
+  the countdown and the run (section 4.1)
+- **Unavailable** (`mode: unavailable`): BeamNG.Earth missing or too old
+- **Home** (`tab: home`, section 4.4)
+  - Time Trials intro, with New route / Routes / Nearest
+- **Routes** (`tab: routes`, section 4.1)
+  - Sort pill and its menu: Nearest, Distance, Last Driven, Name, Type
+  - The route list, a type badge on each row
+  - Empty state (no routes yet)
+- **Settings** (`tab: settings`, section 7)
+  - Driving, Creation and Experimental sections; Save
+- **Recording** (`mode: recording`, section 4.2)
+  - **Create Route** (`tab: new`): intro note, Add from car / Add from
+    GPS, the checkpoint list, route name, Make a circuit;
+    Save / "Distance: ~n" / Cancel
+  - **Edit Route** (`tab: edit`): the same, with the warning that times and
+    the map are cleared, and the measured or estimated distance
+- **Run** (`mode: run`, a loaded route, section 4.3)
+  - **Approach** (the route page): Edit, intro, Navigate to start /
+    Teleport, the route map, its figures and height graph (or "No route map
+    yet"); Start / Close route
+  - **Staged** (the countdown): the timer screen, the timing list (folds),
+    the compass tab and its map drawer
+  - **Running**: the timer (or a delta for a moment), the timing list (the
+    next checkpoint, then splits or sectors), the footer's "Split n/N" /
+    "Ln Sector n/N" (or the split or sector time for a moment), Abort
+    (sprint) or Stop (circuit), the compass tab and its map drawer
+  - **Finished**: the result in the timing list (a sprint's total, or a
+    circuit's laps); Restart / Close route
+  - **Cancelled**: why the run was cancelled; Close route
+- **Dialogs** (over any panel)
+  - **Confirm**: Delete route, Warp to a checkpoint
+  - **Edit checkpoint**: its position from the car, the GPS or typed in;
+    Advanced: altitude, heading, width
+
 ## 5. Architecture
 
 ### 5.1 Pieces
