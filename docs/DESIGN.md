@@ -226,8 +226,9 @@ A UI app with:
   (pressing the open one does nothing), Home when none of the others is,
   as when the app first loads. With a route loaded none is open and the
   panel shows the route; pressing one closes the route and opens it. Only
-  once a run is started (the countdown and the run itself) are the buttons
-  dimmed and disabled. Cancel in a panel
+  once a run is started (the countdown and the run itself), and while
+  BeamNG.Earth isn't there yet (the waiting message, as tall as every other
+  panel), are the buttons dimmed and disabled. Cancel in a panel
   goes to Home; saving a new route, or closing a loaded one, shows the route
   list. Which tab is open is kept in the extension, so it survives the game
   recreating the app. (Leaving a route being made or unsaved settings by

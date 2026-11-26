@@ -398,7 +398,8 @@
   <div class="ett-panel"
        ng-class="{ runopen: s.mode === 'run' && s.runExpanded, 'has-modal': !!modal() }">
   <!-- BeamNG.Earth missing or too old -->
-  <div ng-if="s.mode === 'unavailable'">
+  <!-- (as tall as every panel, Home's height, so the panel doesn't jump when Home loads) -->
+  <div class="ett-mode" ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
     <div class="muted">Needs BeamNG.Earth with modding API 1.7 or later.</div>
   </div>

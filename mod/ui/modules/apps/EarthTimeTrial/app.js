@@ -106,8 +106,10 @@ angular.module('beamng.apps')
         clearInterval(sideTimer)
         window.removeEventListener('resize', placeTabs)
       })
-      // the nav bar is off once a run is started (staged or running)
+      // the nav bar is off once a run is started (staged or running), and
+      // while BeamNG.Earth isn't there (the waiting message)
       scope.tabsOff = function () {
+        if (scope.s.mode === 'unavailable') return true
         var r = scope.s.mode === 'run' && scope.s.run
         return !!r && (r.state === 'staged' || r.state === 'running')
       }
