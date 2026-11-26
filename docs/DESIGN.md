@@ -244,7 +244,8 @@ A UI app with:
   the orange actions (Start, Restart, Save) on the left; Close route, Cancel,
   Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
   until the run ends (the countdown included): Abort (a sprint) or Stop (a
-  circuit) ends it first
+  circuit) ends it first. The footer is 28.5 px: the buttons with 4.5 px
+  above them, and no line over it
 - the route list (the list tab), in the order its sort menu picks: a pill
   floated top right, opposite the "Routes" title (white text, the panel's
   grey, a light grey border; shown with two routes or more), with the order
@@ -355,7 +356,9 @@ fainter one for the checkpoint after it (section 6.5).
    list scrolls (the intro, the add buttons, the name and the circuit box
    stay in view), and when a checkpoint is added it scrolls to the end, so
    the new one shows; opened to edit a route, it starts at the top. A gap
-   (8 px) separates it from the name field below. The start can only be removed once it's the
+   (8 px) separates it from the name field and **Make a circuit** below,
+   which are set into the panel together like the timer's screen (the same
+   dark inset face, shading, rim, lip and glare). The start can only be removed once it's the
    only one, since the next checkpoint would become a start without a
    heading. Once a checkpoint has been added from the GPS, a yellow line
    under the intro says "GPS routes need test driving to get terrain
@@ -413,7 +416,8 @@ Until then it's drawn at the car's height and counts at any height.
    once you're there, "Press Start when you're ready.".
 
    Under these, the route page shows the route's map and height graph
-   (section 6.9; to be refined). The map: the route drawn as a white line
+   (section 6.9; to be refined), set into the panel together like the
+   timer's screen (the same dark inset face, shading, rim, lip and glare). The map: the route drawn as a white line
    with a dark edge, north up and fitted to the panel's width, the start a
    green dot, and on a circuit a thick white chevron, edged dark, midway
    along each sector, the way round (left out where a sector is under 40 px
@@ -1078,8 +1082,10 @@ at first. Those aren't settings and aren't in the dialog
 (`settings.UI_DEFAULTS`). The gear button in the app's nav bar opens a
 settings dialog in the app's panel, like the one for making a route:
 
-In two sections, **Driving** and **Creation**, a line under each but the
-last:
+Set into the panel like the timer's screen (the same dark inset face,
+shading, rim, lip and glare), in two sections, **Driving** and
+**Creation**, a line under each but the last, each setting's grey note
+wrapping to fit:
 
 - Driving: **Enable GPS route for next checkpoint** (on), with "Follows
   mapped roads; unreliable off-road or on tracks" below in smaller grey:

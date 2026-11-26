@@ -47,18 +47,18 @@
     .ett .ett-body.ett-col { display: flex; flex-direction: column; overflow: hidden; }
     .ett .ett-body.create > * { flex: none; }
     .ett .ett-body.create > ul.cps { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding-right: 4px; margin-bottom: 8px; }
-    /* a fixed height (a button's 24 px, the padding and the line), so it
+    /* a fixed height (a button's 24 px and the padding), so it
        doesn't move when its buttons come and go (none during the countdown) */
     .ett .ett-foot { flex: none; display: flex; justify-content: space-between; align-items: center;
-                     box-sizing: border-box; height: 31px;
-                     padding-top: 6px; margin-top: 4px; border-top: 1px solid #2a2f38; }
+                     box-sizing: border-box; height: 28.5px;
+                     padding-top: 4.5px; margin-top: 4px; }
     .ett .ett-foot button { margin: 0 0 0 4px; }
     .ett .setting-group { margin: 0 0 2px; color: #9aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
     /* a line under each section but the last */
     .ett .setting-sep { margin: 8px 0; border-top: 1px solid #2a2f38; }   /* as the footer's line */
     .ett label.setting { display: block; margin-top: 6px; white-space: nowrap; }
     .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
-    .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; }
+    .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; white-space: normal; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .where.time { font-variant-numeric: tabular-nums; }
     .ett .ett-foot .where.ahead { color: #4cd964; }
@@ -180,6 +180,15 @@
                       border-radius: 6px; background: rgba(0, 0, 0, 0.28);
                       box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), inset 2px 0 3px rgba(0, 0, 0, 0.3),
                                   0 -1px 0 rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.12); }
+    /* a panel's form or map set into it the same way (.screen): the settings,
+       a route's name and type, the route page's map and height graph */
+    .ett .screen { position: relative; padding: 8px 10px 10px; margin: 2px 0 4px; border-radius: 6px;
+                            background: rgba(0, 0, 0, 0.28);
+                            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), inset 2px 0 3px rgba(0, 0, 0, 0.3),
+                                        0 -1px 0 rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.12); }
+    .ett .screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+                                   background: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 42%,
+                                                               rgba(255, 255, 255, 0) 43%); }
     .ett .timer-box::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
                              background: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 42%,
                                                          rgba(255, 255, 255, 0) 43%); }
@@ -444,6 +453,8 @@
   <div class="ett-mode" ng-if="s.tab === 'settings'">
     <h3>Settings</h3>
     <div class="ett-body">
+      <!-- the form set into the panel, like the timer's screen -->
+      <div class="screen">
       <div class="setting-group">Driving</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
@@ -456,6 +467,7 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
                     ng-change="settingChanged('roadSnapGps')"> Use Road Graph <span class="exp">Experimental</span>
         <span class="hint">Moves GPS checkpoints onto the nearest road's centre</span></label>
+      </div>
     </div>
     <div class="ett-foot">
       <!-- no Close: it's a tab like the others (another tab leaves it, dropping unsaved changes) -->
@@ -525,13 +537,16 @@
           <span class="noremove"></span>
         </li>
       </ul>
-      <div style="margin-top: 4px">
-        <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
-      </div>
-      <div style="margin-top: 4px">
-        <label ng-class="{ muted: !s.recorder.canCircuit }"
-               title="A circuit needs at least three checkpoints"><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"
-               ng-disabled="!s.recorder.canCircuit"> Make a circuit</label>
+      <!-- its name and type, set into the panel like the timer's screen -->
+      <div class="screen">
+        <div>
+          <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
+        </div>
+        <div style="margin-top: 4px">
+          <label ng-class="{ muted: !s.recorder.canCircuit }"
+                 title="A circuit needs at least three checkpoints"><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"
+                 ng-disabled="!s.recorder.canCircuit"> Make a circuit</label>
+        </div>
       </div>
       </div>
       <div class="ett-foot">
@@ -575,7 +590,7 @@
       <p class="muted" ng-if="!s.run.canStart">Drive into the checkpoint, stop, then press Start.</p>
       <p ng-if="s.run.canStart">Press Start when you're ready.</p>
       <!-- the route map and height graph, recorded on its first clean run -->
-      <div class="route-map" ng-if="mapView()">
+      <div class="route-map screen" ng-if="mapView()">
         <svg class="map" ng-attr-view_box="0 0 {{ MAP_W }} {{ MAP_H }}" width="100%" role="img" aria-label="Route map">
           <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#11141a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
           <polyline ng-attr-points="{{ mapView().line }}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
