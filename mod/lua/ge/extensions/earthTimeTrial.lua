@@ -29,6 +29,7 @@ local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
+local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
 local ROUTES_REFRESH = 5       -- s between refreshing the route list's distances while it shows
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
@@ -62,6 +63,7 @@ local st = {
   mapOpen = false,     -- the compass tab's course map is open (during a run; settings mapOpen)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, time, left = s to show them }
   goLeft = nil,        -- s left to show "GO!" over the screen
+  pbLeft = nil,        -- s left to show "PB!" over the screen (a sprint's new best)
 }
 
 local function logm(level, msg)
@@ -271,6 +273,8 @@ local function buildState()
     s.run.flashTime = st.deltaFlash and st.deltaFlash.time or nil
     -- the countdown over the screen: 3, 2, 1, then "GO!" for GO_SHOW s
     s.run.showGo = (st.goLeft and st.session.state == 'running') or nil
+    -- and "PB!" for PB_SHOW s at the finish of a sprint that set a new best
+    s.run.showPB = (st.pbLeft and st.session.state == 'finished') or nil
     -- a setup that isn't a saved config: its times aren't recorded
     s.run.unrecorded = st.vehicle == nil
     -- the route has no map yet: this run records it, if it's clean
@@ -1095,7 +1099,7 @@ end
 
 -- (declared before toggleTab, which uses it)
 function dropRoute()
-  st.deltaFlash, st.goLeft = nil, nil
+  st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
   cancelTurn()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
@@ -1216,6 +1220,9 @@ local function onFinished()
     date = routeStore.isoNow(),
   })
   st.lastResult = { isPB = isPB, prevBest = prev }
+  -- "PB!" over the screen for a moment: a best beaten (not a first run,
+  -- which is a best with nothing to beat)
+  if isPB and prev then st.pbLeft = PB_SHOW end
   if isPB then
     -- later runs this session compare against the new best
     st.session.best = { splits = res.splits, total = res.total }
@@ -1293,7 +1300,7 @@ local function handleEvents()
       -- a new run starts as the player last left the times (opened or folded
       -- with the button, kept between play sessions), not as the finish left them
       st.runExpanded = settings.get('timesOpen')
-      st.deltaFlash, st.goLeft = nil, nil
+      st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
     elseif e.event == 'count' then
@@ -1450,6 +1457,13 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     st.goLeft = st.goLeft - dtReal
     if st.goLeft <= 0 then
       st.goLeft = nil
+      pushState()
+    end
+  end
+  if st.pbLeft then
+    st.pbLeft = st.pbLeft - dtReal
+    if st.pbLeft <= 0 or st.session.state ~= 'finished' then
+      st.pbLeft = nil
       pushState()
     end
   end

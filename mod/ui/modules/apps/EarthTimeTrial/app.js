@@ -785,12 +785,14 @@ angular.module('beamng.apps')
         return (d < 0 ? '-' : '+') + (Math.floor(a * 100 + 1e-6) / 100).toFixed(2)
       }
       // The countdown over the screen: '3', '2', '1', then 'GO!' for a second
-      // after the start; nothing otherwise (or in the pause after Start)
+      // after the start, and 'PB!' for a moment at the finish of a sprint
+      // that set a new best; nothing otherwise (or in the pause after Start)
       scope.countText = function () {
         var r = scope.s.run
         if (!r || scope.s.mode !== 'run') return ''
         if (r.state === 'staged') return (r.ready || !(r.countdown > 0)) ? '' : String(Math.ceil(r.countdown))
         if (r.state === 'running' && r.showGo) return 'GO!'
+        if (r.state === 'finished' && r.showPB) return 'PB!'
         return ''
       }
       // what the big timer shows: the time, or for a moment after a checkpoint

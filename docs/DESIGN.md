@@ -307,7 +307,9 @@ at the car's height and counts at any height.
    lapped until **Stop**; a lap in progress then doesn't count. Each lap is
    saved as it's completed (section 5.3).
    - Sprint: **Total** at the top with its delta on your previous best,
-     purple if it's a new best; then the checkpoint rows.
+     purple if it's a new best; then the checkpoint rows. Beating a previous
+     best also shows "PB!" over the screen for 2 s (`PB_SHOW`), like the
+     countdown (the same faint white; not on a first run).
    - Circuit: **Best lap** (this run's fastest) with its delta on the lap
      record as it stood when the run began, purple if it's a new record;
      then a row per completed lap. There's no total time.

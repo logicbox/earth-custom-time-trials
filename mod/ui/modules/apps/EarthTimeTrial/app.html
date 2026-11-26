@@ -297,7 +297,7 @@
                  text-align: center; pointer-events: none; color: rgba(255, 255, 255, 0.25);
                  font-size: 85vh; line-height: 1; white-space: nowrap;
                  font-family: 'Open Sans Extrabold', 'Open Sans', sans-serif; }   /* the game's UI registers it */
-    .ett-count.go { letter-spacing: -0.08em; }   /* "GO!" drawn tight */
+    .ett-count.go { letter-spacing: -0.08em; }   /* "GO!" (and "PB!") drawn tight */
     /* Home: a timer screen fills the panel, fading into it; the logo row and
        buttons over it */
     /* (its negative margins undo the panel's padding, so its min height is
@@ -370,7 +370,7 @@
   <!-- The countdown, huge over the middle of the screen: 3, 2, 1 (nothing in
        the pause after Start), then "GO!" for a second. Faint white, and it
        never takes a click. -->
-  <div class="ett-count" ng-if="countText()" ng-class="{ go: countText() === 'GO!' }">{{ countText() }}</div>
+  <div class="ett-count" ng-if="countText()" ng-class="{ go: countText() === 'GO!' || countText() === 'PB!' }">{{ countText() }}</div>
 
   <!-- The tab bar: always there, beside the panel -->
   <div class="ett-nav">
