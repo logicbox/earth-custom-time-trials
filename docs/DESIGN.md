@@ -161,8 +161,7 @@ A UI app with:
   before GO) and while running, a compass in a tab hanging under the panel's outer edge
   (its right when the app is on the right of the screen, its left when it's
   on the left), set in 8 px from it as the nav bar is from the panel's top,
-  in the grey of the panel's plain buttons (#2d3440; it lightens on hover as
-  they do) with a 2 px edge in the panel's own dark, no top edge, so it moves down
+  in a dark grey (#222; it lightens on hover) with a 2 px edge in the panel's own dark, no top edge, so it moves down
   when the panel opens: a
   strip as tall as the nav bar is wide (36 px) with an arrow pointing at the
   next checkpoint from where the car points, then the distance to it.
@@ -172,7 +171,9 @@ A UI app with:
   tab's grey and dark edge under the panel, set in 8 px from both its sides
   (where the tab was), rounded at the bottom, with the tab now hanging under
   the drawer, set in 8 px from its outer edge (the same margin again) and 2
-  px up over the drawer's bottom edge, so the two read as one. It holds the
+  px up over the drawer's bottom edge, so the two read as one. Inside its
+  7 px padding the map sits in an inset screen, like the timer's: slightly
+  darker, rounded 6 px, with a 1 px inset edge and inner shadows. It holds the
   route page's map, scale bar included, without the height graph (section 4.3),
   drawn to fit the drawer's own width and height (measured as it opens and
   every second, as the app's box can be resized), so a long or tall route
