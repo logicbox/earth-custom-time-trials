@@ -318,7 +318,7 @@ fainter one for the checkpoint after it (section 6.5).
      route map yet.", for a route without one), and **Export** and
      **Cancel**. **Export** shows the route as saved (not any
      unsaved changes in the panel) as JSON in the same box (read only,
-     selected to copy; its fields in a set order: name, type, createdAt,
+     selected to copy; its fields in a set order: name, type, cpType, createdAt,
      createdWith, estimatedDistance, checkpoints, format, then the map; lists of
      numbers and the map's points on one line each) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
      **Copied** for 2 s) and **Close**.
@@ -721,6 +721,7 @@ Route file:
   "id": "3f1c9a2e",
   "name": "Col de Turini descent",
   "type": "sprint",
+  "cpType": 1,
   "createdAt": "2026-11-19T16:00:00Z",
   "createdWith": { "mod": "0.1.0", "game": "0.40.x", "earth": "x.y" },
   "estimatedDistance": 812,
@@ -756,6 +757,10 @@ Route file:
   value across from the file as it is, so editing never changes it, even when
   the edit clears the times. Not shown; the route list's **Last Driven**
   order uses it.
+- `cpType` is the kind of checkpoint the route uses, by number: only 1,
+  Simple (`routeStore.CP_TYPES`), for now; nothing depends on it yet. A route
+  without one is taken as 1 when it's loaded, and written with it on its next
+  save; an edit keeps it; a route with any other value is invalid.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
@@ -785,7 +790,7 @@ what belongs to one game only (`id`, `lastDriven`), and without `trace`
 unless **Include the route map** was ticked. Import takes the same (a route
 file as it is too: its `id` and `lastDriven` are dropped) and checks it as
 strictly as it would be saved, refusing anything unknown, missing or out of
-range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; at
+range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; `cpType` 1 (1 if missing); at
 least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
 90) and `lon` (-180 to 180), an `alt` (-9000 to 9000 m) or `needsAlt: true`
 (not both), and an optional `heading` (any number, wrapped into 0..360;

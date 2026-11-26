@@ -13,6 +13,7 @@
 -- straight lines between its checkpoints), not taken on trust.
 
 local recorderMod = require('earthTimeTrial/recorder')
+local routeStore = require('earthTimeTrial/routeStore')
 
 local M = {}
 
@@ -23,7 +24,7 @@ M.TRACE_POINTS_MAX = 20000
 M.HEIGHTS_MAX = 1000
 
 -- The keys each part may have (true: required).
-local ROUTE_KEYS = { format = true, name = true, type = true, checkpoints = true,
+local ROUTE_KEYS = { format = true, name = true, type = true, checkpoints = true, cpType = false,
                      createdAt = false, createdWith = false, estimatedDistance = false, trace = false,
                      id = false, lastDriven = false }   -- (a route file pasted as it is: these are dropped)
 local CHECKPOINT_KEYS = { lat = true, lon = true, alt = false, heading = false, width = false, needsAlt = false }
@@ -74,6 +75,7 @@ function M.toExport(route, withMap)
     format = M.FORMAT,
     name = route.name,
     type = route.type,
+    cpType = route.cpType or routeStore.DEFAULT_CP_TYPE,
     createdAt = route.createdAt,
     createdWith = copy(route.createdWith),
     estimatedDistance = route.estimatedDistance,
@@ -160,6 +162,14 @@ function M.validate(data)
   if name == '' or #name > M.NAME_MAX then return nil, 'name must be 1 to ' .. M.NAME_MAX .. ' characters' end
   if data.type ~= 'sprint' and data.type ~= 'circuit' then return nil, 'type must be "sprint" or "circuit"' end
   local circuit = data.type == 'circuit'
+  -- the kind of checkpoint: 1 if missing (exports from before it)
+  local cpType = data.cpType == nil and routeStore.DEFAULT_CP_TYPE or data.cpType
+  if not routeStore.CP_TYPES[cpType] then
+    local known = {}
+    for k in pairs(routeStore.CP_TYPES) do known[#known + 1] = tostring(k) end
+    table.sort(known)
+    return nil, 'cpType must be ' .. table.concat(known, ' or ')
+  end
   if not isList(data.checkpoints) or #data.checkpoints < 2 then return nil, 'checkpoints must be a list of 2 or more' end
   if circuit and #data.checkpoints < recorderMod.CIRCUIT_MIN then
     return nil, 'A circuit needs at least ' .. recorderMod.CIRCUIT_MIN .. ' checkpoints'
@@ -206,6 +216,7 @@ function M.validate(data)
     format = M.FORMAT,
     name = name,
     type = data.type,
+    cpType = cpType,
     createdAt = data.createdAt,
     createdWith = copy(data.createdWith),
     estimatedDistance = math.floor(estimate + 0.5),

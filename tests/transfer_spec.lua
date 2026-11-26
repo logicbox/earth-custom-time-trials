@@ -77,6 +77,12 @@ describe('import', function()
     assert.equal(expected, err)
   end
 
+  it('exports cpType, and takes it as 1 when missing', function()
+    assert.equal(1, transfer.toExport(route(), false).cpType)
+    local r = withChange(function(d) d.cpType = nil end)
+    assert.equal(1, r.cpType)
+  end)
+
   it('rejects what isn\'t a route', function()
     local r, err = transfer.validate('hello')
     assert.is_nil(r); assert.equal('Not a route: expected a JSON object', err)
@@ -97,6 +103,8 @@ describe('import', function()
     rejects(function(d) d.name = '   ' end, 'name must be 1 to 80 characters')
     rejects(function(d) d.name = 5 end, 'name must be text')
     rejects(function(d) d.type = 'rally' end, 'type must be "sprint" or "circuit"')
+    rejects(function(d) d.cpType = 2 end, 'cpType must be 1')
+    rejects(function(d) d.cpType = 'Simple' end, 'cpType must be 1')
   end)
 
   it('rejects too few checkpoints', function()

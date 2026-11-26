@@ -67,6 +67,7 @@ describe('recorder', function()
     local sprint = r:build({ name = ' Hill ', id = 'abcd0001' })
     assert.equal('Hill', sprint.name)
     assert.equal('sprint', sprint.type)
+    assert.equal(1, sprint.cpType)   -- Simple, the only kind so far
     assert.is_nil(sprint.laps)
     assert.equal(0, sprint.checkpoints[1].heading)
     -- a circuit needs three checkpoints to go round

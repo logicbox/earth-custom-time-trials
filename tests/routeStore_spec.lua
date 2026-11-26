@@ -177,6 +177,16 @@ describe('routes', function()
     assert.equal('A.b (c) (2)', store.uniqueName('A.b (c)', { 'A.b (c)' }))   -- punctuation in the name
   end)
 
+  it('gives a route without a cpType 1 (Simple), written on its next save', function()
+    store.saveRoute(route('abcd0001', 'A'))
+    assert.equal(1, store.loadRoute('abcd0001').cpType)
+    assert.equal(1, files[store.ROOT .. 'routes/abcd0001.json'].cpType)
+    assert.equal('Simple', store.CP_TYPES[1])
+    local r = route('abcd0002', 'B'); r.cpType = 2
+    local ok, err = store.saveRoute(r)
+    assert.is_false(ok); assert.equal('unknown cpType 2', err)
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)

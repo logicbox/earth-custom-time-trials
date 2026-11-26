@@ -76,8 +76,16 @@ function M.normalHeading(h)
   return h
 end
 
--- Fill in defaults in a valid route: every checkpoint gets a heading in range.
+-- The kinds of checkpoint a route can use (cpType), by number as stored.
+-- Only one so far; nothing depends on it yet.
+M.CP_TYPES = { [1] = 'Simple' }
+M.DEFAULT_CP_TYPE = 1
+
+-- Fill in defaults in a valid route: its cpType (1 if missing, as in routes
+-- saved before it, and written so on their next save), and every checkpoint
+-- a heading in range.
 local function withDefaults(r)
+  if r.cpType == nil then r.cpType = M.DEFAULT_CP_TYPE end
   for _, c in ipairs(r.checkpoints) do c.heading = M.normalHeading(c.heading) end
   return r
 end
@@ -89,6 +97,7 @@ function M.validateRoute(r)
   if not cleanId(r.id) then return false, 'bad id' end
   if type(r.name) ~= 'string' or r.name == '' then return false, 'no name' end
   if r.type ~= 'sprint' and r.type ~= 'circuit' then return false, 'bad type' end
+  if r.cpType ~= nil and not M.CP_TYPES[r.cpType] then return false, 'unknown cpType ' .. tostring(r.cpType) end
   if type(r.checkpoints) ~= 'table' or #r.checkpoints < 2 then return false, 'needs at least two checkpoints' end
   for i, g in ipairs(r.checkpoints) do
     if type(g.lat) ~= 'number' or type(g.lon) ~= 'number' then

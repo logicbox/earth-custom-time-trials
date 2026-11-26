@@ -732,6 +732,7 @@ function M.saveRoute(name, circuit)
     createdWith = ed and ed.createdWith or createdWith(),
     -- an edit keeps when the route was last driven, as it is in the file now
     lastDriven = saved and saved.lastDriven or nil,
+    cpType = saved and saved.cpType or nil,
   })
   if not route then
     st.message = err

@@ -264,7 +264,7 @@ angular.module('beamng.apps')
       // lists of numbers (and the points, [lat, lon] pairs) kept on one line,
       // so a route map's points don't take a line each.
       var ORDER = {
-        route: ['name', 'type', 'createdAt', 'createdWith', 'estimatedDistance', 'checkpoints', 'format', 'trace', 'id', 'lastDriven'],
+        route: ['name', 'type', 'cpType', 'createdAt', 'createdWith', 'estimatedDistance', 'checkpoints', 'format', 'trace', 'id', 'lastDriven'],
         checkpoint: ['lat', 'lon', 'alt', 'needsAlt', 'heading', 'width'],
         trace: ['recordedAt', 'length', 'climb', 'descent', 'minAlt', 'maxAlt', 'points', 'heights', 'checkpoints'],
         createdWith: ['mod', 'game', 'earth']
