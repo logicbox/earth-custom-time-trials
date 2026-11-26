@@ -267,6 +267,7 @@ angular.module('beamng.apps')
       // and the heights as an area GRAPH_W x GRAPH_H. Worked out once per map
       // and size.
       var MAP_W = 280, MAP_H = 170, MAP_PAD = 14, GRAPH_W = 280, GRAPH_H = 64
+      var CHEVRON_ROOM = 40   // px a sector needs on the map for its chevron (clear of both markers)
       scope.MAP_W = MAP_W; scope.MAP_H = MAP_H; scope.GRAPH_W = GRAPH_W; scope.GRAPH_H = GRAPH_H
       scope.drawerSize = { w: MAP_W, h: MAP_H }
       var mapCache = {}
@@ -296,15 +297,39 @@ angular.module('beamng.apps')
           // noAlt: no altitude yet (warning red)
           return { x: q[0], y: q[1], n: i, finish: !circuit && i === m.cps.length - 1 && i > 0, noAlt: na.indexOf(i) >= 0 }
         })
-        // the way round: an arrow on the line a little way from the start
-        // (clear of its dot), along the stretch it's on
-        var q = m.pts.map(P), total = 0, run = 0, k = 1
-        for (var i = 1; i < q.length; i++) total += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])
-        while (k < q.length - 1 && run + Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]) < Math.min(total * 0.06, 30)) {
-          run += Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]); k++
+        // a circuit's way round: a chevron midway along each sector (from a
+        // checkpoint to the next, the last back to the start/finish), along the
+        // stretch of line it's on; none where the sector's too short on the map
+        // to fit one clear of the markers (CHEVRON_ROOM px)
+        var arrows = []
+        if (circuit) {
+          var q = m.pts.map(P), at = [0]
+          for (var i = 1; i < q.length; i++) at[i] = at[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])
+          var total = at[q.length - 1]
+          // where along the line each checkpoint is: as the map recorded it
+          // (cpFrac), or else its nearest point on the line
+          var frac = arr(m.cpFrac)
+          var along = [0]
+          for (var c = 1; c < cps.length; c++) {
+            if (frac.length === cps.length - 1) { along[c] = frac[c - 1] * total; continue }
+            var best = 0, bestD = Infinity
+            for (var v = 0; v < q.length; v++) {
+              var dd = Math.hypot(q[v][0] - cps[c].x, q[v][1] - cps[c].y)
+              if (dd < bestD) { bestD = dd; best = v }
+            }
+            along[c] = at[best]
+          }
+          along.push(total)
+          for (var sct = 0; sct + 1 < along.length; sct++) {
+            var from = along[sct], to = along[sct + 1]
+            if (to - from < CHEVRON_ROOM) continue
+            var mid = (from + to) / 2, k = 1
+            while (k < q.length - 1 && at[k] < mid) k++
+            var a = q[k - 1], b = q[k], t = at[k] > at[k - 1] ? (mid - at[k - 1]) / (at[k] - at[k - 1]) : 0
+            arrows.push({ x: +(a[0] + t * (b[0] - a[0])).toFixed(1), y: +(a[1] + t * (b[1] - a[1])).toFixed(1),
+                          deg: +(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(1), n: sct })
+          }
         }
-        var a = q[k - 1], b = q[k]
-        var arrow = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, deg: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }
         // the height graph: an area under the smoothed heights, the lowest at the bottom
         var h = arr(m.heights), lo = m.minAlt || 0, span = Math.max((m.maxAlt || 0) - lo, 20)
         function Y (v) { return +(GRAPH_H - 4 - (v - lo) / span * (GRAPH_H - 14)).toFixed(1) }
@@ -312,7 +337,7 @@ angular.module('beamng.apps')
         h.forEach(function (v, i) { area += ' L' + (i / Math.max(h.length - 1, 1) * GRAPH_W).toFixed(1) + ' ' + Y(v) })
         area += ' L' + GRAPH_W + ' ' + GRAPH_H + 'Z'
         var ticks = arr(m.cpFrac).map(function (f, i) { return { x: +(f * GRAPH_W).toFixed(1), n: i + 1 } })
-        var view = { line: line, cps: cps, arrow: arrow, area: area, ticks: ticks, P: P, straight: !!m.straight,
+        var view = { line: line, cps: cps, arrows: arrows, area: area, ticks: ticks, P: P, straight: !!m.straight,
                      scale: mapScale(sc), w: W, h: H }
         mapCache[kind || 'page'] = { key: key, view: view }
         return view

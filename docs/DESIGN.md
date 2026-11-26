@@ -410,7 +410,10 @@ Until then it's drawn at the car's height and counts at any height.
    Under these, the route page shows the route's map and height graph
    (section 6.9; to be refined). The map: the route drawn as a white line
    with a dark edge, north up and fitted to the panel's width, the start a
-   green dot with an orange arrow the way round just after it, the
+   green dot, and on a circuit a thick white chevron, edged dark, midway
+   along each sector, the way round (left out where a sector is under 40 px
+   on the map, too short to fit one clear of its markers; a sprint has none,
+   its finish shows its way), the
    checkpoints numbered orange dots (7.5 px across the radius, the numbers
    10.5 px), a sprint's finish a chequered square. A checkpoint with no
    altitude yet (`needsAlt`, section 6.6) is warning red instead: a red dot
@@ -938,9 +941,12 @@ So, once a second while a route is loaded and the world is ready:
 - Accept the result only if it's plausible for the checkpoint's distance from
   the car: within 50% of that distance, plus 20 m, of the car's altitude.
   Otherwise keep waiting and try again.
-- A saved altitude that fails the same test is dropped (the checkpoint goes
-  back to needing one) and measured again, so routes saved with a bad altitude
-  repair themselves.
+- A saved altitude that fails the same test is measured again, and replaced
+  only if a measurement that passes the test differs from it by more than
+  5 m (`REMEASURE_TOL`), so routes saved with a bad altitude repair
+  themselves. It's never dropped: on a steep road with hairpins the car can
+  be close to a checkpoint and well below or above it, with its altitude
+  still right (the measurement then agrees, or fails the test itself).
 - When anything changes, save the route.
 
 And whenever the car drives through a checkpoint that still has no altitude

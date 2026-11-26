@@ -59,11 +59,24 @@ describe('update', function()
     assert.is_nil(c.needsAlt)
   end)
 
-  it('drops an implausible saved altitude even if it cannot measure yet', function()
+  it('keeps an implausible saved altitude while it cannot measure', function()
     local c = { lat = 100, lon = 0, alt = 0.27 }
-    assert.is_true(heights.update(route(c), car, dist, function() return nil end))
-    assert.is_nil(c.alt)
-    assert.is_true(c.needsAlt)
+    assert.is_false(heights.update(route(c), car, dist, function() return nil end))
+    assert.equal(0.27, c.alt)
+    assert.is_nil(c.needsAlt)
+  end)
+
+  it('keeps a saved altitude on a hairpin, well above the car close by', function()
+    -- 40 m across, 60 m up: implausible from the car, but measured the same
+    local c = { lat = 40, lon = 0, alt = 860 }
+    assert.is_false(heights.update(route(c), car, dist, function() return 858 end))
+    assert.equal(860, c.alt)
+    assert.is_nil(c.needsAlt)
+    -- or the measurement fails or is implausible itself
+    assert.is_false(heights.update(route(c), car, dist, function() return nil end))
+    assert.is_false(heights.update(route(c), car, dist, function() return 700 end))
+    assert.equal(860, c.alt)
+    assert.is_nil(c.needsAlt)
   end)
 
   it('does nothing without a car altitude', function()

@@ -5,9 +5,12 @@
 -- usually hasn't streamed in, and a downward search from a guessed height can
 -- start underground. So we only measure once the car is near, searching down
 -- from just above the car, and only accept an altitude that is plausible for
--- how far the checkpoint is from the car. A saved altitude that isn't
--- plausible (a bad measurement from an older version, say) is dropped and
--- measured again, so such routes repair themselves. And a checkpoint still
+-- how far the checkpoint is from the car. A saved altitude that doesn't look
+-- plausible from where the car is is measured again, and replaced only if a
+-- plausible measurement disagrees with it by more than REMEASURE_TOL (a bad
+-- measurement from an older version, say), so such routes repair themselves.
+-- It's never dropped: on a steep road with hairpins the car can be well below
+-- (or above) a checkpoint it's close to, and the altitude is still right. And a checkpoint still
 -- without one when the car drives through it takes the car's altitude there
 -- (as Add from car does), so it never stays unmeasured once it's been passed.
 
@@ -17,6 +20,7 @@ M.RADIUS = 150     -- m, measure checkpoints this close to the car
 M.MAX_GRADE = 0.5  -- steeper than 50% between car and checkpoint is implausible
 M.SLACK = 20       -- m, plus this much, for bridges, banks and bad car altitudes
 M.CAST_ABOVE = 100 -- m above the car to start the downward search
+M.REMEASURE_TOL = 5 -- m a measurement must differ by to replace a saved altitude
 
 -- Could a checkpoint `dist` metres from the car (horizontally) really be at
 -- `alt`, with the car at `carAlt`? Altitudes in m over the ellipsoid.
@@ -34,9 +38,8 @@ function M.update(route, car, distance, measure)
   for _, c in ipairs(route.checkpoints) do
     local d = distance(car.lat, car.lon, c.lat, c.lon)
     if d < M.RADIUS then
-      if not c.needsAlt and (type(c.alt) ~= 'number' or not M.plausible(c.alt, car.alt, d)) then
-        -- a bad saved altitude: until it's measured, treat it as unknown,
-        -- so the checkpoint is drawn near the car and counts at any height
+      if not c.needsAlt and type(c.alt) ~= 'number' then
+        -- no altitude at all: it needs one
         c.alt, c.needsAlt = nil, true
         changed = true
       end
@@ -44,6 +47,15 @@ function M.update(route, car, distance, measure)
         local alt = measure(c)
         if type(alt) == 'number' and M.plausible(alt, car.alt, d) then
           c.alt, c.needsAlt = math.floor(alt * 100 + 0.5) / 100, nil
+          changed = true
+        end
+      elseif not M.plausible(c.alt, car.alt, d) then
+        -- a saved altitude that looks wrong from here: kept unless a
+        -- plausible measurement says otherwise
+        local alt = measure(c)
+        if type(alt) == 'number' and M.plausible(alt, car.alt, d)
+            and math.abs(alt - c.alt) > M.REMEASURE_TOL then
+          c.alt = math.floor(alt * 100 + 0.5) / 100
           changed = true
         end
       end
