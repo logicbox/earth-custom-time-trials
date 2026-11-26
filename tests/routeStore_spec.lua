@@ -108,17 +108,31 @@ describe('routes', function()
     assert.equal('bac', ids(store.sortList(l, 'nearest')))
   end)
 
-  it('saves, loads and deletes a route map, deleted with its route', function()
+  it('keeps a route map in its route file', function()
+    local r = route('abcd0001', 'A')
+    assert.is_nil(store.routeTrace(r))
+    store.setTrace(r, { length = 812, points = { { 1, 2 }, { 1.001, 2 } }, heights = { 3, 4 } })
+    store.saveRoute(r)
+    local t = store.routeTrace(store.loadRoute('abcd0001'))
+    assert.equal(812, t.length); assert.truthy(t.recordedAt)
+    -- kept through a rename
+    store.renameRoute('abcd0001', 'B')
+    assert.equal(812, store.routeTrace(store.loadRoute('abcd0001')).length)
+    assert.is_nil(store.routeTrace({ trace = { length = 1 } }))   -- no points
+  end)
+
+  -- TEMP migration (remove later)
+  it('moves route maps from their own files into their route files', function()
     store.saveRoute(route('abcd0001', 'A'))
-    assert.is_nil(store.loadTrace('abcd0001'))
-    assert.is_true(store.saveTrace('abcd0001', { length = 812, points = { { 1, 2 }, { 1.001, 2 } }, heights = { 3, 4 } }))
-    local t = store.loadTrace('abcd0001')
-    assert.equal(812, t.length); assert.equal('abcd0001', t.routeId); assert.truthy(t.recordedAt)
-    store.deleteTrace('abcd0001')
-    assert.is_nil(store.loadTrace('abcd0001'))
-    store.saveTrace('abcd0001', { length = 1, points = {} })
-    store.deleteRoute('abcd0001')
-    assert.is_nil(store.loadTrace('abcd0001'))
+    store.saveRoute(route('abcd0002', 'B'))
+    files[store.ROOT .. 'traces/abcd0001.json'] = { format = 1, routeId = 'abcd0001', recordedAt = 'x', length = 812,
+                                                    points = { { 1, 2 }, { 1.001, 2 } } }
+    assert.equal(1, store.migrateTraces())
+    local t = store.routeTrace(store.loadRoute('abcd0001'))
+    assert.equal(812, t.length); assert.equal('x', t.recordedAt); assert.is_nil(t.format); assert.is_nil(t.routeId)
+    assert.is_nil(files[store.ROOT .. 'traces/abcd0001.json'])
+    assert.is_nil(store.routeTrace(store.loadRoute('abcd0002')))
+    assert.equal(0, store.migrateTraces())   -- once only
   end)
 
   it('makes 8-digit hex ids', function()

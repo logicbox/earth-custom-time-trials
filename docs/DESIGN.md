@@ -639,7 +639,6 @@ Stored under the user folder so they survive mod updates:
 <userfolder>/settings/earthTimeTrial/
   routes/<routeId>.json
   times/<routeId>.json
-  traces/<routeId>.json     the route map (section 6.9)
 ```
 
 Route file:
@@ -657,7 +656,14 @@ Route file:
   "checkpoints": [
     { "lat": 43.9772, "lon": 7.3895, "alt": 1607.0, "heading": 152.0, "width": 8.0 },
     { "lat": 43.9701, "lon": 7.3934, "alt": 1520.4, "heading": 0.0, "width": 8.0 }
-  ]
+  ],
+  "trace": {
+    "recordedAt": "2026-11-19T16:20:00Z",
+    "length": 14912, "climb": 45.2, "descent": 1258.3, "minAlt": 385.1, "maxAlt": 1598.4,
+    "points": [[43.977201, 7.389512], [43.976955, 7.389844]],
+    "heights": [1598.4, 1597.9],
+    "checkpoints": [0.2201, 0.5003, 0.7398]
+  }
 }
 ```
 
@@ -689,6 +695,17 @@ Route file:
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
   the car comes near and its altitude is measured, or drives through it on a
   run (section 6.6).
+- `trace` is the route map (section 6.9), once a clean run has recorded
+  it; none until then, and an edit that changes the course drops it:
+  - `points` is the line as `[lat, lon]`, simplified (section 6.9).
+  - `heights` is the altitude in m at 100 evenly spaced distances from the
+    start to the end (the finish, or the lap's end).
+  - `checkpoints` is how far along the route each checkpoint between the
+    start and the end was passed, as a fraction of `length`.
+  - `length`, `climb` (the smoothed rises added up) and `descent` (the falls)
+    are in m; a map without `descent` (recorded before it was kept) has it
+    worked out from `heights` when shown; `minAlt` and `maxAlt` are the
+    smoothed altitude's lowest and highest.
 - `format` lets us migrate old files later.
 
 Times file:
@@ -735,30 +752,6 @@ lap record per car. Circuits have no best total. Each hot lap is saved the
 moment it's completed: a `{ vehicle, name, lap, date }` history entry, and
 the lap record if it's faster. A finished sprint adds a
 `{ vehicle, name, total, date }` entry.
-
-Trace file (the route map, section 6.9):
-
-```json
-{
-  "format": 1,
-  "routeId": "3f1c9a2e",
-  "recordedAt": "2026-11-19T16:20:00Z",
-  "length": 14912, "climb": 45.2, "descent": 1258.3, "minAlt": 385.1, "maxAlt": 1598.4,
-  "points": [[43.977201, 7.389512], [43.976955, 7.389844]],
-  "heights": [1598.4, 1597.9],
-  "checkpoints": [0.2201, 0.5003, 0.7398]
-}
-```
-
-- `points` is the line as `[lat, lon]`, simplified (section 6.9).
-- `heights` is the altitude in m at 100 evenly spaced distances from the
-  start to the end (the finish, or the lap's end).
-- `checkpoints` is how far along the route each checkpoint between the start
-  and the end was passed, as a fraction of `length`.
-- `length`, `climb` (the smoothed rises added up) and `descent` (the falls)
-  are in m; a map without `descent` (recorded before it was kept) has it
-  worked out from `heights` when shown; `minAlt` and `maxAlt` are the smoothed
-  altitude's lowest and highest.
 
 ## 6. Core logic
 
@@ -1047,9 +1040,8 @@ At the end it's boiled down:
 - where each checkpoint between the start and the end was passed, as a
   fraction of the length
 
-It's saved as the route's trace file (section 5.3), and the length it
-measured replaces the route's `estimatedDistance` (the route file is saved
-too); "Route map recorded" shows. The extension sends the route page the line
+It's saved in the route file, as `trace` (section 5.3), and the length it
+measured replaces the route's `estimatedDistance`; "Route map recorded" shows. The extension sends the route page the line
 and the route's checkpoints in local metres round the line's centre
 (`trace.forUi`), not during a run; the app fits them to the panel, north up.
 
@@ -1057,8 +1049,8 @@ An edit that changes the course deletes the map (section 4.2), and the next
 clean run records it again; deleting a route deletes its map.
 
 `beamng.log` notes each step, so a missing map can be traced: when a route
-is loaded, whether its map loaded (and how many points) or why not (no file,
-unreadable, unknown format, no points, too few points); when a run's map is
+is loaded, whether its map loaded (and how many points) or why not (none yet,
+unreadable, no points, too few points); when a run's map is
 saved, or not kept (a jump, or too short), or couldn't be saved; and when an
 edit clears it.
 

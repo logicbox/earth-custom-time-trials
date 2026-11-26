@@ -523,7 +523,7 @@ function M.editRoute(id)
   st.settingsDraft = nil
   st.routesOpen = false
   st.recorder = recorderMod.fromRoute(route)
-  local trace = routeStore.loadTrace(route.id)
+  local trace = routeStore.routeTrace(route)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
                           original = route, traceLength = trace and trace.length }
   st.mode = 'recording'
@@ -717,6 +717,8 @@ end
 function M.saveRoute(name, circuit)
   if st.mode ~= 'recording' then return end
   local ed = st.recorder.editing
+  -- editing: the route as it is in the file now
+  local saved = ed and (routeStore.loadRoute(ed.id) or ed.original)
   local route, err = st.recorder:build({
     name = name, circuit = circuit,
     -- editing a saved route: written back under its own id
@@ -724,7 +726,7 @@ function M.saveRoute(name, circuit)
     createdAt = ed and ed.createdAt or routeStore.isoNow(),
     createdWith = ed and ed.createdWith or createdWith(),
     -- an edit keeps when the route was last driven, as it is in the file now
-    lastDriven = ed and (routeStore.loadRoute(ed.id) or ed.original).lastDriven or nil,
+    lastDriven = saved and saved.lastDriven or nil,
   })
   if not route then
     st.message = err
@@ -732,10 +734,14 @@ function M.saveRoute(name, circuit)
     return
   end
   -- an edited route whose course changed: its times and map no longer match
-  -- it. Otherwise the length its map measured stays its estimatedDistance.
+  -- it. Otherwise it keeps its map, and the length the map measured stays
+  -- its estimatedDistance.
   local changed = ed and ed.original and st.recorder:changesCourse(ed.original, circuit)
-  local t = ed and not changed and routeStore.loadTrace(ed.id)
-  if t and t.length then route.estimatedDistance = math.floor(t.length + 0.5) end
+  local t = saved and not changed and routeStore.routeTrace(saved)
+  if t then
+    route.trace = t
+    if t.length then route.estimatedDistance = math.floor(t.length + 0.5) end
+  end
   local ok, serr = routeStore.saveRoute(route)
   if not ok then
     st.message = 'Could not save: ' .. tostring(serr)
@@ -744,7 +750,6 @@ function M.saveRoute(name, circuit)
   end
   if changed then
     routeStore.clearTimes(ed.id)
-    routeStore.deleteTrace(ed.id)
     logm('I', 'Route ' .. ed.id .. ': course changed, times and map cleared')
     notify('Route updated: ' .. route.name .. ' (its times and map were cleared)')
   else
@@ -926,7 +931,7 @@ local function startSession(route)
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
   st.trace = nil
-  local t, why = routeStore.loadTrace(route.id)
+  local t, why = routeStore.routeTrace(route)
   st.traceUi = traceMod.forUi(t, route)
   st.straightUi = traceMod.fromCheckpoints(route)
   -- (in the log, so a missing map can be traced)
@@ -953,13 +958,13 @@ local function finishTrace()
     if had then logm('I', 'Route ' .. st.route.id .. ': map not kept (a jump, or too short)') end
     return
   end
-  if not routeStore.saveTrace(st.route.id, t) then
+  routeStore.setTrace(st.route, t)
+  st.route.estimatedDistance = math.floor(t.length + 0.5)
+  if not routeStore.saveRoute(st.route) then
     logm('W', 'Route ' .. st.route.id .. ': could not save its map')
     return
   end
   logm('I', string.format('Route %s: map saved (%d points, %.0f m)', st.route.id, #t.points, t.length))
-  st.route.estimatedDistance = math.floor(t.length + 0.5)
-  routeStore.saveRoute(st.route)
   st.traceUi = traceMod.forUi(t, st.route)
   notify('Route map recorded')
 end
@@ -1255,6 +1260,10 @@ function M.onExtensionLoaded()
   -- the times and the map as they were left last play session
   st.runExpanded = settings.get('timesOpen')
   st.mapOpen = settings.get('mapOpen')
+  -- TEMP migration (remove later): route maps into their route files
+  local okM, moved = pcall(routeStore.migrateTraces)
+  if not okM then logm('W', 'Moving route maps failed: ' .. tostring(moved))
+  elseif moved > 0 then logm('I', 'Moved ' .. moved .. ' route map(s) into their route files') end
   checkAvailable()
 end
 

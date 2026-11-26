@@ -3,7 +3,9 @@
 --
 --   settings/earthTimeTrial/routes/<routeId>.json
 --   settings/earthTimeTrial/times/<routeId>.json
---   settings/earthTimeTrial/traces/<routeId>.json  (the route map: trace.lua)
+--
+-- A route's map (trace.lua), once a clean run has recorded it, is kept in its
+-- route file, as `trace`.
 --
 -- File access goes through a small backend (BeamNG's jsonReadFile /
 -- jsonWriteFile / FS by default) so tests can swap in an in-memory one.
@@ -43,6 +45,7 @@ end
 
 local function routePath(id) return M.ROOT .. 'routes/' .. id .. '.json' end
 local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
+-- TEMP migration (remove later): where route maps used to be kept
 local function tracePath(id) return M.ROOT .. 'traces/' .. id .. '.json' end
 
 local seeded = false
@@ -177,7 +180,6 @@ function M.deleteRoute(id)
   if not id then return false end
   io_().remove(routePath(id))
   io_().remove(timesPath(id))
-  io_().remove(tracePath(id))
   return true
 end
 
@@ -190,35 +192,44 @@ function M.clearTimes(id)
   return true
 end
 
--- The route map (trace.lua's finish), recorded on the route's first clean
--- run; nil if there's none yet.
--- A route's map, or nil and why not (for the log).
-function M.loadTrace(id)
-  id = cleanId(id)
-  if not id then return nil, 'bad id' end
-  local t = io_().read(tracePath(id))
-  if t == nil then return nil, 'no file' end
+-- A route's map (trace.lua's finish, recorded on its first clean run), or
+-- nil and why not (for the log).
+function M.routeTrace(route)
+  local t = type(route) == 'table' and route.trace
+  if t == nil then return nil, 'none yet' end
   if type(t) ~= 'table' then return nil, 'unreadable' end
-  if t.format ~= M.FORMAT then return nil, 'unknown format ' .. tostring(t.format) end
   if type(t.points) ~= 'table' then return nil, 'no points' end
   return t
 end
 
-function M.saveTrace(id, t)
-  id = cleanId(id)
-  if not id or type(t) ~= 'table' then return false end
-  local data = { format = M.FORMAT, routeId = id, recordedAt = M.isoNow() }
+-- Give a route its map (trace.lua's finish), as recorded now. The caller
+-- saves the route.
+function M.setTrace(route, t)
+  local data = { recordedAt = M.isoNow() }
   for k, v in pairs(t) do data[k] = v end
-  return io_().write(tracePath(id), data)
+  route.trace = data
 end
 
--- Forget the route map (an edit changed the course): the next clean run
--- records it again.
-function M.deleteTrace(id)
-  id = cleanId(id)
-  if not id then return false end
-  io_().remove(tracePath(id))
-  return true
+-- TEMP migration (remove later): move route maps from their own files
+-- (traces/<routeId>.json) into their route files. Returns how many moved.
+function M.migrateTraces()
+  local moved = 0
+  for _, path in ipairs(io_().list(M.ROOT .. 'routes/')) do
+    local r = io_().read(path)
+    if M.validateRoute(r) then
+      local old = io_().read(tracePath(r.id))
+      if type(old) == 'table' then
+        if r.trace == nil and type(old.points) == 'table' then
+          old.format, old.routeId = nil, nil
+          r.trace = old
+          io_().write(routePath(r.id), withDefaults(r))
+          moved = moved + 1
+        end
+        io_().remove(tracePath(r.id))
+      end
+    end
+  end
+  return moved
 end
 
 function M.loadTimes(id)
