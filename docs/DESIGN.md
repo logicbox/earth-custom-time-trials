@@ -241,8 +241,11 @@ A UI app with:
   dialog's) in italic Open Sans Extrabold, 16 px, after two slanted orange
   stripes, like a racing livery
 - buttons in a footer that stays at the bottom of the app however it's sized:
-  the orange actions (Start, Restart, Save) on the left; Close route, Cancel,
-  Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
+  the orange actions (Start, Restart, Save) on the left; **Close** (with a
+  ×; it closes the route), Cancel,
+  Abort and a circuit's orange Stop on the right, and on the route's page
+  **Edit** (a plain button with a pencil; section 4.2) before Close. Close
+  isn't shown from Start
   until the run ends (the countdown included): Abort (a sprint) or Stop (a
   circuit) ends it first. The footer is 28.5 px: the buttons with 4.5 px
   above them, and no line over it
@@ -406,15 +409,16 @@ Until then it's drawn at the car's height and counts at any height.
 ### 4.3 Running a route
 
 1. Open the app, pick a route from the list (nearest first unless sorted otherwise).
-2. The route's page. Top right, floated so the first lines run beside it:
-   **Edit** (a plain button with a pencil; section 4.2), hidden once the car
-   is ready in the start ("Press Start when you're ready."). Its lines are
-   spaced as paragraphs. If you're far from the
+2. The route's page. Its lines are spaced as paragraphs. If you're far from the
    start, it says how far and in which direction ("Start is 2.4 km NE"),
    then a row of orange action buttons with icons: **Navigate to start** (a
    navigation arrow; sets the BeamNG.Earth GPS) and **Teleport** (a dropped pin;
-   BeamNG.Earth's own teleport). After a teleport the car is turned to the
+   BeamNG.Earth's own teleport), sharing the row's width. After a teleport the car is turned to the
    start's heading and set down just behind the start line (section 6.7).
+   At the end of the row a button, clear with a grey edge, with a white
+   trophy, **Records**: the route's record (the Route Record
+   page; not built yet, so it does nothing for now). Near the start, with no
+   row, it's floated right of the first line instead.
    Then "Drive into the checkpoint, stop, then press Start." in grey, or
    once you're there, "Press Start when you're ready.".
 
@@ -567,7 +571,7 @@ the run's `state`).
 - **Run** (`mode: run`, a loaded route, section 4.3)
   - **Approach** (the route page): Edit, intro, Navigate to start /
     Teleport, the route map, its figures and height graph (or "No route map
-    yet"); Start / Close route
+    yet"); Start / Edit / Close
   - **Staged** (the countdown): the timer screen, the timing list (folds),
     the compass tab and its map drawer
   - **Running**: the timer (or a delta for a moment), the timing list (the
@@ -575,8 +579,8 @@ the run's `state`).
     "Ln Sector n/N" (or the split or sector time for a moment), Abort
     (sprint) or Stop (circuit), the compass tab and its map drawer
   - **Finished**: the result in the timing list (a sprint's total, or a
-    circuit's laps); Restart / Close route
-  - **Cancelled**: why the run was cancelled; Close route
+    circuit's laps); Restart / Close
+  - **Cancelled**: why the run was cancelled; Close
 - **Dialogs** (over any panel)
   - **Confirm**: Delete route, Warp to a checkpoint
   - **Edit checkpoint**: its position from the car, the GPS or typed in;

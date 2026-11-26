@@ -191,6 +191,8 @@ angular.module('beamng.apps')
           ok: function () { scope.removeCheckpoint(i) }
         })
       }
+      // the route page's trophy: the Route Record page (not built yet)
+      scope.openRecord = function () {}
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }
       // Advanced: the altitude and width in the player's units (m or ft), the heading in degrees

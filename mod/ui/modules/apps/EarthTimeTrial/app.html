@@ -100,9 +100,14 @@
        (floated, so the first lines run beside them) */
     .ett .route-page p { margin: 0 0 8px; }
     .ett .route-page p button { margin: 0 4px 0 0; }
-    .ett .route-page p.btns { clear: both; white-space: nowrap; }   /* one row, under Edit */
-    .ett .route-acts { float: right; display: flex; gap: 4px; margin: 0 0 4px 8px; }
-    .ett .route-acts button { margin: 0; }
+    /* one row, under Edit, filling the width: Navigate and Teleport share it,
+       the trophy (the route's record) a small square at the end */
+    .ett .route-page p.btns { clear: both; white-space: nowrap; display: flex; gap: 4px; }
+    .ett .route-page p.btns button { margin: 0; }
+    .ett .route-page p.btns button.primary { flex: 1; }
+    .ett .route-page button.record { flex: none; margin: 0; background: transparent; border: 1px solid #667; }
+    .ett .route-page button.record:hover { background: rgba(255, 255, 255, 0.08); }
+    .ett .route-page button.record.floated { float: right; margin: 0 0 4px 8px; }
     .ett .route-map { margin-top: 0; clear: both; }
     .ett .route-map svg { display: block; overflow: visible; }
     .ett .route-map .map { margin: 0 auto; }
@@ -569,13 +574,6 @@
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
     <div class="route-page" ng-if="s.run.state === 'approach'">
-      <!-- the route's own action, top right: Edit (not once the car's ready in
-           the start: then it's Start's turn) -->
-      <div class="route-acts" ng-if="!s.run.canStart">
-        <button class="withicon" ng-click="editRoute(s.route)" title="Edit this route">
-          <!-- a pencil (Material Icons "edit", Apache-2.0) -->
-          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>Edit</button>
-      </div>
       <!-- a message first (a run aborted, say), then what to do -->
       <div class="msg" ng-if="s.message">{{ s.message }}</div>
       <p ng-if="s.run.toStart && s.run.toStart.distance > 50">Start is {{ fmtDist(s.run.toStart.distance) }} {{ s.run.toStart.compass }}</p>
@@ -586,7 +584,15 @@
         <button class="primary withicon" ng-click="teleport()" title="Teleport to the start">
           <!-- a pin dropped on a line (Material Icons "pin_drop", Apache-2.0) -->
           <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>Teleport</button>
+        <!-- the route's record: its best time and every run (the Route Record page, to come) -->
+        <button class="record withicon" ng-click="openRecord()" title="The route's best time and every run">
+          <!-- a trophy cup on a stand -->
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>Records</button>
       </p>
+      <!-- near the start (no Navigate or Teleport): the trophy floated right of the line -->
+      <button class="record withicon floated" ng-if="!(s.run.toStart && s.run.toStart.distance > 50)" ng-click="openRecord()" title="The route's best time and every run">
+        <!-- a trophy cup on a stand -->
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>Records</button>
       <p class="muted" ng-if="!s.run.canStart">Drive into the checkpoint, stop, then press Start.</p>
       <p ng-if="s.run.canStart">Press Start when you're ready.</p>
       <!-- the route map and height graph, recorded on its first clean run -->
@@ -752,8 +758,14 @@
         <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
         <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->
         <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
+        <!-- the route page: Edit -->
+        <button class="withicon" ng-if="s.run.state === 'approach'" ng-click="editRoute(s.route)" title="Edit this route">
+          <!-- a pencil (Material Icons "edit", Apache-2.0) -->
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>Edit</button>
         <!-- not once Start is pressed: Abort (sprint) or Stop (circuit) end a run first -->
-        <button ng-if="s.run.state !== 'running' && s.run.state !== 'staged'" ng-click="close()">Close route</button>
+        <button class="withicon" ng-if="s.run.state !== 'running' && s.run.state !== 'staged'" ng-click="close()" title="Close the route">
+          <!-- a cross (Material Icons "close", Apache-2.0) -->
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>Close</button>
       </span>
     </div>
   </div>
