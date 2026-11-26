@@ -178,6 +178,19 @@ angular.module('beamng.apps')
           ok: function () { call('warpToCheckpoint', i + 1) }
         })
       }
+      // a checkpoint's red X: remove it?
+      scope.askRemove = function (i) {
+        var g = scope.s.recorder && scope.s.recorder.checkpoints[i]
+        if (!g) return
+        var last = i === scope.s.recorder.checkpoints.length - 1
+        scope.confirm({
+          title: 'Remove ' + scope.checkpointLabel(i),
+          text: 'Remove ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
+          detail: last ? undefined : 'Later checkpoints are renumbered.',
+          okLabel: 'Remove', danger: true,
+          ok: function () { scope.removeCheckpoint(i) }
+        })
+      }
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }
       // Advanced: the altitude and width in the player's units (m or ft), the heading in degrees

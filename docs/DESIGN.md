@@ -315,8 +315,10 @@ fainter one for the checkpoint after it (section 6.5).
    always in km or mi to 0.1 by the player's units),
    an icon for "No height yet" (an up-down arrow over a dashed
    line) on a GPS checkpoint still waiting for its altitude, a pencil to
-   edit it, and a small red **×** that removes it straight away (no
-   confirmation for now); the ones after it are renumbered.
+   edit it, and a small red **×** that removes it once confirmed in the
+   standard dialog ("Remove Checkpoint n?", or the start, with "Later
+   checkpoints are renumbered." unless it's the last, and a red
+   **Remove**); the ones after it are renumbered.
    The footer's centre shows the total in white between **Save** and
    **Cancel**, "Distance: ~4.2km" (to the last checkpoint, or for a
    circuit round the lap and back to the start; 0.0km with only the start;
@@ -350,7 +352,8 @@ fainter one for the checkpoint after it (section 6.5).
    position, the start's too) and **Width** (its diameter, in the player's
    units, 3 to 60 m; moving the checkpoint keeps it). The draft is kept in the
    extension, so it survives the game recreating the app. The dialog is generic (a title, a body by kind,
-   an OK and a Cancel), for confirmations later. On a circuit the list ends with a **Lap** row:
+   an OK and a Cancel), and every dialog is 260 px wide (less if the panel
+   is narrower). On a circuit the list ends with a **Lap** row:
    the start again, with the distance round the whole lap, and no ×,
    faded so it doesn't look like a checkpoint the player added. Only the
    list scrolls (the intro, the add buttons, the name and the circuit box
