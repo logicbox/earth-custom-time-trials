@@ -1,15 +1,18 @@
 {
-  "name": "Earth Time Trial",
+  "name": "Time Trials for BeamNG.Earth",
   "description": "Time trials on any road BeamNG.Earth streams.",
-  "author": "logicbox",
-  "version": "0.1",
+  "author": "WillTheConker / logicbox",
+  "version": "1.0",
   "directive": "earthTimeTrial",
   "domElement": "<earth-time-trial></earth-time-trial>",
   "types": ["ui.apps.categories.gameplay"],
+  "category": "BeamNG.Earth",
   "css": {
     "width": "356px",
     "height": "500px",
     "top": "120px",
     "right": "20px"
-  }
+  },
+  "isAuxiliary": false,
+  "interactive": "yes"
 }
