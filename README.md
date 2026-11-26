@@ -1,40 +1,102 @@
-# Earth Time Trial
+# Time Trials for BeamNG.Earth
 
-A BeamNG.drive mod for time trials on any real-world road streamed by
-[BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth). Make a route by
-dropping checkpoints in-game, drive it against the clock, and beat your best time.
+Time trials on any real-world road. [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth)
+streams real roads into BeamNG.drive; this mod lets you turn any of them into
+a timed route. Drop a start, some checkpoints and a finish from your car (or
+from the world map), then drive it against the clock and beat your best time.
 
-Needs BeamNG.Earth with modding API 1.7 or later. See [docs/DESIGN.md](docs/DESIGN.md)
-for the design, and [docs/RESEARCH.md](docs/RESEARCH.md) for what we've learned
-about BeamNG.drive and BeamNG.Earth along the way.
+Routes are stored in real-world coordinates, so they still work after the
+world is rebuilt, and they can be shared with other players as JSON.
 
-## Layout
+## Requirements
 
-- `mod/` is the mod itself, zipped as-is: `lua/` (the `earthTimeTrial` GE
-  extension and its modules), `ui/` (the Time Trial UI app) and `scripts/`
-  (loads the extension).
+- [BeamNG.drive](https://www.beamng.com/game/) (0.40 or later)
+- [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) with modding API
+  1.7 or later
+
+Without BeamNG.Earth the app just says it's waiting for it, and the game
+carries on as normal.
+
+## Install
+
+1. Download `earthTimeTrial.zip` from the latest release.
+2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
+   - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
+   - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
+3. Start the game. Check the mod is enabled in the **Mod Manager**.
+4. Load BeamNG.Earth, open the **UI Apps** editor and add **Earth Time
+   Trial** (under Gameplay) to your layout.
+5. Optional: bind keys to **Time Trial: abort run** and **Time Trial:
+   restart** under Options › Controls › Bindings › Gameplay.
+
+## Features
+
+- **Make routes in the game**: add checkpoints from your car, or from the GPS
+  destination set on BeamNG.Earth's world map, and edit or move them later.
+  Checkpoints added from the map get their height as you first drive by.
+- **Sprints and circuits**: point to point, or hot laps of a loop until you
+  stop.
+- **Accurate timing**: a big stopwatch-style timer, splits at every
+  checkpoint and deltas against your best, unaffected by frame rate, pause
+  or slow motion.
+- **Records**: every run is kept, and each route's Records page shows its
+  best time and the car that set it, with a list of its latest runs.
+- **Route maps**: your first clean run records the route's map and height
+  graph, shown on the route's page and in a course map you can open while
+  driving, with your car on it.
+- **Help to get there**: navigate to a route's start with the GPS, or
+  teleport straight to it; a compass points to the next checkpoint, and the
+  GPS can guide you there too.
+- **Share routes**: export a route as JSON (with or without its map) and
+  import routes from other players, by pasting or from files.
+- **Sorted route list**: by nearest, distance, last driven, name or type.
+- Distances in metric or imperial, following the game's own units setting.
+
+<details>
+<summary><strong>Development</strong></summary>
+
+### Layout
+
+- `mod/` is the mod itself, zipped as it is: `lua/` (the `earthTimeTrial` GE
+  extension and its modules, and the default routes in
+  `lua/ge/extensions/earthTimeTrial/routes/`), `ui/` (the UI app) and
+  `scripts/` (loads the extension).
 - `tests/` has plain Lua tests for the parts that don't need the game.
 - `tools/build.py` builds the zip.
+- `docs/DESIGN.md` is the design, kept up to date with the code;
+  `docs/RESEARCH.md` is what we've learned about BeamNG.drive and
+  BeamNG.Earth along the way.
 
-## Build
+### Build
 
-```
-python tools/build.py              # dist/earthTimeTrial.zip
-python tools/build.py --install    # and copy it into the game's mods folder
-```
-
-`--install` finds the game's user folder on its own; pass `--mods-dir` or set
-`BEAMNG_USERFOLDER` if it can't. The version comes from `VERSION`.
-
-## Test
-
-```
-luajit tests/run.lua               # all specs
-luajit tests/run.lua session       # specs whose file name matches
+```bash
+python tools/build.py
 ```
 
+```bash
+python tools/build.py --install
+```
+
+The first builds `dist/earthTimeTrial.zip`; the second also copies it into
+the game's `mods` folder. `--install` finds the game's user folder on its
+own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't. The version
+comes from `VERSION`.
+
+### Test
+
+```bash
+luajit tests/run.lua
+```
+
+```bash
+luajit tests/run.lua session
+```
+
+The first runs every spec; the second only those whose file name matches.
 The specs use a busted-style subset, so `busted tests/` works too if you have
 it (run from the repo root with `mod/lua/ge/extensions/?.lua` on the path).
 
 CI (`.github/workflows/ci.yml`) runs the specs, syntax-checks the Lua and JS,
 and uploads the built zip on every push.
+
+</details>
