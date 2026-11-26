@@ -514,13 +514,16 @@ back to it, and later checkpoints don't count until it's passed.
 
 ### 4.4 Home
 
-The Home panel, what the app shows first: a banner picture across its top
-(a placeholder drawing of a car sliding through a bend, until there's a
-photo, about 640 px wide with the car to one side) fading down into the
-panel's colour; over its lower edge the logo, **Time Trials** in Open Sans
-Extrabold with "for **BeamNG.Earth**" below in small capitals (the name is
-to be confirmed), and in line with it on the right the number of routes and
-the version ("12 routes · v0.1.0"); and three buttons across the bottom:
+The Home panel, what the app shows first: a timer screen like a running
+route's filling the panel inside its padding, showing a blank time,
+000:00.0 (the longest the timer shows), in barely visible digits (white at
+7%), with the panel's grey rising over it from the bottom (clear from 35%
+down to 92% opaque at 78%) so what's over it reads clearly; over it, set in 8 to 10 px from the screen's edges, the logo, **Time
+Trials** in Open Sans Extrabold (26 px, sized to match the line under it in
+width) with "for **BeamNG.Earth**" below in small capitals (12 px; the name
+is to be confirmed), and in line with it on the right the number of routes
+and the version ("12 routes · v0.1.0"); and three buttons across the bottom
+(on one line each):
 **New route** (orange; as the + tab), **Routes** (as the list tab) and
 **Nearest** (loads the route whose start is nearest the car, worked out
 when it's pressed; greyed out with no routes). The route list's distances
