@@ -306,13 +306,13 @@ describe('sprint', function()
     assert.equal('jump', s.cancelReason)
   end)
 
-  it('lets a run carry on through a reset, adding no time by default', function()
+  it('lets a run carry on through a reset, adding the penalty at once', function()
     begin(s, fake, 3.5)
     drive(s, fake, { 0, 0 }, { 0, 50 }, 20)
     local before = s.clock
     s:onReset()
     assert.equal('running', s.state)
-    assert.equal(before, s.clock)
+    assert.near(before + sessionMod.defaults.resetPenalty, s.clock, 1e-9)
     assert.equal(1, s.resets)
     -- the car comes back 30 m down the road: no jump, and nothing passed across the move
     s:update({ pos = fake.carPos(0, 20), speed = 0, dt = DT, dtReal = DT })

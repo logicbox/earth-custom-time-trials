@@ -798,6 +798,9 @@ angular.module('beamng.apps')
       // what the big timer shows: the time, or for a moment after a checkpoint
       // its delta on the best (signed, to the millisecond)
       scope.timerParts = function () {
+        // a reset's time penalty just added: +5.00 (red)
+        var pen = scope.s.run && scope.s.run.flashPenalty
+        if (typeof pen === 'number') return scope.timeParts(null, '+' + pen.toFixed(2))
         var d = scope.s.run && scope.s.run.flashDelta
         if (typeof d === 'number') return scope.timeParts(null, timerDelta(d))
         // the countdown: the clock hasn't started

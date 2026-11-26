@@ -45,7 +45,7 @@ M.defaults = {
   cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
   jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels...
   jumpGrace = 0.5,   -- s (real time) ...unless the game reports a reset within this
-  resetPenalty = 0,  -- s added to the clock per vehicle reset during a run
+  resetPenalty = 5,  -- s added to the clock per vehicle reset during a run, at once
 }
 
 local Session = {}

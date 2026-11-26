@@ -322,10 +322,17 @@ at the car's height and counts at any height.
    approaching the start.
 
 **Resets are allowed.** A reset during a run doesn't cancel it: the run
-carries on from where the car comes back, with a penalty added for each (0 s
-for now, `resetPenalty`). Checkpoints between where the car was and where it
-comes back still have to be driven through. A reset during the countdown
-cancels.
+carries on from where the car comes back, with a 5 s penalty added to the
+clock at once for each (`resetPenalty` in the session's defaults, in Lua).
+The penalty shows in red in the timer's place ("+5.00") for as long as a
+checkpoint's delta would (`DELTA_SHOW`), until the next checkpoint's delta
+replaces it. Checkpoints between where the car was and where it comes back
+still have to be driven through. A reset during the countdown cancels.
+
+**TODO:** tell a reset that didn't repair the car (flipping it upright,
+say) from one that did, and add no penalty for it. To be researched: the
+car's damage before and after the reset (a repair clears it), how far the
+car moved, or what the game's own recovery code reports.
 
 A run is **cancelled** (no time saved) on a vehicle change, a teleport, the
 abort key, or a reset during the countdown. Missing a checkpoint doesn't
@@ -645,7 +652,7 @@ the lap record if it's faster. A finished sprint adds a
   and held still, the start is hidden, the first checkpoint is next, and
   after a 1 s pause the countdown runs.
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
-  adds the reset penalty (0 s for now) and the run carries on. A circuit
+  adds the reset penalty (5 s) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
   circuit was stopped (its laps are already saved); show the summary and offer
@@ -1036,4 +1043,4 @@ game's `mods` folder for quick testing.
 - packaged zip with install steps
 - share routes by copying a small JSON file or a code
 - draw the route on the minimap
-- a time penalty system for resets (the penalty is 0 s for now)
+- a time penalty system for resets (done: 5 s a reset)

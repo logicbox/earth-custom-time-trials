@@ -744,7 +744,7 @@
       <div class="timer-box">
       <!-- for DELTA_SHOW s after a checkpoint, its delta on the best takes the
            time's place, green ahead, red behind; the signs drawn like the colon -->
-      <div class="big time" ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 }"
+      <div class="big time" ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 || s.run.flashPenalty > 0 }"
            ><span ng-repeat="p in timerParts() track by $index"
            ><span ng-if="!p.sep">{{ p.t }}</span><svg ng-if="p.t === '+'" class="sep" viewBox="0 0 36 75"
            aria-label="+"><polygon points="6.3,43.5 32.3,43.5 33,36.5 7,36.5"/><polygon points="14.7,54 21.7,54 24.7,26 17.7,26"/></svg

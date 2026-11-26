@@ -269,6 +269,8 @@ local function buildState()
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
     s.run.flashDelta = st.deltaFlash and st.deltaFlash.delta or nil
+    -- or a reset's time penalty just added (+5.00)
+    s.run.flashPenalty = st.deltaFlash and st.deltaFlash.penalty or nil
     -- and for as long, its split (sprint) or sector (circuit) time in the footer
     s.run.flashTime = st.deltaFlash and st.deltaFlash.time or nil
     -- the countdown over the screen: 3, 2, 1, then "GO!" for GO_SHOW s
@@ -1289,6 +1291,9 @@ local function handleEvents()
       if st.trace then finishTrace() end   -- the map is one lap
     elseif e.event == 'reset' then
       st.trace = nil   -- not a clean run: no map from it
+      -- the penalty (already on the clock) takes the timer's place for as
+      -- long as a checkpoint's delta would; the next checkpoint's replaces it
+      if e.penalty and e.penalty > 0 then st.deltaFlash = { penalty = e.penalty, left = DELTA_SHOW } end
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
       clearRunGps()
