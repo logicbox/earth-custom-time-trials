@@ -5,6 +5,10 @@
 --   settings/earthTimeTrial/times/<routeId>.json
 --   settings/earthTimeTrial/import/<name>.json  (routes to import: transfer.lua)
 --
+-- and, shipped in the mod, lua/ge/extensions/earthTimeTrial/routes/<name>.json:
+-- default routes, imported when the user folder doesn't exist yet (the first
+-- time the mod runs, or after it's deleted).
+--
 -- A route's map (trace.lua), once a clean run has recorded it, is kept in its
 -- route file, as `trace`.
 --
@@ -27,6 +31,7 @@ local function gameBackend()
       return out
     end,
     remove = function(path) if FS:fileExists(path) then FS:removeFile(path) end end,
+    dirExists = function(dir) return FS:directoryExists(dir) and true or false end,
   }
 end
 
@@ -272,10 +277,10 @@ local function cleanImportName(name)
   return name
 end
 
--- The import files' names, A to Z.
-function M.listImports()
+-- The names of the JSON files in a folder, A to Z.
+local function jsonFiles(dir)
   local out = {}
-  for _, path in ipairs(io_().list(M.IMPORT_DIR)) do
+  for _, path in ipairs(io_().list(dir)) do
     local name = path:match('([^/]+)$')
     if cleanImportName(name) then out[#out + 1] = name end
   end
@@ -283,13 +288,32 @@ function M.listImports()
   return out
 end
 
--- An import file's content (a table, from its JSON), or nil and why not.
-function M.readImport(name)
+local function readJson(dir, name)
   name = cleanImportName(name)
   if not name then return nil, 'Not an import file' end
-  local data = io_().read(M.IMPORT_DIR .. name)
+  local data = io_().read(dir .. name)
   if type(data) ~= 'table' then return nil, name .. ' is missing, or not valid JSON' end
   return data
+end
+
+-- The import files' names, A to Z.
+function M.listImports() return jsonFiles(M.IMPORT_DIR) end
+
+-- An import file's content (a table, from its JSON), or nil and why not.
+function M.readImport(name) return readJson(M.IMPORT_DIR, name) end
+
+-- The default routes shipped in the mod (exported routes, as JSON).
+M.DEFAULTS_DIR = 'lua/ge/extensions/earthTimeTrial/routes/'
+
+function M.listDefaults() return jsonFiles(M.DEFAULTS_DIR) end
+function M.readDefault(name) return readJson(M.DEFAULTS_DIR, name) end
+
+-- Has the mod a user folder yet (settings/earthTimeTrial/)? Not on its first
+-- run, or once it's been deleted: then the default routes go in.
+function M.userFolderExists()
+  local b = io_()
+  if b.dirExists then return b.dirExists(M.ROOT:gsub('/$', '')) end
+  return #b.list(M.ROOT) > 0
 end
 
 function M.loadTimes(id)

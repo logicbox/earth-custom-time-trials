@@ -784,12 +784,12 @@ function M.exportRoute(withMap)
   answer('EarthTimeTrialExport', { data = transfer.toExport(route, withMap and true or false) })
 end
 
--- Create Route's Import: a route (the table the app made of its JSON). If
--- it's sound (transfer.validate) it's saved as a new route and its page
--- opens; otherwise the app is told what's wrong.
-function M.importRoute(data)
+-- Import a route (a table, from its JSON): if it's sound (transfer.validate)
+-- it's saved as a new route, under a name no route has. Returns the route,
+-- or nil and what's wrong.
+local function importData(data, from)
   local route, err = transfer.validate(data)
-  if not route then return answer('EarthTimeTrialImport', { error = err }) end
+  if not route then return nil, err end
   route.id = routeStore.newId()
   route.createdAt = route.createdAt or routeStore.isoNow()
   -- not the name of a route there already: "Name (2)", "Name (3)", ...
@@ -797,9 +797,35 @@ function M.importRoute(data)
   for _, r in ipairs(routeStore.listRoutes()) do names[#names + 1] = r.name end
   route.name = routeStore.uniqueName(route.name, names)
   local ok, serr = routeStore.saveRoute(route)
-  if not ok then return answer('EarthTimeTrialImport', { error = 'Could not save: ' .. tostring(serr) }) end
-  logm('I', string.format('Route %s imported: %s (%d checkpoints%s)', route.id, route.name, #route.checkpoints,
-    route.trace and ', with its map' or ''))
+  if not ok then return nil, 'Could not save: ' .. tostring(serr) end
+  logm('I', string.format('Route %s imported%s: %s (%d checkpoints%s)', route.id, from and (' from ' .. from) or '',
+    route.name, #route.checkpoints, route.trace and ', with its map' or ''))
+  return route
+end
+
+-- The default routes shipped in the mod (routeStore.DEFAULTS_DIR), imported
+-- as Import does, but only when the mod's user folder doesn't exist yet (its
+-- first run, or after the folder's deleted). A file that isn't a sound route
+-- is logged and skipped. No folder, or no files: nothing happens.
+local function importDefaults()
+  if routeStore.userFolderExists() then return end
+  local files = routeStore.listDefaults()
+  local n = 0
+  for _, name in ipairs(files) do
+    local data, err = routeStore.readDefault(name)
+    local route
+    if data then route, err = importData(data, name) end
+    if route then n = n + 1 else logm('W', 'Default route ' .. name .. ' not imported: ' .. tostring(err)) end
+  end
+  if n > 0 then logm('I', 'Imported ' .. n .. ' default route(s)') end
+end
+
+-- Create Route's Import: a route (the table the app made of its JSON). If
+-- it's sound it's saved as a new route and its page opens; otherwise the app
+-- is told what's wrong.
+function M.importRoute(data)
+  local route, err = importData(data)
+  if not route then return answer('EarthTimeTrialImport', { error = err }) end
   answer('EarthTimeTrialImport', { ok = true })
   notify('Route imported: ' .. route.name)
   st.recorder = nil
@@ -1334,6 +1360,9 @@ function M.onExtensionLoaded()
   -- the times and the map as they were left last play session
   st.runExpanded = settings.get('timesOpen')
   st.mapOpen = settings.get('mapOpen')
+  -- no user folder yet (the first run, or it was deleted): the default routes
+  local okD, errD = pcall(importDefaults)
+  if not okD then logm('W', 'Importing the default routes failed: ' .. tostring(errD)) end
   -- TEMP migration (remove later): route maps into their route files
   local okM, moved = pcall(routeStore.migrateTraces)
   if not okM then logm('W', 'Moving route maps failed: ' .. tostring(moved))

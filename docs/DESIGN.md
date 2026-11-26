@@ -804,8 +804,18 @@ highest there is, " (2)", " (3)" and so on, replacing a count it already
 ends in rather than adding another ("Turini (2)" comes in as "Turini (3)",
 never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's length, or the straight
 lines between its checkpoints). The import folder holds exported routes to
-import from files (where the routes shipped with the mod will go is to be
-decided).
+import from files.
+
+Default routes ship in the mod, as exported routes (JSON files) in
+`lua/ge/extensions/earthTimeTrial/routes/`: data, not code (the game loads
+only `.lua` files from the extensions folder), zipped in with the rest of
+`mod/` by the build. When the extension loads and the mod's user folder
+(`settings/earthTimeTrial/`) doesn't exist yet, its first run or after the
+folder's been deleted, each file there is imported as Import does (checked
+the same, a new id, a name no route has); a file that isn't a sound route
+is skipped and logged to `beamng.log`. Saving them makes the folder, so they
+only go in once. With no folder of defaults, or no files in it, nothing
+happens.
 
 Times file:
 
@@ -1205,6 +1215,7 @@ earth-time-trial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
       turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
+      routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension

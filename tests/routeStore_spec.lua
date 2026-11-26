@@ -187,6 +187,16 @@ describe('routes', function()
     assert.is_false(ok); assert.equal('unknown cpType 2', err)
   end)
 
+  it('finds the default routes, and whether there\'s a user folder yet', function()
+    assert.is_false(store.userFolderExists())
+    assert.equal(0, #store.listDefaults())   -- none shipped: nothing to do
+    files[store.DEFAULTS_DIR .. 'Col de Turini.json'] = { format = 1, name = 'Col de Turini' }
+    assert.equal('Col de Turini.json', table.concat(store.listDefaults(), ','))
+    assert.equal('Col de Turini', store.readDefault('Col de Turini.json').name)
+    store.saveRoute(route('abcd0001', 'A'))
+    assert.is_true(store.userFolderExists())
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)
