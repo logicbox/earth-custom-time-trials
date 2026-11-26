@@ -35,6 +35,9 @@
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
     .ett .ett-mode { flex: 1; min-height: 123px; display: flex; flex-direction: column; }
+    /* with a dialog open, room for the tallest (Import, Export's text) even
+       on a short panel (an empty Create Route) */
+    .ett .ett-panel.has-modal { min-height: 290px; }
     .ett button.fold svg { transition: transform 0.15s; }
     .ett button.fold svg.up { transform: rotate(180deg); }
     /* a visible scrollbar on what scrolls (the game's UI is Chromium; its own
@@ -83,6 +86,14 @@
     .ett .sort button.pill:hover, .ett .sort button.pill.open { background: #2d3440; }
     .ett .sort button.pill svg { margin-left: 4px; vertical-align: 0; transition: transform 0.15s; }
     .ett .sort button.pill svg.down { transform: rotate(180deg); }
+    /* the same pill, in the same place, for a panel's own action: Import on
+       Create Route, Export on Edit Route (an icon before the word) */
+    .ett .title-act { position: absolute; top: 0; right: 0; z-index: 5; }
+    .ett .title-act button.pill { margin: 0; padding: 2px 10px; height: 20px; border-radius: 10px;
+                                  background: rgba(20, 22, 26, 0.85); border: 1px solid #8a96a6; color: #fff;
+                                  font-size: 12px; line-height: 14px; white-space: nowrap; }
+    .ett .title-act button.pill:hover { background: #2d3440; }
+    .ett .title-act button.pill svg { margin-right: 4px; vertical-align: -1px; }
     .ett .sort ul.sort-list { position: absolute; top: 22px; right: 0; margin: 0; padding: 3px 0; min-width: 100%;
                               box-sizing: border-box; background: #1b1e23; border: 1px solid #8a96a6;
                               border-radius: 10px; }
@@ -256,6 +267,12 @@
     .ett .ett-modal .coordrow { display: flex; align-items: center; gap: 4px; }
     .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
     .ett .ett-modal input.coords { width: 170px; font-variant-numeric: tabular-nums; }
+    /* Import and Export: the route as JSON, in a box the dialog's width */
+    .ett .ett-modal textarea.route-text { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0; resize: none;
+                                          background: #11141a; color: #eee; border: 1px solid #455; border-radius: 3px;
+                                          padding: 4px 5px; font-family: monospace; font-size: 11px; line-height: 1.3; }
+    .ett .ett-modal label.opt { display: block; margin-top: 6px; }
+    .ett .ett-modal .error { margin-top: 4px; color: #e0483f; }   /* the danger red (a red button's edge) */
     .ett button.disclose { background: none; border: none; padding: 2px 0; margin: 8px 0 0; color: #ccc; font-size: 12px; }
     .ett button.disclose:hover { background: none; color: #fff; }
     .ett button.disclose .chevron { vertical-align: -3px; margin-right: 3px; transition: transform 0.15s; }
@@ -376,7 +393,7 @@
   <!-- the panel, and under it during a run the compass tab -->
   <div class="ett-stack">
   <div class="ett-panel"
-       ng-class="{ runopen: s.mode === 'run' && s.runExpanded }">
+       ng-class="{ runopen: s.mode === 'run' && s.runExpanded, 'has-modal': !!modal() }">
   <!-- BeamNG.Earth missing or too old -->
   <div ng-if="s.mode === 'unavailable'">
     <div class="msg">{{ s.reason || 'Waiting for BeamNG.Earth...' }}</div>
@@ -501,7 +518,18 @@
   <!-- Making a route -->
   <div class="ett-mode" ng-if="s.mode === 'recording'">
     <div class="ett-mode">
-      <h3>{{ s.recorder.editing ? 'Edit Route' : 'Create Route' }}</h3>
+      <div class="ett-title">
+        <h3>{{ s.recorder.editing ? 'Edit Route' : 'Create Route' }}</h3>
+        <!-- Import (a new route) or Export (the route being edited), as the route list's sort pill -->
+        <div class="title-act">
+          <button class="pill" ng-if="!s.recorder.editing" ng-click="importRoute()" title="Import a route">
+            <!-- an arrow down into a tray -->
+            <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#fff" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 15h2v4h12v-4h2v6H4z"/></svg>Import</button>
+          <button class="pill" ng-if="s.recorder.editing" ng-click="exportRoute()" title="Export this route">
+            <!-- an arrow up out of a tray -->
+            <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#fff" d="M11 16V6.8L7.7 10.1 6.3 8.7 12 3l5.7 5.7-1.4 1.4L13 6.8V16zM4 15h2v4h12v-4h2v6H4z"/></svg>Export</button>
+        </div>
+      </div>
       <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->
       <div class="ett-body ett-col create">
       <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from your vehicle, facing the desired direction of your route.</div>
@@ -830,6 +858,28 @@
       <div ng-if="modal().kind === 'confirm'">
         <div>{{ modal().text }}</div>
         <div class="muted" ng-if="modal().detail" style="margin-top: 4px">{{ modal().detail }}</div>
+      </div>
+      <!-- Import (Create Route): paste a route's text -->
+      <div ng-if="modal().kind === 'import'">
+        <div class="muted">Paste an exported route's JSON to add it as a new route.</div>
+        <textarea class="route-text" rows="6" ng-model="transfer.text" placeholder="Paste the route's JSON here"
+                  aria-label="Route JSON to import" spellcheck="false"></textarea>
+        <!-- why it couldn't be imported (from the extension, later) -->
+        <div class="error" ng-if="transfer.error">{{ transfer.error }}</div>
+      </div>
+      <!-- Export (Edit Route): first what to include, then the route as text to copy -->
+      <div ng-if="modal().kind === 'export'">
+        <div ng-if="!transfer.done">
+          <div class="muted">Export this route as JSON, to keep a copy or share it. It can be pasted into Import on Create Route.</div>
+          <label class="opt" ng-class="{ muted: !s.recorder.measured }"><input type="checkbox" ng-model="transfer.withMap"
+                 ng-disabled="!s.recorder.measured"> Include the route map</label>
+          <div class="muted small" ng-if="!s.recorder.measured">This route has no route map yet.</div>
+        </div>
+        <div ng-if="transfer.done">
+          <div class="muted">Copy this JSON to keep or share it.</div>
+          <textarea class="route-text" rows="6" ng-model="transfer.text" readonly
+                    aria-label="Exported route JSON" spellcheck="false"></textarea>
+        </div>
       </div>
       <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->
       <div ng-if="modal().kind === 'editCheckpoint'">

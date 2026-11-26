@@ -295,7 +295,27 @@ fainter one for the checkpoint after it (section 6.5).
 ### 4.2 Making a route
 
 1. Press the **+** in the app's nav bar.
-2. The app's panel, **Create Route**, holds the route creation UI, under a
+2. The app's panel, **Create Route**, holds the route creation UI. Top
+   right, opposite the title, an **Import** pill (an arrow down into a tray),
+   like the route list's sort pill; **Edit Route** has an **Export** pill
+   (an arrow up out of a tray) there instead. Each opens the standard
+   dialog:
+   - **Import Route**: "Paste an exported route's JSON to add it as a new
+     route.", a box the dialog's width (6 rows, small monospace) to paste it
+     in, under it a line in the danger red (#e0483f) saying why it couldn't be imported if it
+     couldn't, and **Import** (greyed out until something's pasted) and
+     **Cancel**.
+   - **Export Route**: "Export this route as JSON, to keep a copy or share
+     it. It can be pasted into Import on Create Route.", a tick box
+     **Include the route map** (ticked; greyed out, with "This route has no
+     route map yet.", for a route without one), and **Export** and
+     **Cancel**. **Export** shows the route's JSON in the same box (read
+     only, selected to copy) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
+     **Copied** for 2 s) and **Close**.
+
+   With a dialog open the panel is at least 290 px tall, so the tallest fits
+   on a short panel. (The import and export themselves are to come: for now
+   Import just closes, and Export shows a placeholder.) Under a
    grey note: "The first checkpoint is the start. Add it from your vehicle,
    facing the desired direction of your route." Add checkpoints with either
    button:

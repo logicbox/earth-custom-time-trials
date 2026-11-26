@@ -141,6 +141,10 @@ angular.module('beamng.apps')
           editModal.okDisabled = !!(e.error || e.fieldError)
           return editModal
         }
+        // Import: nothing to import until something's pasted
+        if (scope.confirmBox && scope.confirmBox.kind === 'import') {
+          scope.confirmBox.okDisabled = !(scope.transfer.text || '').trim()
+        }
         return scope.confirmBox
       }
       // A plain question in the dialog, kept here (nothing to lose if the
@@ -209,6 +213,49 @@ angular.module('beamng.apps')
         if (d.getFullYear() !== new Date().getFullYear()) return day + ' ' + d.getFullYear()
         var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2)
         return day + ' ' + hh + ':' + mm
+      }
+      // Create Route's Import and Edit Route's Export: their dialogs, kept here
+      // like the confirmations. (What they do comes later: for now Import just
+      // closes, and Export shows a placeholder to copy.)
+      // (transfer.error: why an import failed, shown under the box)
+      scope.transfer = { text: '', withMap: false, done: false, error: null }
+      scope.importRoute = function () {
+        scope.transfer = { text: '', withMap: false, done: false, error: null }
+        scope.confirmBox = {
+          kind: 'import', title: 'Import Route', okLabel: 'Import',
+          ok: function () { scope.confirmBox = null },   // TEMP: the import itself comes later
+          cancel: function () { scope.confirmBox = null }
+        }
+      }
+      scope.exportRoute = function () {
+        scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false }
+        var box = {
+          kind: 'export', title: 'Export Route', okLabel: 'Export',
+          ok: function () {
+            if (!scope.transfer.done) {
+              // TEMP: the route's JSON comes from the extension later
+              scope.transfer.text = '(The exported route\'s JSON will appear here' + (scope.transfer.withMap ? ', with its route map' : '') + '.)'
+              scope.transfer.done = true
+              box.okLabel = 'Copy'
+              box.cancelLabel = 'Close'
+            } else {
+              copyText(scope.transfer.text)
+              box.okLabel = 'Copied'
+              setTimeout(function () { scope.$evalAsync(function () { if (scope.confirmBox === box) box.okLabel = 'Copy' }) }, 2000)
+            }
+          },
+          cancel: function () { scope.confirmBox = null }
+        }
+        scope.confirmBox = box
+      }
+      // to the clipboard: the game's UI (Chromium) may not offer the
+      // clipboard API, so the old way (select it, copy) first
+      function copyText (text) {
+        var ta = element[0].querySelector('textarea.route-text')
+        if (ta) { ta.focus(); ta.select() }
+        var ok = false
+        try { ok = document.execCommand('copy') } catch (e) {}
+        if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {})
       }
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }
