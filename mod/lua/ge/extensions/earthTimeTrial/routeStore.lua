@@ -323,4 +323,28 @@ function M.lapRecordFor(routeId, vehicle)
   return M.lapRecord(M.loadTimes(routeId), vehicle)
 end
 
+-- Pure: the Route Record page's figures from a times table. circuit: the
+-- route is a circuit (its times are laps). Returns
+--   best  the fastest of any car ({ time, name, date }), or nil
+--   runs  every time in the history, newest first ({ time, name, date }), or
+--         nil if there are none (sprints: run totals; circuits: laps)
+function M.recordsOf(times, circuit)
+  local best
+  local from = circuit and times.bestLap or times.best
+  if type(from) == 'table' then
+    for vehicle, r in pairs(from) do
+      local t = type(r) == 'table' and (circuit and r.time or r.total)
+      if type(t) == 'number' and (not best or t < best.time) then
+        best = { time = t, name = r.name or vehicle, date = r.date }
+      end
+    end
+  end
+  local runs = {}
+  for _, h in ipairs(times.history or {}) do
+    local t = circuit and h.lap or h.total
+    if type(t) == 'number' then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
+  end
+  return { best = best, runs = #runs > 0 and runs or nil }
+end
+
 return M

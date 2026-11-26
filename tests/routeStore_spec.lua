@@ -135,6 +135,26 @@ describe('routes', function()
     assert.equal(0, store.migrateTraces())   -- once only
   end)
 
+  it('gives the Route Record page its best time and every run', function()
+    local times = { best = {}, history = {} }
+    store.applyRun(times, { vehicle = 'a/x', name = 'Car A', total = 90, date = 'd1' })
+    store.applyRun(times, { vehicle = 'b/y', name = 'Car B', total = 80, date = 'd2' })
+    store.applyRun(times, { vehicle = 'a/x', name = 'Car A', total = 85, date = 'd3' })
+    local r = store.recordsOf(times, false)
+    assert.equal(80, r.best.time); assert.equal('Car B', r.best.name)
+    assert.equal(3, #r.runs)
+    assert.equal(85, r.runs[1].time); assert.equal('d3', r.runs[1].date)   -- newest first
+    -- a circuit: its laps
+    local laps = { best = {}, history = {} }
+    store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 61, date = 'l1' })
+    store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 59.5, date = 'l2' })
+    local c = store.recordsOf(laps, true)
+    assert.equal(59.5, c.best.time); assert.equal(2, #c.runs)
+    -- none yet
+    local none = store.recordsOf({ best = {}, history = {} }, false)
+    assert.is_nil(none.best); assert.is_nil(none.runs)
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)

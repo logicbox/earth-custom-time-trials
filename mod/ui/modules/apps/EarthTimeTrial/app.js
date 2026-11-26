@@ -191,8 +191,25 @@ angular.module('beamng.apps')
           ok: function () { scope.removeCheckpoint(i) }
         })
       }
-      // the route page's trophy: the Route Record page (not built yet)
-      scope.openRecord = function () {}
+      // the route page's Records: the Route Record page, and Back from it
+      scope.openRecord = function () { call('openRecords') }
+      scope.closeRecords = function () { call('closeRecords') }
+      // its runs (a list from Lua: none, or {} if empty, is no runs)
+      scope.recordRuns = function () {
+        var r = scope.s.records && scope.s.records.runs
+        return Array.isArray(r) ? r : []
+      }
+      // a run's date and time (ISO, UTC) in local time: "25 Nov 14:20", with
+      // the year in place of the time if it's not this year
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      scope.fmtDate = function (iso) {
+        var d = iso ? new Date(iso) : null
+        if (!d || isNaN(d.getTime())) return ''
+        var day = d.getDate() + ' ' + MONTHS[d.getMonth()]
+        if (d.getFullYear() !== new Date().getFullYear()) return day + ' ' + d.getFullYear()
+        var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2)
+        return day + ' ' + hh + ':' + mm
+      }
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }
       // Advanced: the altitude and width in the player's units (m or ft), the heading in degrees

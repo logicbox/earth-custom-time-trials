@@ -416,8 +416,7 @@ Until then it's drawn at the car's height and counts at any height.
    BeamNG.Earth's own teleport), sharing the row's width. After a teleport the car is turned to the
    start's heading and set down just behind the start line (section 6.7).
    At the end of the row a button, clear with a grey edge, with a white
-   trophy, **Records**: the route's record (the Route Record
-   page; not built yet, so it does nothing for now). Near the start, with no
+   trophy, **Records**: it opens the Route Record page (at the end of this section). Near the start, with no
    row, it's floated right of the first line instead.
    Then "Drive into the checkpoint, stop, then press Start." in grey, or
    once you're there, "Press Start when you're ready.".
@@ -527,6 +526,22 @@ teleports, or presses the abort key, or resets during the countdown.
 Missing a checkpoint does not cancel the run. The next-checkpoint marker keeps pointing
 back to it, and later checkpoints don't count until it's passed.
 
+The Route Record page, titled **Sprint Records** or **Lap Records** (a
+circuit), opened by **Records** on the route's page, in its place: the
+route's name in bold; then large, an orange trophy (as tall as the digits,
+level with them),
+the best time and, in brackets, the car that set it (the fastest of any
+car: a sprint's best run, a circuit's lap record; "No best time yet"
+before there's one); then in a screen like the timer's every time kept
+(the run history, the last 50, newest first: a sprint's run totals, a
+circuit's laps), in rows like the timing list (every other one a light
+band): the time, the car (cut short with … if too long) and when, in
+local time ("26 Nov 16:05"; the year instead of the time if it's not this
+year), or "No runs yet.". It fills the space there is and scrolls. The
+footer has just a grey **Back**, to the route's page. The figures are read
+from the times file when it opens (`routeStore.recordsOf`); the page is
+kept in the extension, and closing or changing the route closes it.
+
 ### 4.4 Home
 
 The Home panel, what the app shows first: a timer screen like a running
@@ -569,6 +584,8 @@ the run's `state`).
   - **Edit Route** (`tab: edit`): the same, with the warning that times and
     the map are cleared, and the measured or estimated distance
 - **Run** (`mode: run`, a loaded route, section 4.3)
+  - **Route Record**, titled Sprint / Lap Records (from the route page's Records): the route's best
+    time and every run; Back
   - **Approach** (the route page): Edit, intro, Navigate to start /
     Teleport, the route map, its figures and height graph (or "No route map
     yet"); Start / Edit / Close

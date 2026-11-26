@@ -259,6 +259,8 @@ local function buildState()
       s.route.carOnMap = carOnMap(s.route.map)
     end
     s.run = st.session:snapshot()
+    -- the Route Record page, over the route's page (approach only)
+    if st.records and rs == 'approach' then s.records = st.records end
     s.run.vehicle = st.vehicleName
     -- a checkpoint just passed: its delta shows in place of the timer (DELTA_SHOW s)
     s.run.flashDelta = st.deltaFlash and st.deltaFlash.delta or nil
@@ -925,6 +927,7 @@ local function startSession(route)
   refreshVehicle()
   local best = st.vehicle and routeStore.bestFor(route.id, st.vehicle)
   st.route = route
+  st.records = nil
   st.lastResult = nil
   st.lapRecord = nil   -- circuits: the lap record when the current run began
   st.session = sessionMod.new(route, geo, { best = best })
@@ -1015,6 +1018,7 @@ function dropRoute()
   clearRunGps()
   st.session, st.route, st.lastResult = nil, nil, nil
   st.trace = nil
+  st.records = nil
   syncFreeze()
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
@@ -1026,6 +1030,20 @@ function M.closeRoute()
   st.message = nil
   pushState()
   pushRoutes()
+end
+
+-- The route page's Records: the Route Record page, its best time and every
+-- run (from its times file, read now: no runs happen while it's open).
+function M.openRecords()
+  if not st.route or not st.session or st.session.state ~= 'approach' then return end
+  st.records = routeStore.recordsOf(routeStore.loadTimes(st.route.id), st.route.type == 'circuit')
+  pushState()
+end
+
+-- Back, to the route's page.
+function M.closeRecords()
+  st.records = nil
+  pushState()
 end
 
 function M.navigateToStart()

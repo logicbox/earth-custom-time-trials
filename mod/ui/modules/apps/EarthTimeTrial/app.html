@@ -226,6 +226,23 @@
     .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
+    /* the Route Record page: the route's name, its best time large with an
+       orange trophy, then every run in a screen, rows like the timing list
+       filling the space left (and scrolling) */
+    .ett .records .rec-name { flex: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .records .rec-best { flex: none; display: flex; align-items: center; gap: 8px; margin: 6px 0 8px;
+                              font-size: 18px; white-space: nowrap; min-width: 0; }
+    .ett .records .rec-best svg { flex: none; transform: translateY(-1.5px); }   /* the cup level with the digits */
+    .ett .records .rec-best .t { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ett .records .rec-best .car { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .ett .records .rec-best.none { font-size: 14px; }
+    .ett .records .rec-list { flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; padding: 6px; }
+    .ett .records .rec-list .ett-rows { flex: 1 1 auto; height: auto; min-height: 0; margin: 0; }
+    .ett .records .rec-list table { width: 100%; table-layout: fixed; }
+    .ett .records .rec-list col.c-time { width: 76px; }
+    .ett .records .rec-list col.c-date { width: 96px; }
+    .ett .records .rec-list td.car { overflow: hidden; text-overflow: ellipsis; }
+    .ett .records .rec-list .none { padding: 2px 6px; }
     /* A dialog over the panel (editing a checkpoint, and later confirmations):
        a heavy backdrop over the whole panel, the box as small as it can be in
        its middle. Generic: a title, a body by kind, an OK and a Cancel. */
@@ -564,7 +581,41 @@
   </div>
 
   <!-- A loaded route -->
-  <div class="ett-mode" ng-if="s.mode === 'run'">
+  <!-- The Route Record page (the route page's Records): its best time, then
+       every run, newest first; Back goes back to the route page -->
+  <div class="ett-mode" ng-if="s.mode === 'run' && s.records">
+    <h3>{{ s.route.type === 'circuit' ? 'Lap' : 'Sprint' }} Records</h3>
+    <div class="ett-body ett-col records">
+      <div class="rec-name" title="{{ s.route.name }}">{{ s.route.name }}</div>
+      <!-- the fastest of any car: a sprint's best run, a circuit's lap record -->
+      <div class="rec-best" ng-if="s.records.best">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#e59a2a" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>
+        <span class="t">{{ fmtTime(s.records.best.time) }}</span>
+        <span class="car" title="{{ s.records.best.name }}">({{ s.records.best.name }})</span>
+      </div>
+      <div class="rec-best none muted" ng-if="!s.records.best">No best time yet</div>
+      <!-- every time kept (the last 50), like the timing list -->
+      <div class="screen rec-list">
+        <div class="ett-rows">
+          <table>
+            <colgroup><col class="c-time"><col><col class="c-date"></colgroup>
+            <tr ng-repeat="r in recordRuns() track by $index">
+              <td class="num">{{ fmtTime(r.time) }}</td>
+              <td class="car" title="{{ r.name }}">{{ r.name }}</td>
+              <td class="num muted" title="{{ r.date }}">{{ fmtDate(r.date) }}</td>
+            </tr>
+          </table>
+          <div class="muted none" ng-if="!recordRuns().length">No runs yet.</div>
+        </div>
+      </div>
+    </div>
+    <div class="ett-foot">
+      <span></span>
+      <span><button ng-click="closeRecords()">Back</button></span>
+    </div>
+  </div>
+
+  <div class="ett-mode" ng-if="s.mode === 'run' && !s.records">
     <div class="row title-row">
       <h4 title="{{ s.route.name }}">{{ s.route.name }}</h4>
       <!-- the route's first clean run records its map: said here while it does -->
