@@ -318,7 +318,8 @@ fainter one for the checkpoint after it (section 6.5).
      route map yet.", for a route without one), and **Export** and
      **Cancel**. **Export** shows the route as saved (not any
      unsaved changes in the panel) as JSON in the same box (read only,
-     selected to copy; its fields in the route file's order, lists of
+     selected to copy; its fields in a set order: name, type, createdAt,
+     createdWith, estimatedDistance, checkpoints, format, then the map; lists of
      numbers and the map's points on one line each) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
      **Copied** for 2 s) and **Close**.
 

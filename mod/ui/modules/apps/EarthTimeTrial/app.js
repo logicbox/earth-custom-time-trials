@@ -259,12 +259,12 @@ angular.module('beamng.apps')
           cancel: function () { scope.confirmBox = null }
         }
       }
-      // A route as JSON: its fields in the route file's order (Lua's tables
-      // have none), lists that came as {} (Lua's empty tables) back to [], and
+      // A route as JSON: its fields in a set order (Lua's tables have none;
+      // format just before the route map), lists that came as {} (Lua's empty tables) back to [], and
       // lists of numbers (and the points, [lat, lon] pairs) kept on one line,
       // so a route map's points don't take a line each.
       var ORDER = {
-        route: ['format', 'name', 'type', 'createdAt', 'createdWith', 'estimatedDistance', 'checkpoints', 'trace', 'id', 'lastDriven'],
+        route: ['name', 'type', 'createdAt', 'createdWith', 'estimatedDistance', 'checkpoints', 'format', 'trace', 'id', 'lastDriven'],
         checkpoint: ['lat', 'lon', 'alt', 'needsAlt', 'heading', 'width'],
         trace: ['recordedAt', 'length', 'climb', 'descent', 'minAlt', 'maxAlt', 'points', 'heights', 'checkpoints'],
         createdWith: ['mod', 'game', 'earth']
