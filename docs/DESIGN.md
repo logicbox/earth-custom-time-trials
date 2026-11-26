@@ -806,6 +806,9 @@ never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's 
 lines between its checkpoints). The import folder holds exported routes to
 import from files.
 
+Files in either folder are read by name: any name ending `.json` (commas
+and the like are fine), but nothing that leads out of the folder.
+
 Default routes ship in the mod, as exported routes (JSON files) in
 `lua/ge/extensions/earthTimeTrial/routes/`: data, not code (the game loads
 only `.lua` files from the extensions folder), zipped in with the rest of

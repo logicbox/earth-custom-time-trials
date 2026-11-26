@@ -163,6 +163,7 @@ describe('routes', function()
     assert.equal('A', store.readImport('A route.json').name)
     local r, err = store.readImport('../routes/abcd0001.json')
     assert.is_nil(r); assert.equal('Not an import file', err)
+    assert.is_nil((store.readImport('..\\x.json'))); assert.is_nil((store.readImport('.hidden.json')))
     r, err = store.readImport('missing.json')
     assert.is_nil(r); assert.equal('missing.json is missing, or not valid JSON', err)
   end)
@@ -191,7 +192,8 @@ describe('routes', function()
     assert.is_false(store.userFolderExists())
     assert.equal(0, #store.listDefaults())   -- none shipped: nothing to do
     files[store.DEFAULTS_DIR .. 'Col de Turini.json'] = { format = 1, name = 'Col de Turini' }
-    assert.equal('Col de Turini.json', table.concat(store.listDefaults(), ','))
+    files[store.DEFAULTS_DIR .. 'Bridal Veil Descent, Colorado.json'] = { format = 1 }   -- any characters but folders
+    assert.equal('Bridal Veil Descent, Colorado.json,Col de Turini.json', table.concat(store.listDefaults(), ','))
     assert.equal('Col de Turini', store.readDefault('Col de Turini.json').name)
     store.saveRoute(route('abcd0001', 'A'))
     assert.is_true(store.userFolderExists())

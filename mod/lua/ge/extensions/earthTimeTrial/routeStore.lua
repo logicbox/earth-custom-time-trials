@@ -271,9 +271,14 @@ end
 -- decided: this folder for now.)
 M.IMPORT_DIR = M.ROOT .. 'import/'
 
--- A file name there that's safe to read: no folders, ending .json.
+-- A file name there that's safe to read: just a name (no folders, nothing
+-- leading out of the folder), ending .json. Any other characters will do
+-- ("Bridal Veil Descent, Colorado.json").
 local function cleanImportName(name)
-  if type(name) ~= 'string' or not name:match('^[%w _%-%.%(%)]+%.json$') or name:find('%.%.') then return nil end
+  if type(name) ~= 'string' or not name:match('%.json$') or name:find('[/\\:%c]') or name:find('%.%.')
+      or name:sub(1, 1) == '.' then
+    return nil
+  end
   return name
 end
 
