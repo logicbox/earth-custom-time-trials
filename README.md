@@ -24,8 +24,8 @@ carries on as normal.
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
 3. Start the game. Check the mod is enabled in the **Mod Manager**.
-4. Load BeamNG.Earth, open the **UI Apps** editor and add **Earth Time
-   Trial** (under Gameplay) to your layout.
+4. Load BeamNG.Earth, open the **UI Apps** editor and add **Time Trials for
+   BeamNG.Earth** to your layout.
 5. Optional: bind keys to **Time Trial: abort run** and **Time Trial:
    restart** under Options › Controls › Bindings › Gameplay.
 
