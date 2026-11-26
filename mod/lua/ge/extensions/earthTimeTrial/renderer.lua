@@ -219,8 +219,27 @@ function M.drawSession(session, carPos, showAfter, carDir, noLabels)
     local nextIdx = session:upcoming(1)[1]
     M.drawTurnSign(nextIdx and session:checkpointFrame(nextIdx), session:turnHint(carPos, carDir), carPos, carDir)
   end
-  local idx = session:upcoming(2)
   local n = #session.route.checkpoints
+  -- the route's page (approach): every checkpoint in range, as while making
+  -- a route, so the course can be seen before Start: the start as the next
+  -- one, the others in the route's colour, labelled as in a run (n/N,
+  -- FINISH) unless labels are off, a sprint's finish with its flag
+  if session.state == 'approach' then
+    for ci = 1, n do
+      local frame = session:checkpointFrame(ci)
+      local isFinish = session.route.type ~= 'circuit' and ci == n and ci ~= 1
+      local label
+      if not noLabels then
+        if ci == 1 then label = 'START'
+        elseif isFinish then label = 'FINISH'
+        else label = string.format('%d/%d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
+      end
+      M.drawCheckpoint(frame, ci == 1 and 'start' or 'recorded', label, carPos, nil, isFinish)
+      if isFinish then M.drawFinishFlag(frame, carPos, carDir, true) end
+    end
+    return
+  end
+  local idx = session:upcoming(2)
   for k, ci in ipairs(idx) do
     if k == 1 or showAfter then
       local style = (k == 1) and ((ci == 1 and session.state ~= 'running') and 'start' or 'next') or 'after'

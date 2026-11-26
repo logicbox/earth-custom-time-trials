@@ -271,7 +271,8 @@ at the car's height and counts at any height.
    section 6.7) and **Records** (the Route Record page, below). Near the
    start only **Records** shows, beside the first line. Then "Drive into the
    checkpoint, stop, then press Start.", or once there, "Press Start when
-   you're ready.".
+   you're ready.". In the world, every checkpoint of the route within range
+   is drawn meanwhile, so the course can be seen (section 6.5).
 
    Under these, in a screen, the route's map and height graph (section 6.9).
    The map: the route north up, fitted to the width, the start a green dot,
@@ -748,6 +749,11 @@ setting (off by default); while making a route the checkpoints placed are
 always labelled. The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start
 itself is no longer drawn.
+
+On the route's page (before Start), every checkpoint within 2 km is drawn,
+as while making a route, so the course can be seen before setting off: the
+start green, the others blue, labelled as in a run (START, `n/N`, FINISH)
+only with **Show Checkpoint Labels**, and a sprint's finish with its flag.
 
 **The finish of a sprint** is its column like any checkpoint (passed the
 same way, section 6.3), with a chequered flag inside it in place of the
