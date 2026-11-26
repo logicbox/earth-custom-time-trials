@@ -301,21 +301,29 @@ fainter one for the checkpoint after it (section 6.5).
    (an arrow up out of a tray) there instead. Each opens the standard
    dialog:
    - **Import Route**: "Paste an exported route's JSON to add it as a new
-     route.", a box the dialog's width (6 rows, small monospace) to paste it
-     in, under it a line in the danger red (#e0483f) saying why it couldn't be imported if it
-     couldn't, and **Import** (greyed out until something's pasted) and
-     **Cancel**.
+     route."; if there are files in the import folder (section 5.3), a list
+     ("Or load one from a file…") whose pick puts that file's JSON in the
+     box; a box the dialog's width (6 rows, small monospace) to paste it in;
+     under it, if it couldn't be imported, why, in the danger red (#e0483f);
+     and **Import** (greyed out until something's pasted) and **Cancel**.
+     **Import** parses the JSON in the app ("Not valid JSON: …" if it isn't)
+     and the extension checks the route (section 5.3: anything unknown,
+     missing or out of range is refused, naming the first such thing and
+     where, e.g. "Checkpoint 2: width must be a number from 3 to 60"); a
+     sound route is saved as a new route ("Route imported: <name>") and its
+     page opens.
    - **Export Route**: "Export this route as JSON, to keep a copy or share
      it. It can be pasted into Import on Create Route.", a tick box
      **Include the route map** (ticked; greyed out, with "This route has no
      route map yet.", for a route without one), and **Export** and
-     **Cancel**. **Export** shows the route's JSON in the same box (read
-     only, selected to copy) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
+     **Cancel**. **Export** shows the route as saved (not any
+     unsaved changes in the panel) as JSON in the same box (read only,
+     selected to copy; its fields in the route file's order, lists of
+     numbers and the map's points on one line each) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
      **Copied** for 2 s) and **Close**.
 
-   With a dialog open the panel is at least 290 px tall, so the tallest fits
-   on a short panel. (The import and export themselves are to come: for now
-   Import just closes, and Export shows a placeholder.) Under a
+   With a dialog open the panel is at least 350 px tall, so the tallest fits
+   on a short panel. Under a
    grey note: "The first checkpoint is the start. Add it from your vehicle,
    facing the desired direction of your route." Add checkpoints with either
    button:
@@ -646,6 +654,7 @@ the run's `state`).
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
 │    ├── trace          records the route map on a clean run     │
+│    ├── transfer       routes as JSON: export, check an import  │
 │    ├── settings       the player's settings (JSON)             │
 │    ├── turnHint       the turn after the next checkpoint       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
@@ -700,6 +709,7 @@ Stored under the user folder so they survive mod updates:
 <userfolder>/settings/earthTimeTrial/
   routes/<routeId>.json
   times/<routeId>.json
+  import/<name>.json        routes to import (Create Route's Import lists them)
 ```
 
 Route file:
@@ -768,6 +778,25 @@ Route file:
     worked out from `heights` when shown; `minAlt` and `maxAlt` are the
     smoothed altitude's lowest and highest.
 - `format` lets us migrate old files later.
+
+Exported route (Edit Route's Export; `transfer.lua`): the route file less
+what belongs to one game only (`id`, `lastDriven`), and without `trace`
+unless **Include the route map** was ticked. Import takes the same (a route
+file as it is too: its `id` and `lastDriven` are dropped) and checks it as
+strictly as it would be saved, refusing anything unknown, missing or out of
+range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; at
+least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
+90) and `lon` (-180 to 180), an `alt` (-9000 to 9000 m) or `needsAlt: true`
+(not both), and an optional `heading` (any number, wrapped into 0..360;
+0 if missing) and `width` (3 to 60 m; the default if missing);
+`createdWith` with only `mod`, `game` and `earth`, as text; and a `trace`
+with its required fields, 2 to 20,000 `[lat, lon]` points, 2 to 1,000
+heights, and no more checkpoint fractions (0 to 1) than there are
+checkpoints between its start and end. The route gets a new id, and its
+`estimatedDistance` is worked out again (the map's length, or the straight
+lines between its checkpoints). The import folder holds exported routes to
+import from files (where the routes shipped with the mod will go is to be
+decided).
 
 Times file:
 
@@ -1166,7 +1195,7 @@ earth-time-trial/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
-      turnHint.lua  roadSnap.lua  trace.lua
+      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
@@ -1180,6 +1209,7 @@ earth-time-trial/
     turnHint_spec.lua
     geo_spec.lua
     trace_spec.lua
+    transfer_spec.lua
   tools/
     build.py                            # zips mod/ into dist/
 ```

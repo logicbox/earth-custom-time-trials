@@ -3,6 +3,7 @@
 --
 --   settings/earthTimeTrial/routes/<routeId>.json
 --   settings/earthTimeTrial/times/<routeId>.json
+--   settings/earthTimeTrial/import/<name>.json  (routes to import: transfer.lua)
 --
 -- A route's map (trace.lua), once a clean run has recorded it, is kept in its
 -- route file, as `trace`.
@@ -230,6 +231,37 @@ function M.migrateTraces()
     end
   end
   return moved
+end
+
+-- Routes to import from files (exported routes, as JSON), listed in Create
+-- Route's Import. (Where the routes shipped with the mod will go is to be
+-- decided: this folder for now.)
+M.IMPORT_DIR = M.ROOT .. 'import/'
+
+-- A file name there that's safe to read: no folders, ending .json.
+local function cleanImportName(name)
+  if type(name) ~= 'string' or not name:match('^[%w _%-%.%(%)]+%.json$') or name:find('%.%.') then return nil end
+  return name
+end
+
+-- The import files' names, A to Z.
+function M.listImports()
+  local out = {}
+  for _, path in ipairs(io_().list(M.IMPORT_DIR)) do
+    local name = path:match('([^/]+)$')
+    if cleanImportName(name) then out[#out + 1] = name end
+  end
+  table.sort(out, function(a, b) return a:lower() < b:lower() end)
+  return out
+end
+
+-- An import file's content (a table, from its JSON), or nil and why not.
+function M.readImport(name)
+  name = cleanImportName(name)
+  if not name then return nil, 'Not an import file' end
+  local data = io_().read(M.IMPORT_DIR .. name)
+  if type(data) ~= 'table' then return nil, name .. ' is missing, or not valid JSON' end
+  return data
 end
 
 function M.loadTimes(id)

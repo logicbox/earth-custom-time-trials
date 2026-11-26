@@ -155,6 +155,18 @@ describe('routes', function()
     assert.is_nil(none.best); assert.is_nil(none.runs)
   end)
 
+  it('lists and reads the import folder\'s files, and nothing outside it', function()
+    files[store.IMPORT_DIR .. 'b route.json'] = { format = 1 }
+    files[store.IMPORT_DIR .. 'A route.json'] = { format = 1, name = 'A' }
+    files[store.IMPORT_DIR .. 'notes.txt'] = 'x'
+    assert.equal('A route.json,b route.json', table.concat(store.listImports(), ','))
+    assert.equal('A', store.readImport('A route.json').name)
+    local r, err = store.readImport('../routes/abcd0001.json')
+    assert.is_nil(r); assert.equal('Not an import file', err)
+    r, err = store.readImport('missing.json')
+    assert.is_nil(r); assert.equal('missing.json is missing, or not valid JSON', err)
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)

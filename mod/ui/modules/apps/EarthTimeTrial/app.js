@@ -215,29 +215,41 @@ angular.module('beamng.apps')
         return day + ' ' + hh + ':' + mm
       }
       // Create Route's Import and Edit Route's Export: their dialogs, kept here
-      // like the confirmations. (What they do comes later: for now Import just
-      // closes, and Export shows a placeholder to copy.)
+      // like the confirmations. The JSON is parsed and written here; the
+      // extension checks an imported route (transfer.lua) and makes the export.
       // (transfer.error: why an import failed, shown under the box)
-      scope.transfer = { text: '', withMap: false, done: false, error: null }
+      scope.transfer = { text: '', withMap: false, done: false, error: null, file: '' }
+      scope.importFiles = []
       scope.importRoute = function () {
-        scope.transfer = { text: '', withMap: false, done: false, error: null }
+        scope.transfer = { text: '', withMap: false, done: false, error: null, file: '' }
+        scope.importFiles = []
+        call('listImportFiles')   // the files there are to import, for its list
         scope.confirmBox = {
           kind: 'import', title: 'Import Route', okLabel: 'Import',
-          ok: function () { scope.confirmBox = null },   // TEMP: the import itself comes later
+          ok: function () {
+            var data
+            try { data = JSON.parse(scope.transfer.text) } catch (e) {
+              scope.transfer.error = 'Not valid JSON: ' + e.message
+              return
+            }
+            scope.transfer.error = null
+            call('importRoute', data)   // the answer: EarthTimeTrialImport
+          },
           cancel: function () { scope.confirmBox = null }
         }
       }
+      // a file picked from the list: its JSON into the box, to look at and import
+      scope.pickImportFile = function () {
+        if (scope.transfer.file) call('loadImportFile', scope.transfer.file)
+      }
       scope.exportRoute = function () {
-        scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false }
-        var box = {
+        scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false, error: null }
+        scope.confirmBox = {
           kind: 'export', title: 'Export Route', okLabel: 'Export',
           ok: function () {
+            var box = scope.confirmBox
             if (!scope.transfer.done) {
-              // TEMP: the route's JSON comes from the extension later
-              scope.transfer.text = '(The exported route\'s JSON will appear here' + (scope.transfer.withMap ? ', with its route map' : '') + '.)'
-              scope.transfer.done = true
-              box.okLabel = 'Copy'
-              box.cancelLabel = 'Close'
+              call('exportRoute', !!scope.transfer.withMap)   // the answer: EarthTimeTrialExport
             } else {
               copyText(scope.transfer.text)
               box.okLabel = 'Copied'
@@ -246,8 +258,67 @@ angular.module('beamng.apps')
           },
           cancel: function () { scope.confirmBox = null }
         }
-        scope.confirmBox = box
       }
+      // A route as JSON: its fields in the route file's order (Lua's tables
+      // have none), lists that came as {} (Lua's empty tables) back to [], and
+      // lists of numbers (and the points, [lat, lon] pairs) kept on one line,
+      // so a route map's points don't take a line each.
+      var ORDER = {
+        route: ['format', 'name', 'type', 'createdAt', 'createdWith', 'estimatedDistance', 'checkpoints', 'trace', 'id', 'lastDriven'],
+        checkpoint: ['lat', 'lon', 'alt', 'needsAlt', 'heading', 'width'],
+        trace: ['recordedAt', 'length', 'climb', 'descent', 'minAlt', 'maxAlt', 'points', 'heights', 'checkpoints'],
+        createdWith: ['mod', 'game', 'earth']
+      }
+      function ordered (o, keys) {
+        var out = {}
+        keys.forEach(function (k) { if (o[k] !== undefined && o[k] !== null) out[k] = o[k] })
+        Object.keys(o).forEach(function (k) { if (!(k in out) && o[k] !== undefined && o[k] !== null) out[k] = o[k] })
+        return out
+      }
+      function routeJson (d) {
+        if (!d || typeof d !== 'object') return JSON.stringify(d)
+        function list (v) { return Array.isArray(v) ? v : [] }
+        var r = ordered(d, ORDER.route)
+        r.checkpoints = list(r.checkpoints).map(function (c) { return ordered(c, ORDER.checkpoint) })
+        if (r.createdWith) r.createdWith = ordered(r.createdWith, ORDER.createdWith)
+        if (r.trace) {
+          r.trace = ordered(r.trace, ORDER.trace)
+          ;['points', 'heights', 'checkpoints'].forEach(function (k) { r.trace[k] = list(r.trace[k]) })
+        }
+        var flat = function (m) { return m.replace(/\s+/g, '') }
+        return JSON.stringify(r, null, 2)
+          .replace(/\[[-0-9.eE+,\s]*\]/g, flat)                 // [1, 2] and [] on one line
+          .replace(/\[\s*(\[[-0-9.eE+,]*\],?\s*)+\]/g, flat)   // and the points: [[lat,lon],...]
+      }
+      scope.$on('EarthTimeTrialExport', function (event, a) {
+        scope.$evalAsync(function () {
+          var box = scope.confirmBox
+          if (!box || box.kind !== 'export') return
+          if (!a || a.error) { scope.transfer.error = (a && a.error) || 'Could not export the route'; return }
+          scope.transfer.text = routeJson(a.data)
+          scope.transfer.done = true
+          box.okLabel = 'Copy'
+          box.cancelLabel = 'Close'
+        })
+      })
+      scope.$on('EarthTimeTrialImport', function (event, a) {
+        scope.$evalAsync(function () {
+          if (!scope.confirmBox || scope.confirmBox.kind !== 'import') return
+          if (a && a.ok) scope.confirmBox = null   // saved: its page opens
+          else scope.transfer.error = (a && a.error) || 'Could not import the route'
+        })
+      })
+      scope.$on('EarthTimeTrialImportFiles', function (event, a) {
+        scope.$evalAsync(function () { scope.importFiles = Array.isArray(a && a.files) ? a.files : [] })
+      })
+      scope.$on('EarthTimeTrialImportFile', function (event, a) {
+        scope.$evalAsync(function () {
+          if (!scope.confirmBox || scope.confirmBox.kind !== 'import' || !a || a.name !== scope.transfer.file) return
+          if (a.error) { scope.transfer.error = a.error; return }
+          scope.transfer.text = routeJson(a.data)
+          scope.transfer.error = null
+        })
+      })
       // to the clipboard: the game's UI (Chromium) may not offer the
       // clipboard API, so the old way (select it, copy) first
       function copyText (text) {

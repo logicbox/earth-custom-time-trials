@@ -4,7 +4,9 @@
 -- (ui/modules/apps/EarthTimeTrial) sends commands with
 -- bngApi.engineLua('extensions.earthTimeTrial.<command>(...)') and shows the
 -- state it gets back on the 'EarthTimeTrialState' and 'EarthTimeTrialRoutes'
--- guihooks events.
+-- guihooks events (and, for Import and Export, answers on
+-- 'EarthTimeTrialExport', 'EarthTimeTrialImport', 'EarthTimeTrialImportFiles'
+-- and 'EarthTimeTrialImportFile').
 --
 -- Fails safe: without BeamNG.Earth API 1.7+ it shows a message and stays idle.
 
@@ -18,6 +20,7 @@ local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local roadSnap = require('earthTimeTrial/roadSnap')
 local heights = require('earthTimeTrial/heights')
 local traceMod = require('earthTimeTrial/trace')
+local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local version = require('earthTimeTrial/version')
@@ -762,6 +765,54 @@ function M.saveRoute(name, circuit)
   pushRoutes()
   -- its page, as saved (a new route's too)
   M.loadRoute(route.id)
+end
+
+-- Import and export ------------------------------------------------------------
+
+local function answer(event, data)
+  if rawget(_G, 'guihooks') then guihooks.trigger(event, data) end
+end
+
+-- Edit Route's Export: the route as saved (not any unsaved changes), as JSON
+-- for the app to show (a table: the app encodes it). withMap: its route map
+-- too, if it has one.
+function M.exportRoute(withMap)
+  local ed = st.mode == 'recording' and st.recorder and st.recorder.editing
+  local route = ed and routeStore.loadRoute(ed.id)
+  if not route then return answer('EarthTimeTrialExport', { error = 'The route could not be loaded' }) end
+  answer('EarthTimeTrialExport', { data = transfer.toExport(route, withMap and true or false) })
+end
+
+-- Create Route's Import: a route (the table the app made of its JSON). If
+-- it's sound (transfer.validate) it's saved as a new route and its page
+-- opens; otherwise the app is told what's wrong.
+function M.importRoute(data)
+  local route, err = transfer.validate(data)
+  if not route then return answer('EarthTimeTrialImport', { error = err }) end
+  route.id = routeStore.newId()
+  route.createdAt = route.createdAt or routeStore.isoNow()
+  local ok, serr = routeStore.saveRoute(route)
+  if not ok then return answer('EarthTimeTrialImport', { error = 'Could not save: ' .. tostring(serr) }) end
+  logm('I', string.format('Route %s imported: %s (%d checkpoints%s)', route.id, route.name, #route.checkpoints,
+    route.trace and ', with its map' or ''))
+  answer('EarthTimeTrialImport', { ok = true })
+  notify('Route imported: ' .. route.name)
+  st.recorder = nil
+  st.mode = 'idle'
+  pushRoutes()
+  M.loadRoute(route.id)
+end
+
+-- The files in the import folder (routeStore.IMPORT_DIR), for Import's list.
+function M.listImportFiles()
+  local files = routeStore.listImports()
+  answer('EarthTimeTrialImportFiles', { files = #files > 0 and files or nil })
+end
+
+-- One of them, for Import's box (the player then presses Import).
+function M.loadImportFile(name)
+  local data, err = routeStore.readImport(name)
+  answer('EarthTimeTrialImportFile', { name = name, data = data, error = err })
 end
 
 -- Route list ------------------------------------------------------------------
