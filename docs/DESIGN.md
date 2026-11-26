@@ -1212,7 +1212,7 @@ Planned:
 ## 8. Project layout
 
 ```
-earth-time-trial/
+time-trials-for-beamng-earth/
   docs/DESIGN.md
   mod/                                  # zipped into earthTimeTrial.zip
     lua/ge/extensions/earthTimeTrial.lua
