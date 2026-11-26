@@ -326,7 +326,10 @@ carries on from where the car comes back, with a 5 s penalty added to the
 clock at once for each (`resetPenalty` in the session's defaults, in Lua).
 The penalty shows in red in the timer's place ("+5.00") for as long as a
 checkpoint's delta would (`DELTA_SHOW`), until the next checkpoint's delta
-replaces it. Checkpoints between where the car was and where it comes back
+replaces it. In the timing list, the split's (sprint) or sector's (circuit)
+row shows the penalties added while it was driven, in red after its label,
+in whole seconds ("+5", "+10" for two); they aren't stored or totalled
+anywhere else. Checkpoints between where the car was and where it comes back
 still have to be driven through. A reset during the countdown cancels.
 
 **TODO:** tell a reset that didn't repair the car (flipping it upright,

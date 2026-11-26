@@ -114,6 +114,8 @@ function Session:_resetRun()
   self.bestAt = {}        -- best lap time so far at each sector, over completed laps
   self.rows = {}          -- the HUD's rows, made as each checkpoint is passed
   self.resets = 0         -- vehicle resets this run
+  self.penaltyNow = 0     -- reset penalties (s) since the last checkpoint: its row's, once passed
+  self.penalties = {}     -- a sprint's penalties at each checkpoint (step k), where there were any
   self.jumpPending = nil  -- s left to wait for a reset after a jump
 end
 
@@ -320,7 +322,10 @@ function Session:_passCheckpoint(t)
   local k = self.step
   self.splits[k] = t
   self.lastSplit = t
-  if self.circuit then return self:_passSector(k, t) end
+  local penalty = self.penaltyNow > 0 and self.penaltyNow or nil
+  self.penaltyNow = 0
+  if self.circuit then return self:_passSector(k, t, penalty) end
+  self.penalties[k] = penalty
   local b = self.best and self.best.splits and self.best.splits[k]
   self.lastDelta = b and (t - b) or nil
   self.step = k + 1
@@ -330,8 +335,9 @@ end
 
 -- A circuit's checkpoint k passed at clock t. Its row: the sector's own time,
 -- the lap time so far, and the delta of that against the best lap time at the
--- same point in any earlier lap this run. Crossing the line ends the lap.
-function Session:_passSector(k, t)
+-- same point in any earlier lap this run, and the reset penalties in the
+-- sector (penalty, s; nil if none). Crossing the line ends the lap.
+function Session:_passSector(k, t, penalty)
   local n = (k - 1) % self.perLap + 1
   local lapTime = t - self.lapStart
   local best = self.bestAt[n]
@@ -342,6 +348,7 @@ function Session:_passSector(k, t)
     time = t - (self.splits[k - 1] or 0),
     lapTime = lapTime,
     delta = best and (lapTime - best) or nil,
+    penalty = penalty,
   }
   self.rows[#self.rows + 1] = row
   self.curLap[n] = lapTime
@@ -417,6 +424,7 @@ function Session:onReset()
   self.resets = self.resets + 1
   local penalty = self.opts.resetPenalty or 0
   self.clock = self.clock + penalty
+  self.penaltyNow = self.penaltyNow + penalty
   self:_emit('reset', { count = self.resets, penalty = penalty })
 end
 
@@ -504,7 +512,8 @@ function Session:progress()
 end
 
 -- One row per checkpoint passed so far, for the HUD's list. n / total
--- numbers it like progress().
+-- numbers it like progress(). Either kind has penalty: the reset penalties
+-- (s) added in its split or sector, if any (shown on the row only).
 -- Sprint: { lap = 1, n, total, time = the split (since GO), delta against
 --   the best run's split at the same checkpoint }.
 -- Circuit: { lap, n, total, time = the sector's own time, lapTime = the lap
@@ -522,6 +531,7 @@ function Session:passedRows()
     local t = self.splits[k]
     local row = { lap = 1, n = k, total = self.perLap, time = t }
     if best and best[k] then row.delta = t - best[k] end
+    row.penalty = self.penalties[k]
     rows[k] = row
   end
   return rows

@@ -333,6 +333,21 @@ describe('sprint', function()
     assert.equal(2, s:nextCheckpointIndex())   -- checkpoint 1 wasn't passed across the move
   end)
 
+  it('shows the penalties on the split they were added in', function()
+    local P = sessionMod.defaults.resetPenalty
+    begin(s, fake, 3.5)
+    drive(s, fake, { 0, 0 }, { 0, 50 }, 20)
+    s:onReset()
+    s:onReset()
+    s:update({ pos = fake.carPos(0, 50), speed = 0, dt = DT, dtReal = DT })
+    wait(s, fake, { 0, 50 }, 1)
+    drive(s, fake, { 0, 50 }, { 0, 210 }, 20)
+    assert.equal('finished', s.state)
+    local rows = s:snapshot().rows
+    assert.near(2 * P, rows[1].penalty, 1e-9)
+    assert.is_nil(rows[2].penalty)
+  end)
+
   it('adds the reset penalty to the clock', function()
     s = sessionMod.new(route, fake, { countdown = 3, resetPenalty = 5 })
     begin(s, fake, 3.5)
@@ -479,6 +494,21 @@ describe('circuit (hot lapping)', function()
     for _, e in ipairs(s:popEvents()) do if e.event == name then out[#out + 1] = e end end
     return out
   end
+
+  it('shows the penalties on the sector they were added in', function()
+    local P = sessionMod.defaults.resetPenalty
+    newCircuit()
+    drive(s, fake, LAP[1], LAP[2], 25)   -- past checkpoint 1
+    s:onReset()
+    s:update({ pos = fake.carPos(0, 200), speed = 0, dt = DT, dtReal = DT })
+    wait(s, fake, { 0, 200 }, 1)
+    for i = 2, #LAP - 1 do drive(s, fake, LAP[i], LAP[i + 1], 25) end
+    local rows = s:snapshot().rows
+    assert.equal(3, #rows)
+    assert.is_nil(rows[1].penalty)
+    assert.near(P, rows[2].penalty, 1e-9)
+    assert.is_nil(rows[3].penalty)
+  end)
 
   it('keeps lapping until Stop', function()
     newCircuit()

@@ -243,6 +243,7 @@
     .ett .ett-rows tr td.laprecord { color: #c387ff; }
     .ett .ett-rows tr td.ahead { color: #4cd964; }
     .ett .ett-rows tr td.behind { color: #ff5a4f; }
+    .ett .ett-rows td .pen { color: #ff5a4f; margin-left: 6px; }
     /* the Route Record page: the route's name, its best time large with an
        orange trophy, then every run in a screen, rows like the timing list
        filling the space left (and scrolling) */
@@ -776,7 +777,8 @@
             <td class="num" ng-class="{ ahead: totalDelta() < 0, behind: totalDelta() > 0 }">{{ fmtDelta(totalDelta()) }}</td>
           </tr>
           <tr ng-repeat="r in newestFirst(s.run.rows) track by $index">
-            <td>{{ rowLabel(r.lap, r.n, r.total, true) }}</td>
+            <!-- with the reset penalties added in that split or sector, red: +5 (whole seconds) -->
+            <td>{{ rowLabel(r.lap, r.n, r.total, true) }}<span class="pen" ng-if="r.penalty > 0">+{{ round(r.penalty) }}</span></td>
             <td class="num">{{ fmtTime(r.time) }}</td>
             <td class="num" ng-if="isCircuit()" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
             <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>

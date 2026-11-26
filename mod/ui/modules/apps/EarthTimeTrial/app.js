@@ -682,6 +682,7 @@ angular.module('beamng.apps')
         return shortTime(Math.round(Math.abs(t) * 1000), 1000, 3, t < 0)
       }
       scope.ceil = Math.ceil
+      scope.round = Math.round
 
       // "Checkpoint 1 / 3" for sprints ("Split 1 / 3" once passed: done), "L1
       // Sector 1/3" for circuits
