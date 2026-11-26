@@ -14,7 +14,7 @@ local M = {}
 
 M.FORMAT = 1
 M.ROOT = 'settings/earthTimeTrial/'
-M.HISTORY_CAP = 50
+M.RECORDS_SHOWN = 50   -- runs the Route Record page lists (the history keeps every one)
 
 local function gameBackend()
   return {
@@ -261,7 +261,6 @@ end
 
 local function addHistory(times, entry)
   table.insert(times.history, 1, entry)
-  while #times.history > M.HISTORY_CAP do table.remove(times.history) end
 end
 
 -- Pure: add a finished sprint to a times table.
@@ -326,8 +325,9 @@ end
 -- Pure: the Route Record page's figures from a times table. circuit: the
 -- route is a circuit (its times are laps). Returns
 --   best  the fastest of any car ({ time, name, date }), or nil
---   runs  every time in the history, newest first ({ time, name, date }), or
---         nil if there are none (sprints: run totals; circuits: laps)
+--   runs  the newest RECORDS_SHOWN times in the history, newest first
+--         ({ time, name, date }), or nil if there are none (sprints: run
+--         totals; circuits: laps)
 function M.recordsOf(times, circuit)
   local best
   local from = circuit and times.bestLap or times.best
@@ -343,6 +343,7 @@ function M.recordsOf(times, circuit)
   for _, h in ipairs(times.history or {}) do
     local t = circuit and h.lap or h.total
     if type(t) == 'number' then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
+    if #runs >= M.RECORDS_SHOWN then break end
   end
   return { best = best, runs = #runs > 0 and runs or nil }
 end

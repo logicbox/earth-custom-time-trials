@@ -236,11 +236,14 @@ describe('times', function()
     assert.equal('Bastion Sport GT (A)', t.history[1].name)
   end)
 
-  it('caps the history', function()
+  it('keeps every run, and lists the newest on the Route Record page', function()
     local t = store.loadTimes('aaaa0001')
-    for i = 1, store.HISTORY_CAP + 10 do store.applyRun(t, { vehicle = 'a', total = 100 - i, splits = {} }) end
-    assert.equal(store.HISTORY_CAP, #t.history)
-    assert.equal(100 - store.HISTORY_CAP - 10, t.history[1].total)
+    local n = store.RECORDS_SHOWN + 10
+    for i = 1, n do store.applyRun(t, { vehicle = 'a', total = 1000 - i, splits = {} }) end
+    assert.equal(n, #t.history)
+    local r = store.recordsOf(t, false)
+    assert.equal(store.RECORDS_SHOWN, #r.runs)
+    assert.equal(1000 - n, r.runs[1].time)   -- the newest
   end)
 
   it('records runs to disk', function()

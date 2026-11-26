@@ -109,6 +109,7 @@
     .ett .route-page button.record:hover { background: rgba(255, 255, 255, 0.08); }
     .ett .route-page button.record.floated { float: right; margin: 0 0 4px 8px; }
     .ett .route-map { margin-top: 0; clear: both; }
+    .ett .route-map.screen { padding: 6px 7px; }   /* (the route page's screen: more room for the map) */
     .ett .route-map svg { display: block; overflow: visible; }
     .ett .route-map .map { margin: 0 auto; }
     .ett .route-map .stats { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0 2px; }
@@ -594,7 +595,7 @@
         <span class="car" title="{{ s.records.best.name }}">{{ s.records.best.name }}</span>
       </div>
       <div class="rec-best none muted" ng-if="!s.records.best">No best time yet</div>
-      <!-- every time kept (the last 50), like the timing list -->
+      <!-- the newest times (the last 50), like the timing list -->
       <div class="screen rec-list">
         <div class="ett-rows">
           <table>

@@ -426,7 +426,9 @@ Until then it's drawn at the car's height and counts at any height.
 
    Under these, the route page shows the route's map and height graph
    (section 6.9; to be refined), set into the panel together like the
-   timer's screen (the same dark inset face, shading, rim, lip and glare). The map: the route drawn as a white line
+   timer's screen (the same dark inset face, shading, rim, lip and glare;
+   6 px inside it at the top and bottom and 7 px at the sides, for more
+   room for the map). The map: the route drawn as a white line
    with a dark edge, north up and fitted to the panel's width, the start a
    green dot, and on a circuit a thick white chevron, edged dark, midway
    along each sector, the way round (left out where a sector is under 40 px
@@ -535,9 +537,9 @@ route's name in bold; then large, an orange trophy (as tall as the digits,
 level with them),
 the best time and the car that set it (the fastest of any
 car: a sprint's best run, a circuit's lap record; "No best time yet"
-before there's one); then in a screen like the timer's every time kept
-(the run history, the last 50, newest first: a sprint's run totals, a
-circuit's laps), in rows like the timing list (every other one a light
+before there's one); then in a screen like the timer's the newest
+times (50 for now, `RECORDS_SHOWN`; the history keeps them all), newest first: a sprint's run totals, a
+circuit's laps, in rows like the timing list (every other one a light
 band): the time, the car (cut short with … if too long) and when, in
 local time ("26 Nov 16:05"; the year instead of the time if it's not this
 year), or "No runs yet.". It fills the space there is and scrolls. The
@@ -783,8 +785,7 @@ as a config has no config path: its times aren't recorded, and the app says
 so while approaching the start and at the finish. The car is read again at GO
 (and after a reset or a vehicle change), so a setup changed before Start
 counts. (Files from before used the model alone, e.g. `bastion`; those
-records are simply not found now.) History is capped (last 50 runs) so the
-file stays small.
+records are simply not found now.) History keeps every run.
 
 `best` is for sprints: the best run per car. `bestLap` is for circuits: the
 lap record per car. Circuits have no best total. Each hot lap is saved the
