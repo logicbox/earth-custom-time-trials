@@ -86,515 +86,269 @@ route on the GPS, `speedLimit()` and `weather()` for run conditions, and
 
 ## 4. Player experience
 
-Hover tooltips (an HTML `title`) don't show in the game's UI, so they're no
-help to the player: a long name cut short with … just stays cut short.
-
 Players only ever see the word "checkpoint" (the start and finish are
 checkpoints too). That a checkpoint is a cylinder is an implementation
 detail (section 6.3) and never appears in the UI.
 
 Everything inside the mod (route files, the Lua code, this document) uses
-metres. Distances shown to the player follow the game's own **Unit system →
-Length** setting: the UI app formats them with the game's global `UiUnits`
-(`UiUnits.buildString('length', metres, decimals)`, as the stock apps do), so
-metric players see m and km and imperial players ft and mi. The app never
-hardcodes metric or imperial, and has no units setting of its own. If
-`UiUnits` isn't there, it falls back to metric.
+metres. Distances shown to the player follow the game's **Unit system →
+Length** setting, formatted with the game's `UiUnits` as the stock apps do
+(metric if it's missing); the app has no units setting of its own.
+
+Hover tooltips don't show in the game's UI, so a long name cut short with …
+just stays cut short.
+
+The app's look in brief: dark panels, orange action buttons, and an inset
+"screen" style (a darker recessed face with a faint glare) for the timer,
+route list items, the route map and the forms.
 
 ### 4.1 HUD
 
-A UI app with:
+**Layout and sizes.** The app's default box (`app.json`) is 356 x 500 px: a
+320 px panel and a 36 px nav bar. Every panel is at least 139 px tall (a
+folded running route), grows with what it shows up to 600 px or the app's
+box, and beyond that its middle scrolls while the footer stays put. With a
+dialog open the panel is at least 350 px tall. Dialogs are 260 px wide.
+Panel titles are in italic Open Sans Extrabold after two slanted orange
+stripes.
 
-- the main time, large and right aligned (tenths only, cut off rather than
-  rounded, to keep the updates light; the list below shows milliseconds): for
-  a sprint the time since GO, for a circuit the current lap's time. It's in
-  the game's own seven-segment font, Digital, like a stopwatch, spaced out a
-  little and as big as still fits a 10-hour time (602:05.9) on one line at
-  the app's default width (68 px). Its colon and point are drawn as small
-  squares (inline SVG), slanted like the font's segments (Digital's own
-  colon is a bar and its point cramped). It sits in a box made to look a
-  little like a screen, subtly: a darker face set into the panel (inset:
-  shaded inside along the top and left; outside, a dark rim along the top
-  and a faint light lip along the bottom; corners rounded 6 px) and a faint diagonal glare across
-  its upper part, as if it reflected the light (a white gradient at about
-  4-9% opacity over the digits). The box is no taller than the digits'
-  line, so the folded panel keeps its 139 px
-- times are shown short, with no leading zeros except one before the point
-  under a second: 1:10.343, 1:05.300, 12.345, 1.233, 0.999 (the big timer the
-  same in tenths: 1:10.3, 1.2, 0.9); time columns are right aligned with
-  even-width digits
-- `Checkpoint n / N` (sprints) or `Ll Sector n/N` (circuits, e.g. `L2 Sector 1/3`): the
-  number of the checkpoint being driven towards, matching its in-world label.
-  A sprint with a start, one checkpoint and a finish shows 1/2 from GO, then
-  2/2 on the way to the finish. A circuit numbers the stretches of each lap,
-  the run back to the start/finish line being the last: start/finish, 1, 2
-  shows Sector 1/3, 2/3, 3/3, then 1/3 again on the next lap
-- a running list, newest at the top: a row for the checkpoint being driven
-  towards with the distance to it, then a row for each checkpoint passed,
-  newest first. Sprints: "Checkpoint 1 / 3" for the one being driven
-  towards and "Split 1 / 3" once it's passed,
-  the split (time since GO) and the delta on your best run at that checkpoint.
-  Circuits: "L2 Sector 1/3", that sector's own time, the lap time so far,
-  and the delta of that against the best lap time at the same point in any
-  earlier lap this run (none in the first lap; on the last sector it's the
-  lap time against the best earlier lap). On each lap's last sector row the
-  lap time so far is the completed lap's time (nothing in the list is bold);
-  the fastest lap
-  so far this run is green there, or purple if it beats the lap record as it
-  stood when the run began (a first ever record too). The list is drawn as a
-  table: every other row a light band, starting clear (the first row, the
-  checkpoint being driven towards or the total, has none), exactly six rows tall (filled out with empty rows when there are fewer,
-  so no row is ever cut off), scrolling back to earlier times; a new row
-  keeps the top in view, unless the player has scrolled down, when the rows
-  they're looking at stay put
-- a loaded route's panel is folded by default: just the timer (and before
-  Start, the hint), at the panels' shared minimum height. From Start (the
-  countdown, so it can be opened before GO), while running and finished, a
-  double chevron button at the bottom left opens it to the detailed timing
-  (the checkpoint / sector rows, or the result) at the usual height, and
-  folds it again (the chevron points down to open, up to fold). Each run
-  starts as the player last left it with that button (folded the first
-  time), and it opens by itself at the finish, so the result shows, without
-  that counting as the player's choice. Which it is is kept in the
-  extension, so it stays put when the game recreates the app, and the
-  player's choice is saved in the settings file (`timesOpen`), so it lasts
-  between play sessions. The timer sits
-  in a box of its own, evenly spaced between the title and what follows
-- from Start (the countdown included, so its map can be opened or closed
-  before GO) and while running, a compass in a tab hanging under the panel's outer edge
-  (its right when the app is on the right of the screen, its left when it's
-  on the left), set in 8 px from it as the nav bar is from the panel's top,
-  in a dark grey (#222; it lightens on hover) with a 2 px edge in the panel's own dark, no top edge, so it moves down
-  when the panel opens: a
-  strip as tall as the nav bar is wide (36 px) with an arrow pointing at the
-  next checkpoint from where the car points, then the distance to it.
-  Clicking the tab opens the course map (clicking again closes it; open or
-  closed is kept in the extension and saved in the settings file,
-  `mapOpen`, so it lasts between play sessions): a drawer in the
-  tab's grey and dark edge under the panel, set in 8 px from both its sides
-  (where the tab was), rounded at the bottom, with the tab now hanging under
-  the drawer, set in 8 px from its outer edge (the same margin again) and 2
-  px up over the drawer's bottom edge, so the two read as one. Inside its
-  7 px padding the map sits in an inset screen, like the timer's: slightly
-  darker, rounded 6 px, with a 1 px inset edge and inner shadows. It holds the
-  route page's map, scale bar included, without the height graph (section 4.3),
-  drawn to fit the drawer's own width and height (measured as it opens and
-  every second, as the app's box can be resized), so a long or tall route
-  uses the room there is: the recorded
-  route, or until a clean run records one, the checkpoints' markers joined
-  by a faint dashed line (white, 90% transparent; and back to the start for
-  a circuit); and the car on it, a
-  yellow arrow the way it points, updated with the HUD (driven off the
-  map, it's held 10 px inside the map's edge on the side the car is, still
-  pointing its way). The extension sends
-  the map and the car's place on it only while the map's open. With the map
-  open the panel keeps its size, so the times still open, and the map moves
-  down with it, always inside the app's box. The box is 500 px high by
-  default (app.json), room for the open times, the map and the tab; if the
-  player makes it shorter, the map shrinks (keeping its shape) to fit, the
-  tab staying whole
-- while running, the footer shows in white, between its buttons, where the
-  car is on the route: "Split n/N" (a sprint) or "Ll Sector n/N" (a
-  circuit, its lap first: "L2 Sector 1/3"), the split or sector being
-  driven. For as long as a checkpoint's delta shows (below), the time just
-  done takes its place: the split since GO (a sprint) or the sector's own
-  time (a circuit), to the millisecond, green when the delta is ahead, red
-  behind, white with nothing to compare against
-- the loaded route's name, top left, stays on one line, cut short with … if
-  it's too long for the space beside its type
-- for 3 s (real time, `DELTA_SHOW`) after each checkpoint (the finish and a
-  circuit's line included), its delta on the best takes the timer's place,
-  in the same font: signed to the millisecond (+0.210, -0.400; over 99 s to
-  the hundredth, cut off, so it fits: +123.45), green ahead,
-  red behind, the signs drawn as slanted bars like the colon. A sprint's
-  delta is on the best run, a circuit's on the best earlier lap this run at
-  the same point; with nothing to compare against (a first run, a first
-  lap) the timer stays
-- **Abort** while running a sprint; **Stop** while hot lapping a circuit
-- a nav bar, always there, beside the panel: on the side facing the middle
-  of the screen (to the panel's left when the app is on the right half of
-  the screen, to its right when it's on the left; checked as the app loads
-  and every second after, so it follows the app when it's moved), 36 px
-  wide, its top 8 px below the panel's, touching the panel and rounded only
-  on its outer side, with no outline. Its buttons are stacked edge to edge,
-  each 36 x 31 px with no border (the open one brighter grey), each a
-  little recessed (a soft inner shade along the edge that meets the panel), so the four
-  of them (124 px) end about as far above the bottom of a folded running
-  route's panel as the bar starts below its top: a
-  house (Home: section 4.4; its tooltip has the add-on's name and version), **+** (a new route, section 4.2), a list (the route list) and
-  a gear (the settings, section 7), with no padding round them. They work like tabs: pressing one opens it in the panel in place of
-  whichever was open and shows it brighter grey; one is always open
-  (pressing the open one does nothing), Home when none of the others is,
-  as when the app first loads. With a route loaded none is open and the
-  panel shows the route; pressing one closes the route and opens it. Only
-  once a run is started (the countdown and the run itself), and while
-  BeamNG.Earth isn't there yet (the waiting message, as tall as every other
-  panel), are the buttons dimmed and disabled. Cancel in a panel
-  goes to Home; saving a new route, or closing a loaded one, shows the route
-  list. Which tab is open is kept in the extension, so it survives the game
-  recreating the app. (Leaving a route being made or unsaved settings by
-  switching tabs drops them, for now.) The app's default box (`app.json`) is
-  356 x 500 px: the 320 px panel and the nav bar, tall enough for the opened
-  timing with the course map under it
-- the panel grows with what it shows: every panel at least as tall as a
-  folded running route (139 px; a running route opened to its timing is as
-  tall as its six-row table makes it), at most 600 px and never taller than the app's box (500
-  px by default, set in `app.json`; resize it in the game's UI editor for
-  more room). Beyond that its middle scrolls, with a slim pale scrollbar,
-  and its footer buttons stay at the bottom
-- each panel's title (Routes, Settings, Create Route, Edit Route, a
-  dialog's) in italic Open Sans Extrabold, 16 px, after two slanted orange
-  stripes, like a racing livery
-- buttons in a footer that stays at the bottom of the app however it's sized:
-  the orange actions (Start, Restart, Save) on the left; **Close** (with a
-  ×; it closes the route), Cancel,
-  Abort and a circuit's orange Stop on the right, and on the route's page
-  **Edit** (a plain button with a pencil; section 4.2) before Close. Close
-  isn't shown from Start
-  until the run ends (the countdown included): Abort (a sprint) or Stop (a
-  circuit) ends it first. The footer is 28.5 px: the buttons with 4.5 px
-  above them, and no line over it
-- the route list (the list tab), in the order its sort menu picks: a pill
-  floated top right, opposite the "Routes" title (white text, the panel's
-  grey, a light grey border; shown with two routes or more), with the order
-  and a caret, up for ascending and down for descending. Clicking it lists
-  the other orders under it; clicking one sorts by it, ascending, and
-  clicking the pill again while open reverses the order. Any other click in
-  the app closes the list, as do 5 s with the mouse away from it (it stays
-  open while the mouse is over the pill or the list). The
-  orders, ascending first:
-  - **Nearest** (the default): distance from the car to the route's start,
-    nearest first
-  - **Distance**: the route's length (`estimatedDistance`), shortest first
-  - **Last Driven**: `lastDriven`, most recent first
-  - **Name**: A to Z, ignoring case
-  - **Type**: circuits, then sprints; by name within each
+**Nav bar.** Beside the panel, on the side facing the middle of the screen
+(it follows the app if it's moved): Home (section 4.4), **+** (a new route,
+4.2), the route list, and Settings (7), as tabs. One is always open, Home
+by default; with a route loaded none is, and pressing one closes the
+route. The buttons are disabled only once a run is started (the countdown
+and the run) and while BeamNG.Earth isn't there yet. Cancel in a panel goes
+to Home; saving a new route or closing a loaded one shows the route list.
+The open tab is kept in the extension, so it survives the game recreating
+the app. (Switching tabs drops a route being made or unsaved settings.)
 
-  Routes with nothing to sort by (no car position, no `estimatedDistance`,
-  never driven) go last either way; ties go by name, A to Z. The extension keeps
-  the order and sorts the list (`routeStore.sortList`), so it lasts while the
-  game runs; it's Nearest again when the game starts.
+**Footer.** Orange actions (Start, Restart, Save) on the left; Close (it
+closes the route), Cancel, Abort and a circuit's Stop on the right, with
+Edit before Close on the route's page. Close isn't shown from Start until
+the run ends: Abort (a sprint) or Stop (a circuit) ends it first.
 
-  Each route is a little screen set into the panel like the timer's (the
-  same dark inset face, shading, rim, lip and glare, without a time), the
-  whole of it to click; on hover it lightens a little and a small white
-  sports car in profile, heading right, shows on the right.
-  In it: a small icon in a rounded square for its type (a sprint: a dotted
-  road from a start dot to a chequered flag; a circuit: a loop with a
-  chequered start line), its name in bold (cut short with … if too long),
-  under it in grey its length and checkpoints ("14.6km · 3 checkpoints", or
-  "9.1km · 4 sectors" for a circuit, a lap's sectors counting the run back to
-  the line as the HUD does; "–" for the length of a route saved before
-  `estimatedDistance`), and on the right in grey how far away its start is.
-  Clicking a route loads it, opening its page (section 4.3), where it can
-  be edited. (Deleting a route isn't in the app for now; its dialog, "Delete
-  <name>?" with a red **Delete**, warning that its times, splits, run history
-  and route map go too, is kept for when it comes back.)
+**The timer.** Large and right aligned in the game's seven-segment font,
+as big as fits a 10-hour time (602:05.9) at the default width: for a sprint
+the time since GO, for a circuit the current lap's. Tenths only, cut off
+rather than rounded (the list shows milliseconds). Times are short, with no
+leading zeros except one before the point under a second (1:10.343,
+12.345, 0.999). For 3 s (real time, `DELTA_SHOW`) after each checkpoint its
+delta on the best takes the timer's place, green ahead, red behind (a
+sprint against the best run, a circuit against the best earlier lap this
+run at the same point; with nothing to compare against the timer stays).
+
+**Folding.** A loaded route's panel is folded by default: just the timer
+(and before Start, the hint). From Start, while running and finished, a
+button opens it to the timing list and folds it again. Each run starts as
+the player last left it; it opens by itself at the finish without that
+counting as their choice. The choice is saved in the settings file
+(`timesOpen`).
+
+**The timing list.** Newest at the top, exactly six rows tall (empty rows
+fill it out), scrolling back to earlier times: a row for the checkpoint
+being driven towards with the distance to it, then a row per checkpoint
+passed. Sprints: "Checkpoint 1 / 3", then "Split 1 / 3" once passed, with
+the split (time since GO) and the delta on your best run there. Circuits:
+"L2 Sector 1/3", the sector's own time, the lap time so far, and its delta
+on the best earlier lap this run at the same point; on a lap's last sector
+the completed lap's time, green if it's this run's fastest, purple if it
+beats the lap record as it stood when the run began. The number matches
+the checkpoint's in-world label: a start, one checkpoint and a finish show
+1/2 then 2/2; a circuit's last sector is the run back to the line. While
+running, the footer's middle shows the split or sector being driven ("Split
+n/N", "L2 Sector 1/3"), or for as long as a delta shows, the time just done.
+
+**The compass and course map.** From Start, a tab hangs under the panel's
+outer edge with an arrow to the next checkpoint and the distance to it.
+Clicking it opens the course map in a drawer between the panel and the
+tab: the route page's map (section 4.3) without the height graph, fitted to
+the drawer, with the car on it as an arrow (kept just inside the edge if
+the car drives off the map). Until a clean run records the route's map, it
+shows the checkpoints joined by a faint dashed line. Open or closed is
+saved in the settings file (`mapOpen`). The panel keeps its size, so the
+times still open; if the app's box is made shorter the map shrinks to fit.
+
+**The route list** (the list tab), sorted by a pill top right (shown with
+two routes or more): click to list the other orders, pick one to sort by it
+ascending, click the pill again to reverse; it closes on any other click or
+after 5 s with the mouse away. The orders, ascending first:
+- **Nearest** (the default): the start's distance from the car
+- **Distance**: the route's length (`estimatedDistance`), shortest first
+- **Last Driven**: `lastDriven`, most recent first
+- **Name**: A to Z, ignoring case
+- **Type**: circuits, then sprints; by name within each
+
+Routes with nothing to sort by go last either way; ties go by name. The
+extension sorts the list (`routeStore.sortList`) and keeps the order while
+the game runs (Nearest again on a new start). Each route shows its type,
+its name, its length and checkpoint count ("14.6km · 3 checkpoints", or
+"9.1km · 4 sectors" for a circuit; "–" without `estimatedDistance`) and how
+far away its start is. Clicking it opens its page (section 4.3). (Deleting
+a route isn't in the app for now; its confirmation dialog is kept for when
+it comes back.)
 
 In-world: the next checkpoint drawn as a tall translucent column, plus a
 fainter one for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
-1. Press the **+** in the app's nav bar.
-2. The app's panel, **Create Route**, holds the route creation UI. Top
-   right, opposite the title, an **Import** pill (an arrow down into a tray),
-   like the route list's sort pill; **Edit Route** has an **Export** pill
-   (an arrow up out of a tray) there instead. Each opens the standard
-   dialog:
-   - **Import Route**: "Paste an exported route's JSON to add it as a new
-     route."; if there are files in the import folder (section 5.3), a list
-     ("Or load one from a file…") whose pick puts that file's JSON in the
-     box; a box the dialog's width (6 rows, small monospace) to paste it in;
-     under it, if it couldn't be imported, why, in the danger red (#e0483f);
-     and **Import** (greyed out until something's pasted) and **Cancel**.
-     **Import** parses the JSON in the app ("Not valid JSON: …" if it isn't)
-     and the extension checks the route (section 5.3: anything unknown,
-     missing or out of range is refused, naming the first such thing and
-     where, e.g. "Checkpoint 2: width must be a number from 3 to 60"); a
-     sound route is saved as a new route ("Route imported: <name>") and its
-     page opens.
-   - **Export Route**: "Export this route as JSON, to keep a copy or share
-     it. It can be pasted into Import on Create Route.", a tick box
-     **Include the route map** (ticked; greyed out, with "This route has no
-     route map yet.", for a route without one), and **Export** and
-     **Cancel**. **Export** shows the route as saved (not any
-     unsaved changes in the panel) as JSON in the same box (read only,
-     selected to copy; its fields in a set order: name, type, cpType, createdAt,
-     createdWith, estimatedDistance, checkpoints, format, then the map; lists of
-     numbers and the map's points on one line each) under "Copy this JSON to keep or share it.", with **Copy** (it copies it to the clipboard and says
-     **Copied** for 2 s) and **Close**.
+1. Press **+** in the nav bar to open **Create Route**. A note says the
+   first checkpoint is the start, added from your vehicle facing the way
+   the route goes.
+2. Add checkpoints with **Add from car** (the car's position and heading)
+   or **Add from GPS** (the destination set on BeamNG.Earth's world map, so
+   checkpoints can be placed without driving there; greyed out until a new
+   destination is set). The start can only be added from the car, because
+   its heading is the way the car faces after **Teleport**. Later
+   checkpoints store a heading too, unused (0 for GPS ones).
 
-   With a dialog open the panel is at least 350 px tall, so the tallest fits
-   on a short panel. Under a
-   grey note: "The first checkpoint is the start. Add it from your vehicle,
-   facing the desired direction of your route." Add checkpoints with either
-   button:
-   - **Add from car** (a car icon): a checkpoint at the car's current
-     position, with the car's heading.
-   - **Add from GPS** (a GPS icon): a checkpoint at the GPS position
-     currently set on the BeamNG.Earth world map (M key), so checkpoints can
-     be placed without driving there. It's greyed out until a destination is
-     set, and again after adding it, until a new one is set (or that
-     checkpoint is removed); the extension tells the app when that changes.
+   The checkpoints are listed with their name (**Start**, **CP n**), their
+   position, roughly how far along the route they are (straight lines,
+   "~1.5km"), a "no height yet" icon on a GPS checkpoint still waiting for
+   its altitude, an edit button, and a remove button (after a confirmation;
+   later ones are renumbered; the start only once it's the only one). On a
+   circuit the list ends with a faded **Lap** row back to the start. Only
+   the list scrolls; it shows a new checkpoint as it's added. Once a GPS
+   checkpoint is added, a warning says GPS routes need a test drive for
+   their terrain height.
 
-   The first checkpoint is the start. It can only be added from the car (the
-   **Add from GPS** button stays disabled until there is one), because its
-   heading, the car's, is the way the car faces after **Teleport**.
-   Checkpoints added from the car later store the car's heading too, but it
-   isn't used or shown; GPS checkpoints get 0. Each heading saved is logged to
-   `beamng.log`.
+   The footer's middle shows "Distance: ~4.2km" (to the last checkpoint, or
+   round the lap for a circuit; hidden with no checkpoints), saved as
+   `estimatedDistance`. Editing a route with a recorded map, while its
+   checkpoints and type are as saved, it shows the map's measured length
+   instead, with no ~.
 
-   The checkpoints so far are listed, each in its own light lozenge: its name
-   (**Start**, then **CP n**),
-   its position, roughly how far along the route it is (the straight lines
-   from the start through each checkpoint added up, shown like ~1.5km:
-   always in km or mi to 0.1 by the player's units),
-   an icon for "No height yet" (an up-down arrow over a dashed
-   line) on a GPS checkpoint still waiting for its altitude, a pencil to
-   edit it, and a small red **×** that removes it once confirmed in the
-   standard dialog ("Remove Checkpoint n?", or the start, with "Later
-   checkpoints are renumbered." unless it's the last, and a red
-   **Remove**); the ones after it are renumbered.
-   The footer's centre shows the total in white between **Save** and
-   **Cancel**, "Distance: ~4.2km" (to the last checkpoint, or for a
-   circuit round the lap and back to the start; 0.0km with only the start;
-   hidden until there's a checkpoint).
-   It's saved with the route as `estimatedDistance`, for sorting routes later.
-   Editing a route with a recorded map, while its checkpoints and type are
-   as saved, it shows the length the map measured instead, with no ~
-   ("Distance: 14.9km"); moving, adding or removing a checkpoint, or
-   changing sprint / circuit, puts the ~ estimate back.
+   A checkpoint's name opens a dialog to **Warp** the car there
+   (BeamNG.Earth's teleport, then turned to its heading). Its edit button
+   opens a dialog with its position (typed, or from the car or the GPS) and
+   an **Advanced** section with its **Altitude** (empty: measured when the
+   car comes near), **Heading** and **Width** (3 to 60 m). A typed or GPS
+   position has no altitude yet; the start can't be moved to the GPS. The
+   dialog's draft is kept in the extension, so it survives the game
+   recreating the app.
+3. Name the route and press **Save**: it's saved and its page opens.
+   - By default it's a sprint, and the last checkpoint is the finish.
+   - **Make a circuit** makes the start the finish line too. A circuit is
+     hot lapped until you press **Stop** (no lap count), and needs at least
+     three checkpoints (`recorder.CIRCUIT_MIN`); removing one below that
+     makes it a sprint again.
 
-   Each checkpoint's name is a link: it opens the standard dialog, "Warp
-   the car to Checkpoint n?" (or the start) with its position, and **Warp**
-   teleports the car there with BeamNG.Earth's own teleport (the route being
-   made is kept) and, once the world is ready, turns it to the checkpoint's
-   heading where it stands (not for a GPS point, which has none, unless one
-   was typed in); or **Cancel**.
+**Import and Export.** Create Route has an **Import** pill top right, Edit
+Route an **Export** pill.
+- **Import Route**: paste a route's JSON, or pick a file from the import
+  folder (section 5.3) to fill the box, then **Import**. The app parses the
+  JSON ("Not valid JSON: …") and the extension checks the route strictly
+  (section 5.3), naming the first problem in red ("Checkpoint 2: width must
+  be a number from 3 to 60"). A sound route is saved as a new route and its
+  page opens.
+- **Export Route**: **Include the route map** (if it has one), then
+  **Export** shows the saved route's JSON (not unsaved changes), compact and
+  in a set order, with **Copy** to put it on the clipboard.
 
-   The pencil opens a small dialog in the middle of the panel, over a heavy
-   dark backdrop: a field with the checkpoint's position (latitude,
-   longitude in degrees) to type in, with a car and a GPS button beside it
-   (icons only) to move it to the car or the GPS destination as when adding,
-   and **Update** and **Cancel**. A typed or GPS position has no altitude yet (measured when
-   the car comes near) and the start keeps its heading; from the car it
-   takes the car's height and heading. The start can't be moved to the GPS,
-   which has no heading. A position that isn't one says so, and Update waits
-   for a good one. An **Advanced** section, folded away until its name is
-   clicked (a chevron points right when folded, down when open), has the
-   checkpoint's **Altitude** (in the player's units, m or ft; empty for none
-   yet, measured when the car comes near), **Heading** (degrees from north,
-   wrapped into 0..360; a heading typed here is used even for a typed or GPS
-   position, the start's too) and **Width** (its diameter, in the player's
-   units, 3 to 60 m; moving the checkpoint keeps it). The draft is kept in the
-   extension, so it survives the game recreating the app. The dialog is generic (a title, a body by kind,
-   an OK and a Cancel), and every dialog is 260 px wide (less if the panel
-   is narrower). On a circuit the list ends with a **Lap** row:
-   the start again, with the distance round the whole lap, and no ×,
-   faded so it doesn't look like a checkpoint the player added. Only the
-   list scrolls (the intro, the add buttons, the name and the circuit box
-   stay in view), and when a checkpoint is added it scrolls to the end, so
-   the new one shows; opened to edit a route, it starts at the top. A gap
-   (8 px) separates it from the name field and **Make a circuit** below,
-   which are set into the panel together like the timer's screen (the same
-   dark inset face, shading, rim, lip and glare). The start can only be removed once it's the
-   only one, since the next checkpoint would become a start without a
-   heading. Once a checkpoint has been added from the GPS, a yellow line
-   under the intro says "GPS routes need test driving to get terrain
-   height".
-3. Name the route and press **Save**: it's saved and its page opens
-   (section 4.3).
-   - By default the route is a sprint, and the last checkpoint is the finish.
-   - Tick **Make a circuit** and the start doubles as the finish line. A
-     circuit is for hot lapping: there's no lap count; you lap until you
-     press **Stop**. A circuit needs at least three checkpoints, the start
-     included (`recorder.CIRCUIT_MIN`): until then the box is disabled, and
-     removing a checkpoint below that makes the route a sprint again.
+**Editing a route**: **Edit** on the route's page opens the same panel as
+**Edit Route**, with a warning that changing checkpoints clears the route's
+times and map when saved. **Save** writes it back under its own id and
+opens its page. If the course changed (checkpoint positions or widths, how
+many, the start's heading, or sprint / circuit; not altitudes or the name),
+its times and route map are deleted and the message says so; otherwise both
+are kept. Nothing is written until **Save**; **Cancel** goes back to the
+route's page.
 
-**Editing a route**: **Edit** on the route's page (section 4.3; it closes
-the route first) opens the same panel,
-titled **Edit Route**, with the route's checkpoints, name and type, and the
-same buttons and rules, except that its first line is a yellow warning:
-changing checkpoints clears the route's times, splits, history and route map
-when it's saved. **Save** writes it back under its own id and opens the
-route's page again, as saved.
-If its course changed (the checkpoints' positions or widths, how many there
-are, the start's heading, or sprint / circuit; not altitudes or the name),
-its times file (bests, splits, run history) and its route map (section 6.9)
-are deleted, and the message says so; otherwise both are kept, and the
-length the map measured stays its `estimatedDistance`. Edits to a checkpoint (its dialog's
-Update) change only the route being edited: nothing is written until
-**Save**; **Cancel** goes back to the route's page (where Edit was pressed),
-and the list button to the list, without changing it. While editing, the list button shows as
-the open tab.
-
-Each checkpoint is 8 m wide (its diameter), a little over two 12 ft US road
-lanes. The width is stored per checkpoint; it can be changed in a
-checkpoint's edit dialog (Advanced).
-
-Checkpoints have no direction: they count from whichever way the car arrives.
-
-A GPS point (`api.gps()`) only has a latitude and longitude, and its terrain
-usually hasn't streamed in when it's added, so a checkpoint added from the GPS
-starts with no altitude and gets one when the car comes near (section 6.6).
-Until then it's drawn at the car's height and counts at any height.
+Each checkpoint is 8 m wide by default (a little over two US lanes), stored
+per checkpoint. Checkpoints have no direction: they count from whichever
+way the car arrives. A GPS point has only a latitude and longitude, and its
+terrain usually isn't loaded yet, so a checkpoint added from the GPS gets
+its altitude when the car comes near (section 6.6); until then it's drawn
+at the car's height and counts at any height.
 
 ### 4.3 Running a route
 
-1. Open the app, pick a route from the list (nearest first unless sorted otherwise).
-2. The route's page. Its lines are spaced as paragraphs. If you're far from the
-   start, it says how far and in which direction ("Start is 2.4 km NE"),
-   then a row of orange action buttons with icons: **Navigate to start** (a
-   navigation arrow; sets the BeamNG.Earth GPS) and **Teleport** (a dropped pin;
-   BeamNG.Earth's own teleport), sharing the row's width. After a teleport the car is turned to the
-   start's heading and set down just behind the start line (section 6.7).
-   At the end of the row a button, clear with a grey edge, with a white
-   trophy, **Records**: it opens the Route Record page (at the end of this section). Near the start, with no
-   row, it's floated right of the first line instead.
-   Then "Drive into the checkpoint, stop, then press Start." in grey, or
-   once you're there, "Press Start when you're ready.".
+1. Pick a route from the list.
+2. **The route's page.** If you're far from the start, how far and which
+   way ("Start is 2.4 km NE"), then **Navigate to start** (sets the
+   BeamNG.Earth GPS), **Teleport** (BeamNG.Earth's teleport; the car is then
+   turned to the start's heading and set down behind the start line,
+   section 6.7) and **Records** (the Route Record page, below). Near the
+   start only **Records** shows, beside the first line. Then "Drive into the
+   checkpoint, stop, then press Start.", or once there, "Press Start when
+   you're ready.".
 
-   Under these, the route page shows the route's map and height graph
-   (section 6.9; to be refined), set into the panel together like the
-   timer's screen (the same dark inset face, shading, rim, lip and glare;
-   6 px inside it at the top and bottom and 7 px at the sides, for more
-   room for the map). The map: the route drawn as a white line
-   with a dark edge, north up and fitted to the panel's width, the start a
-   green dot, and on a circuit a thick white chevron, edged dark, midway
-   along each sector, the way round (left out where a sector is under 40 px
-   on the map, too short to fit one clear of its markers; a sprint has none,
-   its finish shows its way), the
-   checkpoints numbered orange dots (7.5 px across the radius, the numbers
-   10.5 px), a sprint's finish a chequered square. A checkpoint with no
-   altitude yet (`needsAlt`, section 6.6) is warning red instead: a red dot
-   with a white number, a red start dot, or red and dark checks for the
-   finish (on the compass tab's map too, where it turns back as soon as the
-   altitude's set);
-   "N ↑" top right, and a scale bar top left in the height labels' grey: a
-   round length (1, 2 or 5 of a power of ten) up to 64 px long, labelled
-   above its middle in m or km, or ft or mi by the player's Length setting ("2 km"). Under it
-   a line of figures: the length ("14.9km", or
-   "7.0km lap"), the height gained and lost ("↗ 45 m ↘ 1258 m": the rises
-   added up, and the falls) and the
-   height range ("385 m – 1598 m"), heights in m or ft by the player's Length
-   setting. Then the height graph: height along the route as an orange area,
-   with dashed lines and numbers at the checkpoints and its highest and
-   lowest heights at the left. A route without a map yet says so in grey
-   instead: "No route map yet: it's recorded on the route's first clean run
-   (driven start to finish, or one full lap, with no resets)." While a run is
-   recording it, "Recording route map" shows in yellow in place of the
-   route's type, top right of the timer panel (from Start; it goes if a
-   reset spoils the run).
-3. Drive into the start and stop. Nothing starts on its own: after
-   a teleport the world can take a while to stream in, so the player decides
-   when to go. In the app it's only ever called the **Start**, never the
-   start checkpoint. On the way to it, a sign inside it shows which way to
-   go out of it (section 6.5); it goes once the car is in the start, where
-   it would block the view. The app's **Start** button is enabled while the car is
-   inside the start, nearly stopped; where its nose is doesn't matter.
-   Pressing Start:
-   - puts the car in the same spot as after **Teleport**, just
-     behind the **start line** (across the front edge of the start, at
-     right angles to its heading; not drawn) and centred (section 6.7),
-     however it was driven in, so every run starts from the same place and
-     every car's nose behind the same line;
-   - hides the start, and makes the first checkpoint the next one (green,
-     and the GPS points at it if that setting is on);
-   - after a 1 s pause (nothing shown; `startDelay` in the session's
-     defaults, in Lua), runs a 3-2-1-GO countdown with the car in
-     **staged** state. The countdown isn't in the app: it's shown huge over
-     the middle of the screen (85% of its height), in Open Sans Extrabold
-     (one of the fonts the game's UI registers) in faint white (25%
-     opaque, "GO!" with its letters drawn tight), never taking a click: 3, 2, 1, then "GO!" for 1 s (real
-     time) after the start. The app's timer shows 0.0 meanwhile. It plays
-     the game's own countdown sounds, as its scenarios play them: a beep for
-     each of 3, 2 and 1 (`event:UI_Countdown1`, `2` and `3`, in that order) and
-     `event:UI_CountdownGo` at GO, through `Engine.Audio.playOnce` on the
-     interface channel. The countdown runs on game time, so pausing pauses
-     it, and a countdown longer than 3 s is silent until 3;
-   - holds the car still until GO, so there's no false start, while the
-     engine still revs (section 6.7).
-4. The clock runs from GO. A marker shows the next checkpoint, and a small arrow
-   points to it when it's off screen. With the **GPS to the next checkpoint**
-   setting (on by default), the BeamNG.Earth GPS points at the next checkpoint
-   from when Start is pressed, moving on as each is passed (round and round when hot lapping),
-   and is cleared when the run ends: at the finish, Stop, a cancel, a false
-   start, a restart,
-   or closing or loading a route. A destination the player set themselves is
-   replaced once the run starts, and only a destination the run set is
+   Under these, in a screen, the route's map and height graph (section 6.9).
+   The map: the route north up, fitted to the width, the start a green dot,
+   numbered checkpoints, a sprint's finish a chequered square, and on a
+   circuit a chevron midway along each sector showing the way round (where
+   there's room). A checkpoint with no altitude yet is shown in red (on the
+   course map too). A scale bar top left and "N ↑" top right. Under it the
+   length ("14.9km", or "7.0km lap"), the height gained and lost ("↗ 45 m ↘
+   1258 m") and the height range; then the height graph, with the
+   checkpoints marked. Without a map yet, a note says it's recorded on the
+   route's first clean run. While a run records it, "Recording route map"
+   shows in place of the route's type.
+3. **Drive into the start and stop.** Nothing starts on its own (after a
+   teleport the world can take a while to stream in). On the way, a sign in
+   the start shows which way to leave it (section 6.5). **Start** is enabled
+   while the car is in the start and nearly stopped. Pressing it:
+   - puts the car just behind the start line, centred, as after
+     **Teleport** (section 6.7), so every run starts from the same place;
+   - makes the first checkpoint the next one (and points the GPS at it if
+     that setting is on);
+   - after a 1 s pause (`startDelay`), runs a 3-2-1-GO countdown, shown huge
+     and faint over the middle of the screen with the game's own countdown
+     sounds, on game time (pausing pauses it), the car **staged**;
+   - holds the car still until GO, so there's no false start (section 6.7).
+4. **The clock runs from GO.** A marker shows the next checkpoint, with an
+   arrow when it's off screen. With **GPS to the next checkpoint** (on by
+   default) the GPS points at the next checkpoint from Start, moving on as
+   each is passed, and is cleared when the run ends or the route is closed
+   or changed; a destination the player set is only replaced, never
    cleared.
-5. Each checkpoint passed adds a row to the list (see 4.1; green for ahead,
-   red for behind).
-6. A sprint finishes at its last checkpoint. A circuit is hot lapped, lap
-   after lap, until the player presses **Stop**, which ends it the same way;
-   a lap in progress when Stop is pressed doesn't count. Each lap is saved the
-   moment it's completed (section 5.3), so a crash or quitting loses at most
-   the lap in progress. At the end:
-   - Sprint: **Total** at the top, with its delta on your previous best,
-     yellow, or purple if it's a new best; then the checkpoint rows as they
-     were, newest first.
-   - Circuit: **Best lap** at the top (this run's fastest), with its delta on
-     the lap record as it stood when the run began, faster or slower; yellow,
-     or purple if it's a new record. Below it, one row per completed lap in
-     order from Lap 1 (from lap 2 with the delta on the lap before). The big
-     timer shows the best lap. There's no total time for a circuit.
-   - A first attempt is a new best with nothing to compare against: purple,
-     with no delta. The same goes for the first lap record saved into a times
-     file from before lap records were kept.
+5. Each checkpoint passed adds a row to the timing list (section 4.1).
+6. **The end.** A sprint finishes at its last checkpoint. A circuit is
+   lapped until **Stop**; a lap in progress then doesn't count. Each lap is
+   saved as it's completed (section 5.3).
+   - Sprint: **Total** at the top with its delta on your previous best,
+     purple if it's a new best; then the checkpoint rows.
+   - Circuit: **Best lap** (this run's fastest) with its delta on the lap
+     record as it stood when the run began, purple if it's a new record;
+     then a row per completed lap. There's no total time.
+   - A first attempt is a new best with nothing to compare: purple, no
+     delta.
 
-   Press Restart (or the restart key) to go again, or close the route. After
-   a finished sprint, Restart teleports straight back to the start (as
-   **Teleport**, placing the car behind the start line) for quick
-   repeats; after a stopped hot lap, it goes back to approaching the start.
+   **Restart** (or the restart key) goes again: after a finished sprint it
+   teleports straight back to the start; after hot lapping it goes back to
+   approaching the start.
 
-**Resets are allowed.** Resetting or recovering the vehicle during a run
-doesn't cancel it: the run carries on from wherever the car comes back, with
-a time penalty added to the clock for each reset. The penalty is 0 s for now
-(`resetPenalty` in the session's defaults, in Lua); a proper penalty system
-comes later. Nothing is passed across the move: a checkpoint between where
-the car was and where it comes back still has to be driven through. A reset
-during the countdown cancels, since the car may no longer be at the start.
+**Resets are allowed.** A reset during a run doesn't cancel it: the run
+carries on from where the car comes back, with a penalty added for each (0 s
+for now, `resetPenalty`). Checkpoints between where the car was and where it
+comes back still have to be driven through. A reset during the countdown
+cancels.
 
-A run is **cancelled** (no time saved) if the player switches vehicles,
-teleports, or presses the abort key, or resets during the countdown.
+A run is **cancelled** (no time saved) on a vehicle change, a teleport, the
+abort key, or a reset during the countdown. Missing a checkpoint doesn't
+cancel: the marker keeps pointing back to it, and later ones don't count
+until it's passed.
 
-Missing a checkpoint does not cancel the run. The next-checkpoint marker keeps pointing
-back to it, and later checkpoints don't count until it's passed.
-
-The Route Record page, titled **Sprint Records** or **Lap Records** (a
-circuit), opened by **Records** on the route's page, in its place: the
-route's name in bold; then large, an orange trophy (as tall as the digits,
-level with them),
-the best time and the car that set it (the fastest of any
-car: a sprint's best run, a circuit's lap record; "No best time yet"
-before there's one); then in a screen like the timer's the newest
-times (50 for now, `RECORDS_SHOWN`; the history keeps them all), newest first: a sprint's run totals, a
-circuit's laps, in rows like the timing list (every other one a light
-band): the time, the car (cut short with … if too long) and when, in
-local time ("26 Nov 16:05"; the year instead of the time if it's not this
-year), or "No runs yet.". It fills the space there is and scrolls. The
-footer has just a grey **Back**, to the route's page. The figures are read
-from the times file when it opens (`routeStore.recordsOf`); the page is
-kept in the extension, and closing or changing the route closes it.
+**The Route Record page** (titled **Sprint Records** or **Lap Records**),
+from **Records**, in place of the route's page: the route's name, then
+large, a trophy with the best time and the car that set it (the fastest of
+any car: a sprint's best run, a circuit's lap record), then the newest 50
+times (`RECORDS_SHOWN`; the history keeps them all), in rows like the timing
+list: the time, the car and when ("26 Nov 16:05", or the year if it's not
+this year). **Back** returns to the route's page. The figures are read from
+the times file when it opens (`routeStore.recordsOf`); it closes with the
+route.
 
 ### 4.4 Home
 
-The Home panel, what the app shows first: a timer screen like a running
-route's filling the panel inside its padding, showing a blank time,
-000:00.0 (the longest the timer shows), in barely visible digits (white at
-7%), with the panel's grey rising over it from the bottom (clear from 35%
-down to 92% opaque at 78%) so what's over it reads clearly; over it, set in 8 to 10 px from the screen's edges, the logo, **Time
-Trials** in Open Sans Extrabold (26 px, sized to match the line under it in
-width) with "for **BeamNG.Earth**" below in small capitals (12 px; the name
-is to be confirmed), and in line with it on the right the number of routes
-and the version ("12 routes · v0.1.0"); and three buttons across the bottom
-(on one line each):
-**New route** (orange; as the + tab), **Routes** (as the list tab) and
-**Nearest** (loads the route whose start is nearest the car, worked out
-when it's pressed; greyed out with no routes). The route list's distances
-and order are refreshed every 5 s while the list or Home shows, and after a
-teleport. It fits the panels' shared minimum height.
+What the app shows first: a faint blank timer screen (000:00.0) fading into
+the panel, with the logo over it (**Time Trials**, "for **BeamNG.Earth**"),
+the number of routes and the version ("12 routes · v0.1.0"), and three
+buttons: **New route** (as the + tab), **Routes** (as the list tab) and
+**Nearest** (loads the route whose start is nearest the car; greyed out
+with no routes). The route list's distances and order refresh every 5 s
+while the list or Home shows, and after a teleport. It's the panels' shared
+minimum height.
 
 ### 4.5 Panels at a glance
 
