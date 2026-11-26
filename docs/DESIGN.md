@@ -263,9 +263,10 @@ A UI app with:
   the order and sorts the list (`routeStore.sortList`), so it lasts while the
   game runs; it's Nearest again when the game starts.
 
-  Each route is a light rounded lozenge, the whole of it to click; on hover
-  it's tinted the action orange (the orange buttons' #c77d10, at 35%), with
-  an orange left edge and a › chevron on the right.
+  Each route is a little screen set into the panel like the timer's (the
+  same dark inset face, shading, rim, lip and glare, without a time), the
+  whole of it to click; on hover it lightens a little and a small white
+  sports car in profile, heading right, shows on the right.
   In it: a small icon in a rounded square for its type (a sprint: a dotted
   road from a start dot to a chequered flag; a circuit: a loop with a
   chequered start line), its name in bold (cut short with … if too long),
