@@ -21,6 +21,11 @@
     /* the buttons fill the bar, edge to edge, one under another */
     .ett .ett-nav button { margin: 0; height: 31px; padding: 0; border: 0; border-radius: 0; background: transparent; }
     .ett .ett-nav button:hover { background: rgba(255, 255, 255, 0.08); }
+    /* each button a little recessed: a soft shade inside along the edge that
+       meets the panel (its right when the bar is on the panel's left, its
+       left when on the right) */
+    .ett.tab-left .ett-nav button { box-shadow: inset -4px 0 5px -2px rgba(0, 0, 0, 0.18); }
+    .ett.tab-right .ett-nav button { box-shadow: inset 4px 0 5px -2px rgba(0, 0, 0, 0.18); }
     /* the nav bar's buttons are tabs: the open one brighter; once a run is
        started they're dimmed */
     .ett .ett-nav button.active, .ett .ett-nav button.active:hover { background: #5a6676; }

@@ -217,7 +217,8 @@ A UI app with:
   and every second after, so it follows the app when it's moved), 36 px
   wide, its top 8 px below the panel's, touching the panel and rounded only
   on its outer side, with no outline. Its buttons are stacked edge to edge,
-  each 36 x 31 px with no border (the open one brighter grey), so the four
+  each 36 x 31 px with no border (the open one brighter grey), each a
+  little recessed (a soft inner shade along the edge that meets the panel), so the four
   of them (124 px) end about as far above the bottom of a folded running
   route's panel as the bar starts below its top: a
   house (Home: section 4.4; its tooltip has the add-on's name and version), **+** (a new route, section 4.2), a list (the route list) and
