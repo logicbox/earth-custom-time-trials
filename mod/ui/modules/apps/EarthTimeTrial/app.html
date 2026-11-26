@@ -66,8 +66,14 @@
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
     .ett button.icon svg { vertical-align: middle; }
-    .ett h3 { margin: -10px 0 8px; font-size: 15px; font-weight: 600; padding: 10px 5px 0px; 
-             border-left: 4px solid #e59a2a; font-family: 'Open Sans Extrabold'; }
+    /* a panel's title: in italic Extrabold after two slanted orange stripes,
+       like a racing livery */
+    .ett h3 { margin: -10px 0 8px; font-size: 16px; font-weight: 600; padding: 10px 5px 0 0;
+              display: flex; align-items: center; gap: 6px;
+              font-family: 'Open Sans Extrabold'; font-style: italic; }
+    .ett h3::before { content: ''; flex: none; width: 16px; height: 16px; margin-left: 4px;
+                      background: linear-gradient(90deg, #e59a2a 0 5px, transparent 5px 8px, #c77d10 8px 13px, transparent 13px);
+                      transform: skewX(-20deg); }
     /* a panel's title with something floated top right of it (the route list's sort menu) */
     .ett .ett-title { position: relative; flex: none; }
     .ett .sort { position: absolute; top: 0; right: 0; z-index: 5; }

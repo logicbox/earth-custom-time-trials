@@ -237,6 +237,9 @@ A UI app with:
   px by default, set in `app.json`; resize it in the game's UI editor for
   more room). Beyond that its middle scrolls, with a slim pale scrollbar,
   and its footer buttons stay at the bottom
+- each panel's title (Routes, Settings, Create Route, Edit Route, a
+  dialog's) in italic Open Sans Extrabold, 16 px, after two slanted orange
+  stripes, like a racing livery
 - buttons in a footer that stays at the bottom of the app however it's sized:
   the orange actions (Start, Restart, Save) on the left; Close route, Cancel,
   Abort and a circuit's orange Stop on the right. Close route isn't shown from Start
