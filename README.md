@@ -52,6 +52,16 @@ carries on as normal.
 - **Sorted route list**: by nearest, distance, last driven, name or type.
 - Distances in metric or imperial, following the game's own units setting.
 
+## Credits
+
+- [BeamNG.drive](https://www.beamng.com/game/) by BeamNG GmbH.
+- [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaGamer:
+  the real-world roads, and the modding API this mod is built on. See its
+  page for the credits for its map data.
+- Icons from [Material Icons](https://fonts.google.com/icons) by Google,
+  under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+  (home, settings, edit, close, navigation, pin drop, car and GPS).
+
 <details>
 <summary><strong>Development</strong></summary>
 
