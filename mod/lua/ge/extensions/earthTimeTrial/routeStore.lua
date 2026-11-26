@@ -116,6 +116,25 @@ function M.listRoutes()
   return out
 end
 
+-- Pure: a name for a new route (an import) that none of `names` has (A and
+-- a count the same either way). Taken: the same name with the next count,
+-- " (2)", " (3)", ... after the highest there is; a name that already ends
+-- in a count has it replaced, not another added ("Turini (2)" -> "Turini
+-- (3)", never "Turini (2) (2)").
+function M.uniqueName(name, names)
+  local taken = {}
+  for _, n in ipairs(names) do taken[n:lower()] = true end
+  if not taken[name:lower()] then return name end
+  local base = name:match('^(.-) %(%d+%)$') or name
+  local top = 1
+  local pattern = '^' .. base:lower():gsub('%p', '%%%0') .. ' %((%d+)%)$'
+  for n in pairs(taken) do
+    local k = tonumber(n:match(pattern))
+    if k and k > top then top = k end
+  end
+  return base .. ' (' .. (top + 1) .. ')'
+end
+
 -- The route list's orders, as the app's sort menu lists them.
 -- nearest: the start's distance from the car (item.distance); distance: the
 -- route's length (item.estimatedDistance); lastDriven: when a run last

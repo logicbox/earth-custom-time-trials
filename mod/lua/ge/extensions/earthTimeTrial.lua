@@ -791,6 +791,10 @@ function M.importRoute(data)
   if not route then return answer('EarthTimeTrialImport', { error = err }) end
   route.id = routeStore.newId()
   route.createdAt = route.createdAt or routeStore.isoNow()
+  -- not the name of a route there already: "Name (2)", "Name (3)", ...
+  local names = {}
+  for _, r in ipairs(routeStore.listRoutes()) do names[#names + 1] = r.name end
+  route.name = routeStore.uniqueName(route.name, names)
   local ok, serr = routeStore.saveRoute(route)
   if not ok then return answer('EarthTimeTrialImport', { error = 'Could not save: ' .. tostring(serr) }) end
   logm('I', string.format('Route %s imported: %s (%d checkpoints%s)', route.id, route.name, #route.checkpoints,

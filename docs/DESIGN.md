@@ -792,8 +792,11 @@ least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
 `createdWith` with only `mod`, `game` and `earth`, as text; and a `trace`
 with its required fields, 2 to 20,000 `[lat, lon]` points, 2 to 1,000
 heights, and no more checkpoint fractions (0 to 1) than there are
-checkpoints between its start and end. The route gets a new id, and its
-`estimatedDistance` is worked out again (the map's length, or the straight
+checkpoints between its start and end. The route gets a new id, and a name no route has
+already (the case doesn't count): taken, it gets the next count after the
+highest there is, " (2)", " (3)" and so on, replacing a count it already
+ends in rather than adding another ("Turini (2)" comes in as "Turini (3)",
+never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's length, or the straight
 lines between its checkpoints). The import folder holds exported routes to
 import from files (where the routes shipped with the mod will go is to be
 decided).

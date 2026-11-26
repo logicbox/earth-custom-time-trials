@@ -167,6 +167,16 @@ describe('routes', function()
     assert.is_nil(r); assert.equal('missing.json is missing, or not valid JSON', err)
   end)
 
+  it('gives an imported route a name no route has, counting up', function()
+    assert.equal('Turini', store.uniqueName('Turini', { 'Sospel' }))
+    assert.equal('Turini (2)', store.uniqueName('Turini', { 'Turini' }))
+    assert.equal('turini (2)', store.uniqueName('turini', { 'Turini' }))   -- the same whatever the case
+    assert.equal('Turini (4)', store.uniqueName('Turini', { 'Turini', 'Turini (2)', 'Turini (3)' }))
+    assert.equal('Turini (4)', store.uniqueName('Turini (2)', { 'Turini', 'Turini (2)', 'Turini (3)' }))   -- not (2) (2)
+    assert.equal('Turini (6)', store.uniqueName('Turini (5)', { 'Turini (5)' }))   -- after the highest
+    assert.equal('A.b (c) (2)', store.uniqueName('A.b (c)', { 'A.b (c)' }))   -- punctuation in the name
+  end)
+
   it('makes 8-digit hex ids', function()
     assert.truthy(store.newId():match('^%x%x%x%x%x%x%x%x$'))
   end)
