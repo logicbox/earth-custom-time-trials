@@ -86,6 +86,9 @@ route on the GPS, `speedLimit()` and `weather()` for run conditions, and
 
 ## 4. Player experience
 
+Hover tooltips (an HTML `title`) don't show in the game's UI, so they're no
+help to the player: a long name cut short with … just stays cut short.
+
 Players only ever see the word "checkpoint" (the start and finish are
 checkpoints too). That a checkpoint is a cylinder is an implementation
 detail (section 6.3) and never appears in the UI.
@@ -530,7 +533,7 @@ The Route Record page, titled **Sprint Records** or **Lap Records** (a
 circuit), opened by **Records** on the route's page, in its place: the
 route's name in bold; then large, an orange trophy (as tall as the digits,
 level with them),
-the best time and, in brackets, the car that set it (the fastest of any
+the best time and the car that set it (the fastest of any
 car: a sprint's best run, a circuit's lap record; "No best time yet"
 before there's one); then in a screen like the timer's every time kept
 (the run history, the last 50, newest first: a sprint's run totals, a
