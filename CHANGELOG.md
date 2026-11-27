@@ -3,7 +3,7 @@
 What's new in each release of Time Trials for BeamNG.Earth, newest first.
 Entries collect under Unreleased as changes are made; a release turns them
 into its own section (`## [X.Y.Z] - date`), whose text becomes the release's
-notes on GitHub.
+notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
