@@ -325,15 +325,15 @@ function M.loadTimes(id)
   id = cleanId(id)
   local t = id and io_().read(timesPath(id))
   if type(t) ~= 'table' or t.format ~= M.FORMAT then
-    t = { format = M.FORMAT, routeId = id, best = {}, history = {} }
+    t = { format = M.FORMAT, routeId = id, fastestRun = {}, history = {} }
   end
-  t.best = t.best or {}
+  t.fastestRun = t.fastestRun or {}
   t.history = t.history or {}
   return t
 end
 
-function M.bestFor(routeId, vehicle)
-  return M.loadTimes(routeId).best[vehicle]
+function M.fastestRunFor(routeId, vehicle)
+  return M.loadTimes(routeId).fastestRun[vehicle]
 end
 
 -- The key records are kept under for a car: its model and config, from the
@@ -356,10 +356,10 @@ end
 -- run: { vehicle (vehicleKey), name (readable), config, total, splits, date }.
 -- Returns isPB, previousBest.
 function M.applyRun(times, run)
-  local prev = times.best[run.vehicle]
+  local prev = times.fastestRun[run.vehicle]
   local isPB = (prev == nil) or (run.total < prev.total)
   if isPB then
-    times.best[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config,
+    times.fastestRun[run.vehicle] = { total = run.total, splits = run.splits, date = run.date, config = run.config,
                                 name = run.name }
   end
   addHistory(times, { vehicle = run.vehicle, name = run.name, total = run.total, date = run.date })
@@ -367,23 +367,23 @@ function M.applyRun(times, run)
 end
 
 -- The lap record for a vehicle ({ time, date, config }), or nil. Older files
--- have no bestLap at all: that just means no record.
+-- have no fastestLap at all: that just means no record.
 function M.lapRecord(times, vehicle)
-  local r = type(times.bestLap) == 'table' and times.bestLap[vehicle] or nil
+  local r = type(times.fastestLap) == 'table' and times.fastestLap[vehicle] or nil
   if type(r) == 'table' and type(r.time) == 'number' then return r end
 end
 
 -- Pure: add one completed hot lap (circuits) to a times table, as it's
 -- finished. lap: { vehicle (vehicleKey), name, config, time, date }. History
 -- gets a { vehicle, name, lap, date } entry; the vehicle's lap record
--- (times.bestLap[vehicle]) is replaced if it's faster. Returns isLapRecord,
+-- (times.fastestLap[vehicle]) is replaced if it's faster. Returns isLapRecord,
 -- previousRecord.
 function M.applyLap(times, lap)
   local prev = M.lapRecord(times, lap.vehicle)
   local isRecord = (prev == nil) or (lap.time < prev.time)
   if isRecord then
-    if type(times.bestLap) ~= 'table' then times.bestLap = {} end
-    times.bestLap[lap.vehicle] = { time = lap.time, date = lap.date, config = lap.config, name = lap.name }
+    if type(times.fastestLap) ~= 'table' then times.fastestLap = {} end
+    times.fastestLap[lap.vehicle] = { time = lap.time, date = lap.date, config = lap.config, name = lap.name }
   end
   addHistory(times, { vehicle = lap.vehicle, name = lap.name, lap = lap.time, date = lap.date })
   return isRecord, prev
@@ -413,18 +413,18 @@ end
 
 -- Pure: the Route Record page's figures from a times table. circuit: the
 -- route is a circuit (its times are laps). Returns
---   best  the fastest of any car ({ time, name, date }), or nil
+--   fastest  the fastest of any car ({ time, name, date }), or nil
 --   runs  the newest RECORDS_SHOWN times in the history, newest first
 --         ({ time, name, date }), or nil if there are none (sprints: run
 --         totals; circuits: laps)
 function M.recordsOf(times, circuit)
-  local best
-  local from = circuit and times.bestLap or times.best
+  local fastest
+  local from = circuit and times.fastestLap or times.fastestRun
   if type(from) == 'table' then
     for vehicle, r in pairs(from) do
       local t = type(r) == 'table' and (circuit and r.time or r.total)
-      if type(t) == 'number' and (not best or t < best.time) then
-        best = { time = t, name = r.name or vehicle, date = r.date }
+      if type(t) == 'number' and (not fastest or t < fastest.time) then
+        fastest = { time = t, name = r.name or vehicle, date = r.date }
       end
     end
   end
@@ -434,7 +434,7 @@ function M.recordsOf(times, circuit)
     if type(t) == 'number' then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
     if #runs >= M.RECORDS_SHOWN then break end
   end
-  return { best = best, runs = #runs > 0 and runs or nil }
+  return { fastest = fastest, runs = #runs > 0 and runs or nil }
 end
 
 return M

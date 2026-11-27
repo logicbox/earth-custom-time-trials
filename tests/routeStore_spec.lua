@@ -45,9 +45,9 @@ describe('routes', function()
   it('clears a route\'s times, keeping the route', function()
     store.saveRoute(route('aaaa0001', 'One'))
     store.recordRun('aaaa0001', { vehicle = 'etk800', total = 10, splits = { 10 }, date = 'd' })
-    assert.truthy(store.bestFor('aaaa0001', 'etk800'))
+    assert.truthy(store.fastestRunFor('aaaa0001', 'etk800'))
     assert.is_true(store.clearTimes('aaaa0001'))
-    assert.is_nil(store.bestFor('aaaa0001', 'etk800'))
+    assert.is_nil(store.fastestRunFor('aaaa0001', 'etk800'))
     assert.equal('One', store.loadRoute('aaaa0001').name)
   end)
 
@@ -136,23 +136,23 @@ describe('routes', function()
   end)
 
   it('gives the Route Record page its best time and every run', function()
-    local times = { best = {}, history = {} }
+    local times = { fastestRun = {}, history = {} }
     store.applyRun(times, { vehicle = 'a/x', name = 'Car A', total = 90, date = 'd1' })
     store.applyRun(times, { vehicle = 'b/y', name = 'Car B', total = 80, date = 'd2' })
     store.applyRun(times, { vehicle = 'a/x', name = 'Car A', total = 85, date = 'd3' })
     local r = store.recordsOf(times, false)
-    assert.equal(80, r.best.time); assert.equal('Car B', r.best.name)
+    assert.equal(80, r.fastest.time); assert.equal('Car B', r.fastest.name)
     assert.equal(3, #r.runs)
     assert.equal(85, r.runs[1].time); assert.equal('d3', r.runs[1].date)   -- newest first
     -- a circuit: its laps
-    local laps = { best = {}, history = {} }
+    local laps = { fastestRun = {}, history = {} }
     store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 61, date = 'l1' })
     store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 59.5, date = 'l2' })
     local c = store.recordsOf(laps, true)
-    assert.equal(59.5, c.best.time); assert.equal(2, #c.runs)
+    assert.equal(59.5, c.fastest.time); assert.equal(2, #c.runs)
     -- none yet
-    local none = store.recordsOf({ best = {}, history = {} }, false)
-    assert.is_nil(none.best); assert.is_nil(none.runs)
+    local none = store.recordsOf({ fastestRun = {}, history = {} }, false)
+    assert.is_nil(none.fastest); assert.is_nil(none.runs)
   end)
 
   it('lists and reads the import folder\'s files, and nothing outside it', function()
@@ -232,8 +232,8 @@ describe('times', function()
     assert.is_true(pb)
     assert.equal(20, prev.total)
     assert.is_true((store.applyRun(t, { vehicle = 'b', total = 40, splits = { 40 } })))
-    assert.equal(18, t.best.a.total)
-    assert.equal(40, t.best.b.total)
+    assert.equal(18, t.fastestRun.a.total)
+    assert.equal(40, t.fastestRun.b.total)
   end)
 
   it('saves each hot lap: history and the lap record', function()
@@ -248,18 +248,18 @@ describe('times', function()
     -- every lap is in the history, newest first, and no best run is made
     assert.equal(3, #t.history)
     assert.equal(31, t.history[1].lap); assert.equal(33, t.history[3].lap)
-    assert.is_nil(t.best.a)
+    assert.is_nil(t.fastestRun.a)
     -- per vehicle
     assert.is_true((store.applyLap(t, { vehicle = 'b', time = 50 })))
     assert.equal(31, store.lapRecord(t, 'a').time)
   end)
 
   it('treats an older times file without lap records as having none', function()
-    local t = { format = 1, routeId = 'aaaa0001', best = { a = { total = 90, splits = {} } }, history = {} }
+    local t = { format = 1, routeId = 'aaaa0001', fastestRun = { a = { total = 90, splits = {} } }, history = {} }
     assert.is_nil(store.lapRecord(t, 'a'))
     local rec, prev = store.applyLap(t, { vehicle = 'a', time = 30 })
     assert.is_true(rec); assert.is_nil(prev)
-    assert.equal(90, t.best.a.total)
+    assert.equal(90, t.fastestRun.a.total)
   end)
 
   it('writes each lap to disk as it is recorded', function()
@@ -273,10 +273,10 @@ describe('times', function()
   it('keeps the readable vehicle name with records and history', function()
     local t = store.loadTimes('aaaa0001')
     store.applyRun(t, { vehicle = 'bastion/sport_gt_A', name = 'Bastion Sport GT (A)', total = 90, splits = {} })
-    assert.equal('Bastion Sport GT (A)', t.best['bastion/sport_gt_A'].name)
+    assert.equal('Bastion Sport GT (A)', t.fastestRun['bastion/sport_gt_A'].name)
     assert.equal('Bastion Sport GT (A)', t.history[1].name)
     store.applyLap(t, { vehicle = 'bastion/sport_gt_A', name = 'Bastion Sport GT (A)', time = 30 })
-    assert.equal('Bastion Sport GT (A)', t.bestLap['bastion/sport_gt_A'].name)
+    assert.equal('Bastion Sport GT (A)', t.fastestLap['bastion/sport_gt_A'].name)
     assert.equal('Bastion Sport GT (A)', t.history[1].name)
   end)
 
@@ -292,6 +292,6 @@ describe('times', function()
 
   it('records runs to disk', function()
     store.recordRun('aaaa0001', { vehicle = 'a', total = 30, splits = { 30 } })
-    assert.equal(30, store.bestFor('aaaa0001', 'a').total)
+    assert.equal(30, store.fastestRunFor('aaaa0001', 'a').total)
   end)
 end)

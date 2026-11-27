@@ -723,8 +723,8 @@ angular.module('beamng.apps')
       // run). A record (purple) is a new best, including a first run.
       scope.totalDelta = function () {
         var run = scope.s.run
-        if (!run || !run.result || !run.best || typeof run.best.total !== 'number') return null
-        return run.result.total - run.best.total
+        if (!run || !run.result || !run.fastestRun || typeof run.fastestRun.total !== 'number') return null
+        return run.result.total - run.fastestRun.total
       }
       scope.isRecord = function () { return !!(scope.s.run && scope.s.run.isPB) }
 
@@ -758,11 +758,11 @@ angular.module('beamng.apps')
         if (!laps || i < 1) return null
         return laps[i] - laps[i - 1]
       }
-      scope.bestLapDelta = function () {
+      scope.fastestLapDelta = function () {
         var run = scope.s.run
-        if (!run || typeof run.bestLap !== 'number' || !run.prevBestLap ||
-            typeof run.prevBestLap.time !== 'number') return null
-        return run.bestLap - run.prevBestLap.time
+        if (!run || typeof run.fastestLap !== 'number' || !run.prevFastestLap ||
+            typeof run.prevFastestLap.time !== 'number') return null
+        return run.fastestLap - run.prevFastestLap.time
       }
       scope.isLapRecord = function () { return !!(scope.s.run && scope.s.run.isLapPB) }
 

@@ -282,13 +282,14 @@ local function buildState()
     -- the route has no map yet: this run records it, if it's clean
     s.run.recordingMap = (st.session.state == 'staged' and not st.traceUi) or st.trace ~= nil or nil
     -- once finished: whether it set a record, and the record it was up against
-    -- (sprint: isPB, best = the previous best run; circuit: isLapPB, bestLap =
-    -- this run's fastest lap, prevBestLap = the lap record when the run began)
+    -- (sprint: isPB, fastestRun = the previous fastest run; circuit: isLapPB,
+    -- fastestLap = this run's fastest lap, prevFastestLap = the lap record when
+    -- the run began)
     s.run.isPB = st.lastResult and st.lastResult.isPB
-    s.run.best = st.lastResult and st.lastResult.prevBest
+    s.run.fastestRun = st.lastResult and st.lastResult.prevFastestRun
     s.run.isLapPB = st.lastResult and st.lastResult.isLapPB
-    s.run.bestLap = st.lastResult and st.lastResult.bestLap
-    s.run.prevBestLap = st.lastResult and st.lastResult.prevBestLap
+    s.run.fastestLap = st.lastResult and st.lastResult.fastestLap
+    s.run.prevFastestLap = st.lastResult and st.lastResult.prevFastestLap
     -- hot lapping: the lap record as it stood when this run began (nil if none)
     s.run.lapRecordAtStart = st.lapRecord and st.lapRecord.time
     local ci = st.session:nextCheckpointIndex()
@@ -1030,12 +1031,12 @@ end
 
 local function startSession(route)
   refreshVehicle()
-  local best = st.vehicle and routeStore.bestFor(route.id, st.vehicle)
+  local fastestRun = st.vehicle and routeStore.fastestRunFor(route.id, st.vehicle)
   st.route = route
   st.records = nil
   st.lastResult = nil
   st.lapRecord = nil   -- circuits: the lap record when the current run began
-  st.session = sessionMod.new(route, geo, { best = best })
+  st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
   st.trace = nil
@@ -1221,8 +1222,8 @@ local function onFinished()
     -- the run's best lap is a record if it beat the record as it stood when
     -- the run began (a first lap ever is one too, with nothing to compare)
     local rec = st.lapRecord
-    local isLapPB = st.vehicle ~= nil and res.bestLap ~= nil and (rec == nil or res.bestLap < rec.time)
-    st.lastResult = { isLapPB = isLapPB, prevBestLap = rec, bestLap = res.bestLap }
+    local isLapPB = st.vehicle ~= nil and res.fastestLap ~= nil and (rec == nil or res.fastestLap < rec.time)
+    st.lastResult = { isLapPB = isLapPB, prevFastestLap = rec, fastestLap = res.fastestLap }
     return
   end
   if not st.vehicle then
@@ -1238,13 +1239,13 @@ local function onFinished()
     splits = res.splits,
     date = routeStore.isoNow(),
   })
-  st.lastResult = { isPB = isPB, prevBest = prev }
+  st.lastResult = { isPB = isPB, prevFastestRun = prev }
   -- "PB!" over the screen for a moment: a best beaten (not a first run,
   -- which is a best with nothing to beat)
   if isPB and prev then st.pbLeft = PB_SHOW end
   if isPB then
     -- later runs this session compare against the new best
-    st.session.best = { splits = res.splits, total = res.total }
+    st.session.fastestRun = { splits = res.splits, total = res.total }
   end
 end
 
@@ -1345,7 +1346,7 @@ local function handleEvents()
       -- was loaded), and the records it's up against
       refreshVehicle()
       if st.route.type ~= 'circuit' then
-        st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle) or nil
+        st.session.fastestRun = st.vehicle and routeStore.fastestRunFor(st.route.id, st.vehicle) or nil
       end
       -- circuits: what a record lap this run has to beat
       if st.route.type == 'circuit' then
@@ -1574,7 +1575,7 @@ function M.onVehicleSwitched(_oldId, _newId, _player)
     syncFreeze()   -- let the old car go
     -- records are per car (model and config): the new car's from now on
     refreshVehicle()
-    st.session.best = st.vehicle and routeStore.bestFor(st.route.id, st.vehicle)
+    st.session.fastestRun = st.vehicle and routeStore.fastestRunFor(st.route.id, st.vehicle)
   end
 end
 

@@ -608,7 +608,7 @@ Times file:
 {
   "format": 1,
   "routeId": "3f1c9a2e",
-  "best": {
+  "fastestRun": {
     "sunburst2/rally": {
       "name": "Hirochi Sunburst Rally",
       "total": 182.437,
@@ -617,7 +617,7 @@ Times file:
       "config": "vehicles/sunburst2/rally.pc"
     }
   },
-  "bestLap": {
+  "fastestLap": {
     "sunburst2/rally": { "name": "Hirochi Sunburst Rally", "time": 59.402, "date": "2026-11-19T16:20:00Z", "config": "..." }
   },
   "history": [
@@ -640,10 +640,10 @@ so while approaching the start and at the finish. The car is read again at GO
 counts. (Files from before used the model alone, e.g. `bastion`; those
 records are simply not found now.) History keeps every run.
 
-`best` is for sprints: the best run per car. `bestLap` is for circuits: the
-lap record per car. Circuits have no best total. Each hot lap is saved the
-moment it's completed: a `{ vehicle, name, lap, date }` history entry, and
-the lap record if it's faster. A finished sprint adds a
+`fastestRun` is for sprints: the fastest run per car. `fastestLap` is for
+circuits: the lap record per car. Circuits have no best total. Each hot lap
+is saved the moment it's completed: a `{ vehicle, name, lap, date }` history
+entry, and the lap record if it's faster. A finished sprint adds a
 `{ vehicle, name, total, date }` entry.
 
 ## 6. Core logic

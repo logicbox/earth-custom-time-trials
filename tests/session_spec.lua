@@ -200,7 +200,7 @@ describe('sprint', function()
   end)
 
   it('lists passed checkpoints with splits and deltas on the best run', function()
-    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 6, 11 } } })
+    s = sessionMod.new(route, fake, { countdown = 0, fastestRun = { splits = { 6, 11 } } })
     begin(s, fake, 0.1)
     assert.equal(0, #s:passedRows())
     drive(s, fake, { 0, 0 }, { 0, 150 }, 20)
@@ -217,12 +217,12 @@ describe('sprint', function()
   end)
 
   it('keeps the finished rows compared with the best it raced', function()
-    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 60, 110 }, total = 110 } })
+    s = sessionMod.new(route, fake, { countdown = 0, fastestRun = { splits = { 60, 110 }, total = 110 } })
     begin(s, fake, 0.1)
     drive(s, fake, { 0, 0 }, { 0, 210 }, 20)
     assert.equal('finished', s.state)
     -- a personal best: the extension makes it the new best straight away
-    s.best = { splits = s.result.splits, total = s.result.total }
+    s.fastestRun = { splits = s.result.splits, total = s.result.total }
     local rows = s:snapshot().rows
     assert.near(s.result.splits[1] - 60, rows[1].delta, 1e-9)
     assert.near(s.result.total - 110, rows[2].delta, 1e-9)
@@ -275,7 +275,7 @@ describe('sprint', function()
   end)
 
   it('compares splits with the best run', function()
-    s = sessionMod.new(route, fake, { countdown = 0, best = { splits = { 6, 11 } } })
+    s = sessionMod.new(route, fake, { countdown = 0, fastestRun = { splits = { 6, 11 } } })
     begin(s, fake, 0.1)
     assert.equal('running', s.state)
     s:popEvents()
@@ -592,8 +592,8 @@ describe('circuit (hot lapping)', function()
     drive(s, fake, { 0, 100 }, { 0, 200 }, 25)
     for i = 2, #LAP - 1 do drive(s, fake, LAP[i], LAP[i + 1], 25) end
     s:stop()
-    assert.equal(s.result.bestLap, s:snapshot().time)
-    assert.equal(math.min(s.lapTimes[1], s.lapTimes[2]), s.result.bestLap)
+    assert.equal(s.result.fastestLap, s:snapshot().time)
+    assert.equal(math.min(s.lapTimes[1], s.lapTimes[2]), s.result.fastestLap)
   end)
 
   it('drops the lap in progress when stopped', function()
@@ -610,7 +610,7 @@ describe('circuit (hot lapping)', function()
     drive(s, fake, { 0, 0 }, { 0, 180 }, 25)
     assert.is_true(s:stop())
     assert.equal(0, #s.result.lapTimes)
-    assert.is_nil(s.result.bestLap)
+    assert.is_nil(s.result.fastestLap)
   end)
 
   it('only stops a circuit that is running', function()

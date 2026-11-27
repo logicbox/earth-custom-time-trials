@@ -641,12 +641,12 @@
     <div class="ett-body ett-col records">
       <div class="rec-name" title="{{ s.route.name }}">{{ s.route.name }}</div>
       <!-- the fastest of any car: a sprint's best run, a circuit's lap record -->
-      <div class="rec-best" ng-if="s.records.best">
+      <div class="rec-best" ng-if="s.records.fastest">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#e59a2a" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>
-        <span class="t">{{ fmtTime(s.records.best.time) }}</span>
-        <span class="car" title="{{ s.records.best.name }}">{{ s.records.best.name }}</span>
+        <span class="t">{{ fmtTime(s.records.fastest.time) }}</span>
+        <span class="car" title="{{ s.records.fastest.name }}">{{ s.records.fastest.name }}</span>
       </div>
-      <div class="rec-best none muted" ng-if="!s.records.best">No best time yet</div>
+      <div class="rec-best none muted" ng-if="!s.records.fastest">No best time yet</div>
       <!-- the newest times (the last 50), like the timing list -->
       <div class="screen rec-list">
         <div class="ett-rows">
@@ -806,11 +806,11 @@
         </table>
         <!-- a stopped circuit: Best lap first, then the laps in order -->
         <table ng-if="s.run.state === 'finished' && isCircuit()">
-          <tr class="head" ng-if="s.run.bestLap !== undefined && s.run.bestLap !== null"
+          <tr class="head" ng-if="s.run.fastestLap !== undefined && s.run.fastestLap !== null"
               ng-class="isLapRecord() ? 'record' : 'final'">
             <td>Best lap</td>
-            <td class="num">{{ fmtTime(s.run.bestLap) }}</td>
-            <td class="num" ng-class="{ ahead: bestLapDelta() < 0, behind: bestLapDelta() > 0 }">{{ fmtDelta(bestLapDelta()) }}</td>
+            <td class="num">{{ fmtTime(s.run.fastestLap) }}</td>
+            <td class="num" ng-class="{ ahead: fastestLapDelta() < 0, behind: fastestLapDelta() > 0 }">{{ fmtDelta(fastestLapDelta()) }}</td>
           </tr>
           <tr ng-repeat="t in s.run.result.lapTimes track by $index">
             <td>Lap {{ $index + 1 }}</td>

@@ -75,7 +75,7 @@ function M.new(route, geo, opts)
   self.opts = {}
   for k, v in pairs(M.defaults) do self.opts[k] = v end
   for k, v in pairs(opts or {}) do self.opts[k] = v end
-  self.best = self.opts.best
+  self.fastestRun = self.opts.fastestRun
   self.circuit = route.type == 'circuit'
   self.seq = M.sequence(route)
   self.perLap = #self.seq
@@ -326,7 +326,7 @@ function Session:_passCheckpoint(t)
   self.penaltyNow = 0
   if self.circuit then return self:_passSector(k, t, penalty) end
   self.penalties[k] = penalty
-  local b = self.best and self.best.splits and self.best.splits[k]
+  local b = self.fastestRun and self.fastestRun.splits and self.fastestRun.splits[k]
   self.lastDelta = b and (t - b) or nil
   self.step = k + 1
   self:_emit('split', { index = k, time = t, delta = self.lastDelta, checkpoint = self.seq[k] })
@@ -370,15 +370,15 @@ end
 -- was already reported with a 'lap' event); a lap in progress is dropped.
 function Session:stop()
   if not self.circuit or self.state ~= S.RUNNING then return false end
-  local laps, rows, bestLap = {}, {}, nil
+  local laps, rows, fastestLap = {}, {}, nil
   for i, v in ipairs(self.lapTimes) do
     laps[i] = v
-    if not bestLap or v < bestLap then bestLap = v end
+    if not fastestLap or v < fastestLap then fastestLap = v end
   end
   for i, r in ipairs(self.rows) do rows[i] = r end
   self.state = S.FINISHED
-  self.result = { lapTimes = laps, bestLap = bestLap, rows = rows }
-  self:_emit('finished', { circuit = true, laps = #laps, bestLap = bestLap })
+  self.result = { lapTimes = laps, fastestLap = fastestLap, rows = rows }
+  self:_emit('finished', { circuit = true, laps = #laps, fastestLap = fastestLap })
   return true
 end
 
@@ -387,7 +387,7 @@ function Session:_finish(total)
   self.state = S.FINISHED
   local splits = {}
   for k = 1, #self.splits do splits[k] = self.splits[k] end
-  -- rows are frozen now: a new best replaces self.best straight after, and
+  -- rows are frozen now: a new best replaces self.fastestRun straight after, and
   -- the finished display must still compare against the one it raced
   self.result = { total = total, splits = splits, rows = self:passedRows() }
   self:_emit('finished', { total = total })
@@ -526,11 +526,11 @@ function Session:passedRows()
     return rows
   end
   local rows = {}
-  local best = self.best and self.best.splits
+  local fastest = self.fastestRun and self.fastestRun.splits
   for k = 1, #self.splits do
     local t = self.splits[k]
     local row = { lap = 1, n = k, total = self.perLap, time = t }
-    if best and best[k] then row.delta = t - best[k] end
+    if fastest and fastest[k] then row.delta = t - fastest[k] end
     row.penalty = self.penalties[k]
     rows[k] = row
   end
@@ -543,7 +543,7 @@ function Session:snapshot()
   -- stopped); a sprint, the time since GO
   local time = self.clock
   if self.circuit then
-    if self.state == S.FINISHED then time = self.result and self.result.bestLap
+    if self.state == S.FINISHED then time = self.result and self.result.fastestLap
     else time = self.clock - self.lapStart end
   end
   return {
