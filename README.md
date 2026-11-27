@@ -24,8 +24,9 @@ world is rebuilt, and they can be shared with other players as JSON.
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
 3. Start the game. Check the mod is enabled in the **Mod Manager**.
-4. Load BeamNG.Earth, open the **UI Apps** editor, edit **Earth** layout and 
-   add **Time Trials for BeamNG.Earth** to your layout. 
+4. Load BeamNG.Earth, open System > **HUD Apps**, edit **.Earth** 
+   layout, click **Add app**, scroll down and add **Time Trials for BeamNG.Earth** 
+   to your layout. 
 
 ## Features
 
