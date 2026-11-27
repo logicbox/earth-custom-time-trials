@@ -377,7 +377,10 @@ to the side of the screen the app is on. With the app on the left the row
 is reversed, so the collapse button is always on that side. Collapsing
 hides the panel, leaving only the nav bar at the app's screen-edge side,
 rounded all round with no tab lit; any of its buttons opens the panel
-again at that tab (Home included). The route list's distances and order refresh every 5 s
+again at that tab (Home included). Under it hangs a small black tab with
+the app's mark (TT in white over an orange line), flush with the bar's
+screen-edge side (the bar square on that bottom corner); clicking it opens
+Home. It has no hover. The route list's distances and order refresh every 5 s
 while the list or Home shows, and after a teleport. It's the panels' shared
 minimum height.
 
@@ -392,7 +395,8 @@ the run's `state`).
 - **Unavailable** (`mode: unavailable`): BeamNG.Earth missing or too old
 - **Home** (`tab: home`, section 4.4)
   - Time Trials intro, with New / Routes / Nearest / collapse
-  - Collapsed (`collapsed`): the nav bar alone, until a tab is pressed
+  - Collapsed (`collapsed`): the nav bar alone, with the TT tab under it,
+    until a tab (or the TT tab) is pressed
 - **Routes** (`tab: routes`, section 4.1)
   - Sort pill and its menu: Nearest, Distance, Last Driven, Name, Type
   - The route list, a type badge on each row
