@@ -387,8 +387,8 @@ screen-edge side (the bar square on that bottom corner); clicking it opens
 Home. It has no hover.
 
 A **?** in a circle floats top right of Home: it opens the help page, a few
-short tips under Make a route, Drive it, and Times and sharing, kept short
-enough not to scroll. **Back** (or the Home tab, which stays lit) goes back
+short tips under Make a route, Drive it, and Times and sharing, in an
+inset screen, kept short enough not to scroll. **Back** (or the Home tab, which stays lit) goes back
 to Home. The route list's distances and order refresh every 5 s
 while the list or Home shows, and after a teleport. It's the panels' shared
 minimum height.
