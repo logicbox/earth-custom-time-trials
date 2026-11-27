@@ -255,7 +255,8 @@ angular.module('beamng.apps')
               return
             }
             scope.transfer.error = null
-            call('importRoute', data)   // the answer: EarthTimeTrialImport
+            // from a file in the import folder: it's deleted once imported
+            call('importRoute', data, scope.transfer.file || null)   // the answer: EarthTimeTrialImport
           },
           cancel: function () { scope.confirmBox = null }
         }

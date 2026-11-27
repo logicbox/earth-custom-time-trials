@@ -609,7 +609,9 @@ never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's 
 lines between its checkpoints). The import folder holds exported routes to
 import from files: Import lists what's in it each time it opens (picked from
 a list of the app's own: a `<select>`'s drop-down doesn't show in the game's
-UI). The extension makes the folder when it loads if it isn't there (after
+UI). A file whose route is imported is deleted from the folder (one
+picked, then typed over or pasted over, is no longer the file's and stays).
+The extension makes the folder when it loads if it isn't there (after
 the default routes, as making it makes the user folder), so it's ready to
 drop files in.
 

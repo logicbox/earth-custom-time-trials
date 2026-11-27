@@ -314,6 +314,15 @@ function M.listImports() return jsonFiles(M.IMPORT_DIR) end
 -- An import file's content (a table, from its JSON), or nil and why not.
 function M.readImport(name) return readJson(M.IMPORT_DIR, name) end
 
+-- Delete an import file, once its route is imported. Returns whether it
+-- could be (a name that's safe to read, as readImport).
+function M.removeImport(name)
+  name = cleanImportName(name)
+  if not name then return false end
+  io_().remove(M.IMPORT_DIR .. name)
+  return true
+end
+
 -- Export's Save to file: the route's JSON, as the app laid it out, in a
 -- file named after the route, in the export folder. A name already there
 -- gets " (n)" added (uniqueName), so nothing is overwritten.

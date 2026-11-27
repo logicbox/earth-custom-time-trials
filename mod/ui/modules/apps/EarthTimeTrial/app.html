@@ -1009,7 +1009,8 @@
                 ng-class="{ on: f === transfer.file }">{{ f }}</li>
           </ul>
         </div>
-        <textarea class="route-text" rows="6" ng-model="transfer.text" placeholder="Paste the route's JSON here"
+        <!-- (typed in or pasted over: no longer the picked file's, which then stays) -->
+        <textarea class="route-text" rows="6" ng-model="transfer.text" ng-change="transfer.file = ''" placeholder="Paste the route's JSON here"
                   aria-label="Route JSON to import" spellcheck="false"></textarea>
         <!-- why it couldn't be imported (from the extension, later) -->
         <div class="error" ng-if="transfer.error">{{ transfer.error }}</div>

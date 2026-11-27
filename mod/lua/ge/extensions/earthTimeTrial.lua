@@ -903,10 +903,16 @@ end
 
 -- Create Route's Import: a route (the table the app made of its JSON). If
 -- it's sound it's saved as a new route and its page opens; otherwise the app
--- is told what's wrong.
-function M.importRoute(data)
-  local route, err = importData(data)
+-- is told what's wrong. file: the import folder's file it was loaded from,
+-- if it was; deleted once the route is in.
+function M.importRoute(data, file)
+  local route, err = importData(data, file)
   if not route then return answer('EarthTimeTrialImport', { error = err }) end
+  if file then
+    local okR, removed = pcall(routeStore.removeImport, file)
+    if okR and removed then logm('I', 'Removed ' .. routeStore.IMPORT_DIR .. file .. ', now imported')
+    else logm('W', 'Could not remove ' .. tostring(file) .. ': ' .. tostring(removed)) end
+  end
   answer('EarthTimeTrialImport', { ok = true })
   notify('Route imported: ' .. route.name)
   st.recorder = nil

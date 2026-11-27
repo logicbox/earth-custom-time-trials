@@ -331,3 +331,19 @@ describe('the import folder', function()
     assert.equal((store.IMPORT_DIR:gsub('/$', '')), made)
   end)
 end)
+
+describe('an imported file', function()
+  before_each(function() store.setBackend(memoryBackend()) end)
+
+  it('is deleted from the import folder', function()
+    files[store.IMPORT_DIR .. 'Col de Turini.json'] = { name = 'x' }
+    assert.is_true(store.removeImport('Col de Turini.json'))
+    assert.is_nil(files[store.IMPORT_DIR .. 'Col de Turini.json'])
+  end)
+
+  it('only by a name inside the folder', function()
+    files[store.ROOT .. 'settings.json'] = {}
+    assert.is_false(store.removeImport('../settings.json'))
+    assert.is_not_nil(files[store.ROOT .. 'settings.json'])
+  end)
+end)
