@@ -208,3 +208,28 @@ describe('drawing a run', function()
     assert.equal(2, drawn.cylinders)          -- checkpoints 1 and 2 as columns
   end)
 end)
+
+describe('making a route', function()
+  -- start, a checkpoint 100 m north, then one 100 m east of it: a right turn
+  local frames = { { pos = p(0, 0), width = 8 }, { pos = p(0, 100), width = 8 }, { pos = p(100, 100), width = 8 } }
+
+  local function signsFor(circuit)
+    local turns = {}
+    local drawTurnSign = renderer.drawTurnSign
+    renderer.drawTurnSign = function(frame, turn) if frame and turn then turns[#turns + 1] = turn.kind end end
+    fakeDrawer()
+    renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, circuit)
+    renderer.drawTurnSign = drawTurnSign
+    return table.concat(turns, ' ')
+  end
+
+  it('shows each checkpoint\'s which-way sign, none on a sprint\'s finish', function()
+    assert.equal('ahead right', signsFor(false))
+    assert.equal(3, drawn.cylinders)
+  end)
+
+  it('points a circuit\'s last checkpoint back to the start', function()
+    local _, signs = signsFor(true):gsub('%S+', '')
+    assert.equal(3, signs)
+  end)
+end)

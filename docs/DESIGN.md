@@ -756,7 +756,9 @@ fade. It starts 2 m below the
 ground so it doesn't float on a slope. During a run it has its label (START,
 `n/N`, LAP n, FINISH) at eye level only with the **Show Checkpoint Labels**
 setting (off by default); while making a route the checkpoints placed are
-always labelled. The next checkpoint, the start included, is
+always labelled, and each has its which-way sign as a run would show it
+from where the car is (a circuit's last pointing back to the start; a
+sprint's last, the finish, none). The next checkpoint, the start included, is
 green, and the one after it a fainter white. Once Start is pressed the start
 itself is no longer drawn.
 

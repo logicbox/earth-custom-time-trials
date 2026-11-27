@@ -1410,7 +1410,9 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
         if pos then frames[#frames + 1] = { pos = pos, width = g.width, needsAlt = g.needsAlt } end
       end
       local carPos = carState(veh)
-      renderer.drawRecorder(frames, carPos)
+      local okDir, dir = pcall(function() return veh:getDirectionVector() end)
+      renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
+        st.recorder.form and st.recorder.form.circuit or false)
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map

@@ -3,6 +3,7 @@
 -- streaming never leave stale objects behind.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
+local turnHintMod = require('earthTimeTrial/turnHint')
 
 local M = {}
 
@@ -117,7 +118,8 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
   local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
   local a = math.rad(rot)
   local dx, dy, dz = rx * math.sin(a), ry * math.sin(a), math.cos(a)   -- the way it points
-  local cz = p.z + M.SIGN_HEIGHT
+  -- (one still waiting for its altitude: from the car's height, as its column)
+  local cz = ((frame.needsAlt and carPos.z) or p.z) + M.SIGN_HEIGHT
   local total = M.SIGN_BODY + M.SIGN_HEAD_LENGTH
   local function at(k) return vec3(p.x + dx * k, p.y + dy * k, cz + dz * k) end
   local y0 = -total / 2              -- the cube's back
@@ -264,9 +266,17 @@ function M.drawSession(session, carPos, showAfter, carDir, noLabels)
 end
 
 -- Checkpoints placed so far while making a route. frames: list of game-space frames.
-function M.drawRecorder(frames, carPos)
+-- Each has its which-way sign, as a run would show it from where the car is:
+-- the turn to the checkpoint after it (a circuit's last: back to the start;
+-- a sprint's last, the finish, has none). carDir: the car's forward
+-- direction; circuit: the route is ticked as a circuit.
+function M.drawRecorder(frames, carPos, carDir, circuit)
   for i, f in ipairs(frames) do
     M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', i == 1 and 'START' or tostring(i - 1), carPos)
+    local after = frames[i + 1] or (circuit and frames[1]) or nil
+    if after and carPos and checkpointDetector.horizontalDistance(f.pos, carPos) <= M.MAX_DRAW_DISTANCE then
+      M.drawTurnSign(f, turnHintMod.hint(carPos, carDir, f.pos, after.pos), carPos, carDir)
+    end
   end
 end
 
