@@ -1,0 +1,55 @@
+name: Release
+
+# Pushing a tag vX.Y.Z (or vX.Y.Z-something, a pre-release) publishes it:
+# the checks (ci.yml), then the zip built with that version, released on
+# GitHub with the tag's section of CHANGELOG.md as its notes. A tag that
+# isn't a version, or has no section in the changelog, publishes nothing.
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to create the release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version from the tag
+        id: v
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' \
+            || { echo "::error::Tag $GITHUB_REF_NAME isn't vX.Y.Z"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Notes from CHANGELOG.md
+        run: |
+          # the lines under "## [X.Y.Z]", up to the next "## [" heading
+          awk -v head="## [${{ steps.v.outputs.version }}]" '
+            index($0, "## [") == 1 { if (on) exit; on = (index($0, head) == 1); next }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for ${{ steps.v.outputs.version }}"
+            exit 1
+          fi
+
+      - name: Build
+        run: python3 tools/build.py --version "${{ steps.v.outputs.version }}"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/earthTimeTrial.zip \
+            --title "Time Trials for BeamNG.Earth ${{ steps.v.outputs.version }}" \
+            --notes-file notes.md $pre

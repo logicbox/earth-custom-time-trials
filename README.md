@@ -19,7 +19,8 @@ carries on as normal.
 
 ## Install
 
-1. Download `earthTimeTrial.zip` from the latest release.
+1. Download `earthTimeTrial.zip` from the
+   [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
 2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
@@ -73,6 +74,7 @@ carries on as normal.
   `scripts/` (loads the extension).
 - `tests/` has plain Lua tests for the parts that don't need the game.
 - `tools/build.py` builds the zip.
+- `CHANGELOG.md` is what's new in each release.
 - `docs/DESIGN.md` is the design, kept up to date with the code;
   `docs/RESEARCH.md` is what we've learned about BeamNG.drive and
   BeamNG.Earth along the way.
@@ -89,8 +91,11 @@ python tools/build.py --install
 
 The first builds `dist/earthTimeTrial.zip`; the second also copies it into
 the game's `mods` folder. `--install` finds the game's user folder on its
-own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't. The version
-comes from `VERSION`.
+own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't.
+
+The version stamped into the zip comes from git: the latest `vX.Y.Z` tag,
+and how far past it the build is (`0.2.0-4-gabc1234`), or `0.0.0-dev` with
+no tag. `--version 0.2.0` sets it.
 
 ### Test
 
@@ -108,5 +113,28 @@ it (run from the repo root with `mod/lua/ge/extensions/?.lua` on the path).
 
 CI (`.github/workflows/ci.yml`) runs the specs, syntax-checks the Lua and JS,
 and uploads the built zip on every push.
+
+### Release
+
+Changes players will notice go under **Unreleased** in `CHANGELOG.md` as
+they're made. To release:
+
+1. Turn **Unreleased** into the version's section, `## [0.2.0] - 2026-12-01`,
+   with a new empty **Unreleased** above it; commit and push.
+2. Tag that commit and push the tag:
+
+```bash
+git tag v0.2.0
+```
+
+```bash
+git push origin v0.2.0
+```
+
+The release workflow (`.github/workflows/release.yml`) then runs the checks,
+builds the zip with that version, and publishes it on the Releases page
+with the version's changelog section as its notes. A tag with a suffix
+(`v0.2.0-beta.1`) is a pre-release. A tag that isn't `vX.Y.Z`, or has no
+section in the changelog, publishes nothing.
 
 </details>

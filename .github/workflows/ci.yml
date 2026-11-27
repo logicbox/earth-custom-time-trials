@@ -2,13 +2,17 @@ name: CI
 
 on:
   push:
+    branches: ['**']   # not tags: the release workflow runs these checks itself
   pull_request:
+  workflow_call:       # the release workflow's checks
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the tags, so the zip's version is git describe's
 
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit

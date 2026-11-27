@@ -3,9 +3,13 @@
 
 Zips mod/ into dist/earthTimeTrial.zip with the game folders (lua/, ui/,
 scripts/) at the top of the zip, as BeamNG.Earth's Add-ons page requires, and
-stamps the version from VERSION into earthTimeTrial/version.lua.
+stamps the version into earthTimeTrial/version.lua: --version if given (the
+release workflow passes the tag's), else what git describe says from the
+latest vX.Y.Z tag (0.2.0-4-gabc1234: 4 commits after v0.2.0), else
+0.0.0-dev.
 
     python tools/build.py                 # build dist/earthTimeTrial.zip
+    python tools/build.py --version 0.2.0 # with that version
     python tools/build.py --install       # build, then copy into the game's mods folder
     python tools/build.py --install --mods-dir "D:/BeamNG/current/mods"
 
@@ -33,10 +37,18 @@ SKIP_NAMES = {".DS_Store", "Thumbs.db", "__pycache__"}
 SKIP_SUFFIXES = (".bak", ".tmp", ".swp", "~")
 
 
-def read_version() -> str:
-    path = ROOT / "VERSION"
-    version = path.read_text(encoding="utf-8").strip() if path.exists() else ""
-    return version or "0.0.0-dev"
+def describe_version() -> str:
+    """The version from git: the latest vX.Y.Z tag, with how far past it this
+    commit is (0.2.0-4-gabc1234, -dirty with uncommitted changes); 0.0.0-dev
+    with no tag or no git."""
+    try:
+        out = subprocess.run(
+            ["git", "describe", "--tags", "--match", "v[0-9]*", "--dirty"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "0.0.0-dev"
+    return out[1:] if out.startswith("v") else (out or "0.0.0-dev")
 
 
 def git_commit() -> str | None:
@@ -87,10 +99,10 @@ def check_layout(files: list[Path]) -> None:
         sys.exit(f"error: missing mod/{VERSION_LUA}")
 
 
-def build(out_dir: Path) -> Path:
+def build(out_dir: Path, version: str | None = None) -> Path:
     files = mod_files()
     check_layout(files)
-    version = read_version()
+    version = version or describe_version()
     commit = git_commit()
     built = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -154,11 +166,12 @@ def install(zip_path: Path, mods_dir: Path | None) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=DIST_DIR, help="output folder (default: dist/)")
+    parser.add_argument("--version", help="the version to stamp (default: from git describe)")
     parser.add_argument("--install", action="store_true", help="copy the zip into the game's mods folder")
     parser.add_argument("--mods-dir", type=Path, help="the mods folder to install into")
     args = parser.parse_args(argv)
 
-    zip_path = build(args.out)
+    zip_path = build(args.out, args.version)
     if args.install:
         install(zip_path, args.mods_dir)
     return 0

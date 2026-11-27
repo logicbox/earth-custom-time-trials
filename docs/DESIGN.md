@@ -1046,6 +1046,10 @@ time-trials-for-beamng-earth/
     transfer_spec.lua
   tools/
     build.py                            # zips mod/ into dist/
+  CHANGELOG.md                          # what's new in each release
+  .github/workflows/
+    ci.yml                              # specs, syntax checks, the zip, on every push
+    release.yml                         # a vX.Y.Z tag: checks, zip, GitHub release
 ```
 
 `checkpointDetector`, `session` and the pure-math parts of `geo` don't touch any
@@ -1057,8 +1061,19 @@ The build is a Python script (`tools/build.py`, standard library only) so it
 runs the same on Windows and Linux. It zips `mod/` into
 `dist/earthTimeTrial.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
 the top of the zip, as the BeamNG.Earth Add-ons page requires. It also stamps
-the mod version into the zip. With `--install` it copies the zip into the
+the mod version into the zip (`version.lua`: the version, when it was built
+and the commit): `--version` if given, else `git describe` from the latest
+`vX.Y.Z` tag (`0.2.0-4-gabc1234`), else `0.0.0-dev`. There's no version file:
+the tag is the one source. With `--install` it copies the zip into the
 game's `mods` folder for quick testing.
+
+Releases are made by pushing a `vX.Y.Z` tag: the release workflow runs the
+same checks as CI, builds the zip with the tag's version and publishes a
+GitHub release with it attached (still `earthTimeTrial.zip`, so an update
+replaces the old zip in `mods/`), its notes the version's section of
+`CHANGELOG.md`. A suffixed tag (`-beta.1`) is a pre-release; a tag with no
+changelog section fails before anything is published. Player-visible
+changes are added to the changelog's Unreleased section as they're made.
 
 
 ## 9. Milestones
