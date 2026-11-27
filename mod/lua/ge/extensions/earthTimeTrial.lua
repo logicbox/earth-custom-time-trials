@@ -60,6 +60,7 @@ local st = {
   routesOpen = false,  -- the route list is showing (the list tab)
   routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (as last left: settings timesOpen)
+  collapsed = false,   -- the home panel's collapse button: only the nav bar shows, until a tab is pressed
   mapOpen = false,     -- the compass tab's course map is open (during a run; settings mapOpen)
   deltaFlash = nil,    -- a checkpoint just passed: { delta, time, left = s to show them }
   goLeft = nil,        -- s left to show "GO!" over the screen
@@ -226,6 +227,8 @@ end
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
+  -- collapsed from the home panel: only while it's what would show
+  s.collapsed = (st.collapsed and s.tab == 'home') or nil
   -- the settings dialog (route list only): the unsaved values are kept here,
   -- not only in the app, which the game can recreate (menus, the map)
   if st.settingsDraft and st.mode == 'idle' then
@@ -406,6 +409,8 @@ end
 -- made, or unsaved settings, just drops them for now.)
 function M.toggleTab(tab)
   if not guard() then return end
+  -- collapsed: any tab opens the panel again, at that tab (home included)
+  st.collapsed = false
   if st.mode == 'run' then
     -- disabled once a run is started; otherwise the route is closed
     local rs = st.session and st.session.state
@@ -428,6 +433,14 @@ function M.toggleTab(tab)
     st.routesOpen = true
     pushRoutes()
   end
+  pushState()
+end
+
+-- The home panel's collapse button: hide the panel, leaving the nav bar at
+-- the screen's edge; any of its tabs opens it again (toggleTab).
+function M.collapse()
+  if st.mode ~= 'idle' or currentTab() ~= 'home' then return end
+  st.collapsed = true
   pushState()
 end
 

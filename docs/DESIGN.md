@@ -369,10 +369,15 @@ route.
 
 What the app shows first: a faint blank timer screen (000:00.0) fading into
 the panel, with the logo over it (**Time Trials**, "for **BeamNG.Earth**"),
-the number of routes and the version ("12 routes · v0.1.0"), and three
-buttons: **New route** (as the + tab), **Routes** (as the list tab) and
-**Nearest** (loads the route whose start is nearest the car; greyed out
-with no routes). The route list's distances and order refresh every 5 s
+the number of routes and the version ("12 routes · v0.1.0"), and four
+buttons: **New** (as the + tab), **Routes** (as the list tab), **Nearest**
+(loads the route whose start is nearest the car; greyed out with no
+routes) and a square collapse button, an arrow to the edge (→|) pointing
+to the side of the screen the app is on. With the app on the left the row
+is reversed, so the collapse button is always on that side. Collapsing
+hides the panel, leaving only the nav bar at the app's screen-edge side,
+rounded all round with no tab lit; any of its buttons opens the panel
+again at that tab (Home included). The route list's distances and order refresh every 5 s
 while the list or Home shows, and after a teleport. It's the panels' shared
 minimum height.
 
@@ -386,7 +391,8 @@ the run's `state`).
   the countdown and the run (section 4.1)
 - **Unavailable** (`mode: unavailable`): BeamNG.Earth missing or too old
 - **Home** (`tab: home`, section 4.4)
-  - Time Trials intro, with New route / Routes / Nearest
+  - Time Trials intro, with New / Routes / Nearest / collapse
+  - Collapsed (`collapsed`): the nav bar alone, until a tab is pressed
 - **Routes** (`tab: routes`, section 4.1)
   - Sort pill and its menu: Nearest, Distance, Last Driven, Name, Type
   - The route list, a type badge on each row

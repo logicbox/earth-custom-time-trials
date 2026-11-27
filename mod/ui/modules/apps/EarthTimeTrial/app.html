@@ -1,4 +1,4 @@
-<div class="ett" ng-class="['tab-' + tabSide, { 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
+<div class="ett" ng-class="['tab-' + tabSide, { collapsed: s.collapsed, 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
   <style>
     /* The app is a panel with a tab bar beside it: on the side facing the
        middle of the screen (left when the app is on the right, right when it's
@@ -18,6 +18,13 @@
                      background: rgba(20, 22, 26, 0.85); overflow: hidden; }
     .ett.tab-left .ett-nav { border-radius: 6px 0 0 6px; }
     .ett.tab-right .ett-nav { border-radius: 0 6px 6px 0; }
+    /* collapsed (the home panel's button): the panel hidden, the nav bar alone
+       at the screen's edge side of the app (justified to the row's end, which
+       the reversed row puts on the left), rounded all round, no tab open */
+    .ett.collapsed { justify-content: flex-end; }
+    .ett.collapsed .ett-stack { display: none; }
+    .ett.collapsed .ett-nav { border-radius: 6px; }
+    .ett.collapsed .ett-nav button { box-shadow: none; }
     /* the buttons fill the bar, edge to edge, one under another */
     .ett .ett-nav button { margin: 0; height: 31px; padding: 0; border: 0; border-radius: 0; background: transparent; }
     .ett .ett-nav button:hover { background: rgba(255, 255, 255, 0.08); }
@@ -321,6 +328,12 @@
     .ett .home .info { font-size: 11px; color: #9aa; white-space: nowrap; margin-bottom: 1px; }
     .ett .home .acts { position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; gap: 6px; }
     .ett .home .acts button { flex: 1; margin: 0; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+    /* square, as tall as the others */
+    .ett .home .acts button.dock { flex: none; width: 24px; height: 24px; padding: 0; }
+    /* the app on the left: the buttons the other way round (it on the screen's
+       edge side), and it pointing left */
+    .ett.tab-right .home .acts { flex-direction: row-reverse; }
+    .ett.tab-right .home .acts button.dock svg { transform: scaleX(-1); }
     .ett .ett-stack { flex: 1; min-width: 0; max-height: 100%; display: flex; flex-direction: column; }
     /* the compass hangs under the panel's outer edge (right when the app is on
        the right of the screen, left when it's on the left), set in 8 px from
@@ -376,22 +389,22 @@
 
   <!-- The tab bar: always there, beside the panel -->
   <div class="ett-nav">
-    <button class="icon" ng-class="{ active: s.tab === 'home' }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'home') }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
             title="Earth Time Trial {{ s.version }}" aria-label="Home">
       <!-- a house (Material Icons "home", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
     </button>
-    <button class="icon" ng-class="{ active: s.tab === 'new' }" ng-click="toggleTab('new')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'new') }" ng-click="toggleTab('new')" ng-disabled="tabsOff()"
             title="New route" aria-label="New route">
       <!-- a plus, drawn thick -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <button class="icon" ng-class="{ active: s.tab === 'routes' || s.tab === 'edit' }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'routes' || s.tab === 'edit') }" ng-click="toggleTab('routes')" ng-disabled="tabsOff()"
             title="Routes" aria-label="Routes">
       <!-- a list: three bullets and lines, as tall as the other icons (4 to 20) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M3 4h3.5v3.5H3zM9 4h12v3.5H9zM3 10.25h3.5v3.5H3zM9 10.25h12v3.5H9zM3 16.5h3.5v3.5H3zM9 16.5h12v3.5H9z"/></svg>
     </button>
-    <button class="icon" ng-class="{ active: s.tab === 'settings' }" ng-click="toggleTab('settings')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'settings') }" ng-click="toggleTab('settings')" ng-disabled="tabsOff()"
             title="Settings" aria-label="Settings">
       <!-- a gear (Material Icons "settings", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
@@ -428,13 +441,18 @@
     </div>
     <div class="acts">
       <button class="primary withicon" ng-click="toggleTab('new')">
-        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>New route</button>
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>New</button>
       <button class="withicon" ng-click="toggleTab('routes')">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 4h3.5v3.5H3zM9 4h12v3.5H9zM3 10.25h3.5v3.5H3zM9 10.25h12v3.5H9zM3 16.5h3.5v3.5H3zM9 16.5h12v3.5H9z"/></svg>Routes</button>
       <!-- the route whose start is nearest the car, worked out in the extension when pressed -->
       <button class="withicon" ng-click="loadNearest()" ng-disabled="!routes.length"
               title="{{ routes.length ? 'Load the route that starts nearest the car' : 'No routes yet' }}">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Nearest</button>
+      <!-- collapse the panel, leaving the nav bar: an icon pointing to the screen's edge the
+           app is on; with the app on the left the row is reversed and it's
+           flipped, so it's always at that edge -->
+      <button class="dock icon" ng-click="collapse()" title="Collapse the panel" aria-label="Collapse the panel">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M5.59 7.41 10.18 12l-4.59 4.59L7 18l6-6-6-6zM16 6h2v12h-2z"/></svg></button>
     </div>
   </div>
 

@@ -113,6 +113,8 @@ angular.module('beamng.apps')
         var r = scope.s.mode === 'run' && scope.s.run
         return !!r && (r.state === 'staged' || r.state === 'running')
       }
+      // the home panel's collapse button: only the nav bar stays; any tab reopens it
+      scope.collapse = function () { call('collapse') }
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false }
         scope.formSynced = true
