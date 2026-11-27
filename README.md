@@ -1,9 +1,12 @@
 # Time Trials for BeamNG.Earth
 
-Time trials on any real-world road. [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth)
-streams real roads into BeamNG.drive; this mod lets you turn any of them into
-a timed route. Drop a start, some checkpoints and a finish from your car (or
-from the world map), then drive it against the clock and beat your best time.
+Create time trials on any real-world road. Always wondered how fast you could 
+really drive to your mate's house? Make it a timed sprint! How quick can you  
+actually get around the block? Well turn it into a circuit for hot lapping! 
+
+[BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) streams real roads into BeamNG.drive; this mod lets you turn any of them into a timed route. Drop 
+a start, some checkpoints and a finish from your car (or from the world map), 
+then drive it against the clock and beat your best time.
 
 Routes are stored in real-world coordinates, so they still work after the
 world is rebuilt, and they can be shared with other players as JSON.
@@ -14,9 +17,6 @@ world is rebuilt, and they can be shared with other players as JSON.
 - [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) with modding API
   1.7 or later
 
-Without BeamNG.Earth the app just says it's waiting for it, and the game
-carries on as normal.
-
 ## Install
 
 1. Download `earthTimeTrial.zip` from the
@@ -25,10 +25,8 @@ carries on as normal.
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
 3. Start the game. Check the mod is enabled in the **Mod Manager**.
-4. Load BeamNG.Earth, open the **UI Apps** editor and add **Time Trials for
-   BeamNG.Earth** to your layout.
-5. Optional: bind keys to **Time Trial: abort run** and **Time Trial:
-   restart** under Options › Controls › Bindings › Gameplay.
+4. Load BeamNG.Earth, open the **UI Apps** editor, edit **Earth** layout and 
+   add **Time Trials for BeamNG.Earth** to your layout. 
 
 ## Features
 
@@ -51,7 +49,11 @@ carries on as normal.
 - **Share routes**: export a route as JSON (with or without its map) and
   import routes from other players, by pasting or from files.
 - **Sorted route list**: by nearest, distance, last driven, name or type.
+- Includes a few default routes to get you started (deletable).
+- Docks to the left or right of the screen and can minimise when not needed.
 - Distances in metric or imperial, following the game's own units setting.
+- Optionally bind keys to Time Trial: abort run and Time Trial: restart under 
+  Options › Controls › Bindings › Gameplay.
 
 ## Credits
 
@@ -75,9 +77,6 @@ carries on as normal.
 - `tests/` has plain Lua tests for the parts that don't need the game.
 - `tools/build.py` builds the zip.
 - `CHANGELOG.md` is what's new in each release.
-- `docs/DESIGN.md` is the design, kept up to date with the code;
-  `docs/RESEARCH.md` is what we've learned about BeamNG.drive and
-  BeamNG.Earth along the way.
 
 ### Build
 
