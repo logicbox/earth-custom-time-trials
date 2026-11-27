@@ -1,8 +1,7 @@
 # Time Trials for BeamNG.Earth
 
 Create time trials on any real-world road. Always wondered how fast you could 
-really drive to your mate's house? Make it a timed sprint! How quick can you  
-actually get around the block? Well turn it into a circuit for hot lapping! 
+really drive to your mate's house? Make it a timed sprint! How quick can you actually get around the block? Well turn it into a circuit for hot lapping! 
 
 [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) streams real roads into BeamNG.drive; this mod lets you turn any of them into a timed route. Drop 
 a start, some checkpoints and a finish from your car (or from the world map), 
