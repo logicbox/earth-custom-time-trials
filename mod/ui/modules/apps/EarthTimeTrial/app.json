@@ -1,6 +1,6 @@
 {
   "name": "Time Trials for BeamNG.Earth",
-  "description": "Time trials on any road BeamNG.Earth streams.",
+  "description": "Custom time trials on any road BeamNG.Earth streams.",
   "author": "WillTheConker / logicbox",
   "version": "1.0",
   "directive": "earthTimeTrial",
