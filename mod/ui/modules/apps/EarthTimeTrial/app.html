@@ -328,8 +328,10 @@
     .ett .home .info { font-size: 11px; color: #9aa; white-space: nowrap; margin-bottom: 1px; }
     .ett .home .acts { position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; gap: 6px; }
     .ett .home .acts button { flex: 1; margin: 0; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
-    /* square, as tall as the others */
-    .ett .home .acts button.dock { flex: none; width: 24px; height: 24px; padding: 0; }
+    /* square, as tall as the others; see-through, its border alone (a plain
+       button's hover) */
+    .ett .home .acts button.dock { flex: none; width: 24px; height: 24px; padding: 0; background: transparent; }
+    .ett .home .acts button.dock:hover { background: #3b4554; }
     /* the app on the left: the buttons the other way round (it on the screen's
        edge side), and it pointing left */
     .ett.tab-right .home .acts { flex-direction: row-reverse; }
