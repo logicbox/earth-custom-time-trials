@@ -262,6 +262,13 @@ angular.module('beamng.apps')
         }
       }
       // a file picked from the list: its JSON into the box, to look at and import
+      // the file list closes on a click anywhere outside it, as a select's does
+      function closeFiles (e) {
+        if (!scope.transfer.filesOpen || (e.target.closest && e.target.closest('.import-file'))) return
+        scope.$evalAsync(function () { scope.transfer.filesOpen = false })
+      }
+      element[0].addEventListener('mousedown', closeFiles)
+      scope.$on('$destroy', function () { element[0].removeEventListener('mousedown', closeFiles) })
       scope.pickImportFile = function (name) {
         scope.transfer.file = name
         scope.transfer.filesOpen = false
