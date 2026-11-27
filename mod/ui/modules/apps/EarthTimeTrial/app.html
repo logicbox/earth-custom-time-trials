@@ -332,7 +332,7 @@
     /* (its negative margins undo the panel's padding, so its min height is
        the whole panel's: the shared 139 px) */
     /* Home's help button, floating top right: just the icon, faint until pointed at */
-    .ett .home .help-btn { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 3px; margin: 0;
+    .ett .home .help-btn { position: absolute; top: 10px; right: 12px; z-index: 2; padding: 3px; margin: 0;
                            background: transparent; border: 0; opacity: 0.7; }
     .ett .home .help-btn:hover { background: transparent; opacity: 1; }
     /* the help page: short headed lists */
@@ -507,23 +507,24 @@
     <div class="ett-body help">
       <h4>Make a route</h4>
       <ul>
-        <li>Stop at the start, facing the way to go, and <b>Add from car</b>.</li>
-        <li>Add checkpoints from the car, or a world map (M) destination with
+        <li>Press <b>Add from car</b>. Your car's position and direction determine the starting point.</li>
+        <li>Add checkpoints from the car, or the world map (M) destination with
           <b>Add from GPS</b>.</li>
         <li><b>Make a circuit</b> for hot laps (3+ checkpoints).</li>
+        <li>If <b>GPS routing</b> isn't working for you, disable it in settings</li>
       </ul>
       <h4>Drive it</h4>
       <ul>
         <li>Open the route, get to the start (<b>Navigate</b> or <b>Teleport</b>), stop
           in it and press <b>Start</b>.</li>
         <li>Drive through each checkpoint; its arrow shows the way.</li>
-        <li>A reset adds 5 s. Your first clean run maps the route.</li>
+        <li>A reset adds a 5sec penalty. Your first clean run maps the route.</li>
       </ul>
       <h4>Times and sharing</h4>
       <ul>
         <li>Records are kept per car, for saved configs only.</li>
-        <li><b>Export</b> and <b>Import</b> share routes as JSON.</li>
-        <li>Bind <b>abort</b> and <b>restart</b> keys in Controls.</li>
+        <li><b>Export</b> and <b>Import</b> to share routes as JSON.</li>
+        <li>Optionally bind <b>time trial</b> abort and restart keys in Controls.</li>
       </ul>
     </div>
     <div class="ett-foot">
