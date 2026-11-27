@@ -331,6 +331,17 @@
        buttons over it */
     /* (its negative margins undo the panel's padding, so its min height is
        the whole panel's: the shared 139 px) */
+    /* Home's help button, floating top right: just the icon, faint until pointed at */
+    .ett .home .help-btn { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 3px; margin: 0;
+                           background: transparent; border: 0; opacity: 0.7; }
+    .ett .home .help-btn:hover { background: transparent; opacity: 1; }
+    /* the help page: short headed lists */
+    .ett .help { font-size: 12px; }
+    .ett .help h4 { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: #e59a2a; }
+    .ett .help ul { list-style: disc; margin: 0 0 7px; padding-left: 14px; }
+    .ett .help li { padding: 0; border: 0; margin: 0 0 2px; line-height: 1.3; }
+    .ett .help li::marker { color: #9aa; }
+    .ett .help b { font-weight: 600; color: #fff; }
     .ett .ett-mode.home { position: relative; margin: -8px -10px; min-height: 139px; }
     /* the timer screen filling the panel inside its padding, its digits
        barely there, and over it (::before, under the glare) the panel's grey
@@ -412,7 +423,7 @@
   <!-- The tab bar: always there, beside the panel -->
   <div class="ett-navcol">
   <div class="ett-nav">
-    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'home') }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
+    <button class="icon" ng-class="{ active: !s.collapsed && (s.tab === 'home' || s.tab === 'help') }" ng-click="toggleTab('home')" ng-disabled="tabsOff()"
             title="Earth Time Trial {{ s.version }}" aria-label="Home">
       <!-- a house (Material Icons "home", Apache-2.0) -->
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -464,6 +475,10 @@
       <div class="big time"><span>000</span><svg class="sep" viewBox="0 0 23 75"><polygon points="4.5,61 15.5,61 16.6,50 5.6,50"/><polygon points="7.8,29 18.8,29 20,18 9,18"/></svg
         ><span>00</span><svg class="sep" viewBox="0 0 20 75"><polygon points="3,75 14,75 15.2,64 4.2,64"/></svg><span>0</span></div>
     </div>
+    <!-- help: a ? in a circle, top right (Material Icons "help_outline", Apache-2.0) -->
+    <button class="help-btn icon" ng-click="openHelp()" title="Help" aria-label="Help">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#fff" d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg>
+    </button>
     <div class="logo-row">
       <div class="logo"><div class="l1">Time Trials</div><div class="l2">for <b>BeamNG.Earth</b></div></div>
       <div class="info">{{ routes.length }} route{{ routes.length === 1 ? '' : 's' }} · v{{ s.version }}</div>
@@ -482,6 +497,38 @@
            flipped, so it's always at that edge -->
       <button class="dock icon" ng-click="collapse()" title="Collapse the panel" aria-label="Collapse the panel">
         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M5.59 7.41 10.18 12l-4.59 4.59L7 18l6-6-6-6zM16 6h2v12h-2z"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Help (Home's ? button): a few tips, as short as they can be; Back (or
+       the Home tab) goes back to Home -->
+  <div class="ett-mode" ng-if="s.tab === 'help'">
+    <h3>Help</h3>
+    <div class="ett-body help">
+      <h4>Make a route</h4>
+      <ul>
+        <li>Stop at the start, facing the way to go, and <b>Add from car</b>.</li>
+        <li>Add checkpoints from the car, or a world map (M) destination with
+          <b>Add from GPS</b>.</li>
+        <li><b>Make a circuit</b> for hot laps (3+ checkpoints).</li>
+      </ul>
+      <h4>Drive it</h4>
+      <ul>
+        <li>Open the route, get to the start (<b>Navigate</b> or <b>Teleport</b>), stop
+          in it and press <b>Start</b>.</li>
+        <li>Drive through each checkpoint; its arrow shows the way.</li>
+        <li>A reset adds 5 s. Your first clean run maps the route.</li>
+      </ul>
+      <h4>Times and sharing</h4>
+      <ul>
+        <li>Records are kept per car, for saved configs only.</li>
+        <li><b>Export</b> and <b>Import</b> share routes as JSON.</li>
+        <li>Bind <b>abort</b> and <b>restart</b> keys in Controls.</li>
+      </ul>
+    </div>
+    <div class="ett-foot">
+      <span></span>
+      <span><button ng-click="closeHelp()">Back</button></span>
     </div>
   </div>
 

@@ -113,6 +113,9 @@ angular.module('beamng.apps')
         var r = scope.s.mode === 'run' && scope.s.run
         return !!r && (r.state === 'staged' || r.state === 'running')
       }
+      // Home's ? button: the help page; Back to Home
+      scope.openHelp = function () { call('openHelp') }
+      scope.closeHelp = function () { call('closeHelp') }
       // the home panel's collapse button: only the nav bar stays; any tab reopens it
       scope.collapse = function () { call('collapse') }
       scope.newRoute = function () {

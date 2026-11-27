@@ -30,4 +30,5 @@ The first release.
   or pick a file).
 - A sorted route list: nearest, distance, last driven, name or type.
 - A collapse button on the home panel, leaving just the nav bar.
+- A help page of quick tips, from the ? on the home panel.
 - Distances in metric or imperial, following the game's units setting.

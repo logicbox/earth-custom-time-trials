@@ -58,6 +58,7 @@ local st = {
   altTimer = 0,
   routeCache = nil,    -- list from routeStore, refreshed on demand
   routesOpen = false,  -- the route list is showing (the list tab)
+  helpOpen = false,    -- the help page, over Home (its ? button)
   routeSort = { by = 'nearest', desc = false },  -- the route list's order (its sort menu)
   runExpanded = false, -- a loaded route's panel shows the detailed timing (as last left: settings timesOpen)
   collapsed = false,   -- the home panel's collapse button: only the nav bar shows, until a tab is pressed
@@ -177,6 +178,7 @@ local function currentTab()
   if st.mode ~= 'idle' then return nil end
   if st.settingsDraft then return 'settings' end
   if st.routesOpen then return 'routes' end
+  if st.helpOpen then return 'help' end
   return 'home'   -- the blank home panel: one tab is always open
 end
 
@@ -411,6 +413,11 @@ function M.toggleTab(tab)
   if not guard() then return end
   -- collapsed: any tab opens the panel again, at that tab (home included)
   st.collapsed = false
+  -- Home from the help page: back to Home
+  if tab == 'home' and st.helpOpen then
+    st.helpOpen = false
+    return pushState()
+  end
   if st.mode == 'run' then
     -- disabled once a run is started; otherwise the route is closed
     local rs = st.session and st.session.state
@@ -425,6 +432,7 @@ function M.toggleTab(tab)
   end
   st.settingsDraft = nil
   st.routesOpen = false
+  st.helpOpen = false
   st.message = nil
   -- (the list while editing a route goes back to the list, the route's own)
   if tab == 'new' then return M.newRoute() end
@@ -433,6 +441,19 @@ function M.toggleTab(tab)
     st.routesOpen = true
     pushRoutes()
   end
+  pushState()
+end
+
+-- The home panel's ? button: the help page, over Home; Back (or the Home
+-- tab) closes it.
+function M.openHelp()
+  if st.mode ~= 'idle' or currentTab() ~= 'home' then return end
+  st.helpOpen = true
+  pushState()
+end
+
+function M.closeHelp()
+  st.helpOpen = false
   pushState()
 end
 
