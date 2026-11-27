@@ -25,6 +25,12 @@ local function gameBackend()
   return {
     read = function(path) return jsonReadFile(path) end,
     write = function(path, data) return jsonWriteFile(path, data, true) end,
+    -- text as it is (an export, laid out by the app); its folder made first
+    writeText = function(path, text)
+      local dir = path:match('^(.*)/[^/]*$')
+      if dir then pcall(function() if not FS:directoryExists(dir) then FS:directoryCreate(dir, true) end end) end
+      return writeFile(path, text) and true or false
+    end,
     list = function(dir)
       local out = {}
       for _, p in ipairs(FS:findFiles(dir, '*.json', 0, false, false) or {}) do out[#out + 1] = p end
@@ -306,6 +312,36 @@ function M.listImports() return jsonFiles(M.IMPORT_DIR) end
 
 -- An import file's content (a table, from its JSON), or nil and why not.
 function M.readImport(name) return readJson(M.IMPORT_DIR, name) end
+
+-- Export's Save to file: the route's JSON, as the app laid it out, in a
+-- file named after the route, in the export folder. A name already there
+-- gets " (n)" added (uniqueName), so nothing is overwritten.
+M.EXPORT_DIR = M.ROOT .. 'export/'
+M.FILE_NAME_MAX = 80   -- characters, before .json
+
+-- A route name as a file name: characters Windows doesn't allow in one
+-- (and control characters) as "-", no leading dot or trailing dot or
+-- space, at most FILE_NAME_MAX characters; "route" if nothing is left.
+function M.fileNameFor(name)
+  local f = tostring(name or ''):gsub('[%c/\\:%*%?"<>|]', '-')
+  f = f:sub(1, M.FILE_NAME_MAX):gsub('^[%s%.]+', ''):gsub('[%s%.]+$', '')
+  return f ~= '' and f or 'route'
+end
+
+-- Save text as name's export file. Returns the file name (with .json), or
+-- nil and why not.
+function M.saveExport(name, text)
+  if type(text) ~= 'string' or text == '' then return nil, 'Nothing to save' end
+  local taken = {}
+  for _, path in ipairs(io_().list(M.EXPORT_DIR)) do
+    local n = path:match('([^/]+)%.json$')
+    if n then taken[#taken + 1] = n end
+  end
+  local file = M.uniqueName(M.fileNameFor(name), taken) .. '.json'
+  local ok = io_().writeText and io_().writeText(M.EXPORT_DIR .. file, text)
+  if not ok then return nil, 'Could not save ' .. file end
+  return file
+end
 
 -- The default routes shipped in the mod (exported routes, as JSON).
 M.DEFAULTS_DIR = 'lua/ge/extensions/earthTimeTrial/routes/'

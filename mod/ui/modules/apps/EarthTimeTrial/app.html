@@ -298,6 +298,10 @@
     .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
     .ett .ett-modal input.coords { width: 170px; font-variant-numeric: tabular-nums; }
     /* Import and Export: the route as JSON, in a box the dialog's width */
+    /* Export's Save to file, under the JSON, with where it went beside it */
+    .ett .ett-modal .save-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .ett .ett-modal .save-row button { margin: 0; flex: none; }
+    .ett .ett-modal .saved { margin-top: 4px; word-break: break-word; }
     .ett .ett-modal textarea.route-text { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0; resize: none;
                                           background: #11141a; color: #eee; border: 1px solid #455; border-radius: 3px;
                                           padding: 4px 5px; font-family: monospace; font-size: 11px; line-height: 1.3; }
@@ -951,9 +955,20 @@
           <div class="error" ng-if="transfer.error">{{ transfer.error }}</div>
         </div>
         <div ng-if="transfer.done">
-          <div class="muted">Copy this JSON to keep or share it.</div>
+          <div class="muted">Copy this JSON to keep or share it, or save it to a file.</div>
           <textarea class="route-text" rows="6" ng-model="transfer.text" readonly
                     aria-label="Exported route JSON" spellcheck="false"></textarea>
+          <!-- Save to file: into the export folder, in the game's user folder -->
+          <div class="save-row">
+            <button class="withicon" ng-click="saveExport()" ng-disabled="transfer.saving">
+              <!-- a floppy disk (Material Icons "save", Apache-2.0) -->
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></svg>Save to file</button>
+            <a href="" class="link small" ng-if="transfer.saved" ng-click="openExportFolder()">Open folder</a>
+          </div>
+          <!-- where it went: its name, in the export folder of the game's user folder -->
+          <div class="muted small saved" ng-if="transfer.saved">Saved as {{ transfer.saved.file }} in the game's
+            user folder, {{ transfer.saved.folder }}</div>
+          <div class="error" ng-if="transfer.error">{{ transfer.error }}</div>
         </div>
       </div>
       <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->

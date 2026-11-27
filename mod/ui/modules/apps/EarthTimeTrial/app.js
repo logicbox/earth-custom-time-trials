@@ -262,7 +262,8 @@ angular.module('beamng.apps')
         if (scope.transfer.file) call('loadImportFile', scope.transfer.file)
       }
       scope.exportRoute = function () {
-        scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false, error: null }
+        scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false, error: null,
+                           saved: null, saving: false }
         scope.confirmBox = {
           kind: 'export', title: 'Export Route', okLabel: 'Export',
           ok: function () {
@@ -318,6 +319,22 @@ angular.module('beamng.apps')
           scope.transfer.done = true
           box.okLabel = 'Copy'
           box.cancelLabel = 'Close'
+        })
+      })
+      // Save to file: the JSON as shown, into the export folder (the answer:
+      // EarthTimeTrialExportSaved, with its file name or why not)
+      scope.saveExport = function () {
+        scope.transfer.saving = true
+        scope.transfer.error = null
+        call('saveExportFile', scope.transfer.text)
+      }
+      scope.openExportFolder = function () { call('openExportFolder') }
+      scope.$on('EarthTimeTrialExportSaved', function (event, a) {
+        scope.$evalAsync(function () {
+          if (!scope.confirmBox || scope.confirmBox.kind !== 'export') return
+          scope.transfer.saving = false
+          if (a && a.file) scope.transfer.saved = { file: a.file, folder: a.folder }
+          else scope.transfer.error = (a && a.error) || 'Could not save the file'
         })
       })
       scope.$on('EarthTimeTrialImport', function (event, a) {

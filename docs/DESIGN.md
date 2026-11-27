@@ -256,7 +256,11 @@ Route an **Export** pill.
   page opens.
 - **Export Route**: **Include the route map** (if it has one), then
   **Export** shows the saved route's JSON (not unsaved changes), compact and
-  in a set order, with **Copy** to put it on the clipboard.
+  in a set order, with **Copy** to put it on the clipboard and **Save to
+  file** to write it, as shown, to the export folder (section 5.3), named
+  after the route. It then says where it went ("Saved as Col de Turini.json
+  in the game's user folder, settings/earthTimeTrial/export/") with an
+  **Open folder** link that opens that folder in the system's file browser.
 
 **Editing a route**: **Edit** on the route's page opens the same panel as
 **Edit Route**, with a warning that changing checkpoints clears the route's
@@ -503,6 +507,7 @@ Stored under the user folder so they survive mod updates:
   routes/<routeId>.json
   times/<routeId>.json
   import/<name>.json        routes to import (Create Route's Import lists them)
+  export/<name>.json        routes saved from Export's Save to file
 ```
 
 Route file:
@@ -597,6 +602,13 @@ ends in rather than adding another ("Turini (2)" comes in as "Turini (3)",
 never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's length, or the straight
 lines between its checkpoints). The import folder holds exported routes to
 import from files.
+
+Save to file names its file after the route, with characters a file name
+can't have (`/ \ : * ? " < > |`) as "-", no leading or trailing dots or
+spaces, and at most 80 characters (`routeStore.FILE_NAME_MAX`). A name
+already in the export folder gets " (n)" as an imported route's does, so no
+file is overwritten. Only the user folder can be written (RESEARCH.md,
+Files), so exports can't go anywhere else.
 
 Files in either folder are read by name: any name ending `.json` (commas
 and the like are fine), but nothing that leads out of the folder.

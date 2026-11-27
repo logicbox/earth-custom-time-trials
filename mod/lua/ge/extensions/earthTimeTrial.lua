@@ -5,8 +5,8 @@
 -- bngApi.engineLua('extensions.earthTimeTrial.<command>(...)') and shows the
 -- state it gets back on the 'EarthTimeTrialState' and 'EarthTimeTrialRoutes'
 -- guihooks events (and, for Import and Export, answers on
--- 'EarthTimeTrialExport', 'EarthTimeTrialImport', 'EarthTimeTrialImportFiles'
--- and 'EarthTimeTrialImportFile').
+-- 'EarthTimeTrialExport', 'EarthTimeTrialExportSaved', 'EarthTimeTrialImport',
+-- 'EarthTimeTrialImportFiles' and 'EarthTimeTrialImportFile').
 --
 -- Fails safe: without BeamNG.Earth API 1.7+ it shows a message and stays idle.
 
@@ -819,6 +819,29 @@ function M.exportRoute(withMap)
   local route = ed and routeStore.loadRoute(ed.id)
   if not route then return answer('EarthTimeTrialExport', { error = 'The route could not be loaded' }) end
   answer('EarthTimeTrialExport', { data = transfer.toExport(route, withMap and true or false) })
+end
+
+-- Export's Save to file: the JSON the app laid out (text), saved in the
+-- export folder under the route's name (routeStore.saveExport). Answers
+-- EarthTimeTrialExportSaved: { file, folder } or { error }.
+function M.saveExportFile(text)
+  local ed = st.mode == 'recording' and st.recorder and st.recorder.editing
+  local route = ed and routeStore.loadRoute(ed.id)
+  if not route then return answer('EarthTimeTrialExportSaved', { error = 'The route could not be loaded' }) end
+  local file, err = routeStore.saveExport(route.name, text)
+  if not file then
+    logm('W', 'Export not saved: ' .. tostring(err))
+    return answer('EarthTimeTrialExportSaved', { error = err })
+  end
+  logm('I', 'Exported ' .. route.name .. ' to ' .. routeStore.EXPORT_DIR .. file)
+  answer('EarthTimeTrialExportSaved', { file = file, folder = routeStore.EXPORT_DIR })
+end
+
+-- Open the export folder in the system's file browser (the game's own way of
+-- opening a user-folder path, as its Open user folder does).
+function M.openExportFolder()
+  local ok, err = pcall(function() Engine.Platform.exploreFolder('/' .. routeStore.EXPORT_DIR) end)
+  if not ok then logm('W', 'Could not open the export folder: ' .. tostring(err)) end
 end
 
 -- Import a route (a table, from its JSON): if it's sound (transfer.validate)

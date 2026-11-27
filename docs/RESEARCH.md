@@ -324,6 +324,13 @@ planned for now; notes kept for later.
   '*.json', 0, false, false)`, `FS:fileExists`, `FS:removeFile`.
 - **[game]** Files written under `settings/earthTimeTrial/` survive mod
   updates.
+- **[source]** Lua can only write inside the user folder (its paths are
+  relative to it); there's no way to write to the player's home folder or
+  anywhere else. `writeFile(path, text)` writes text as it is.
+- **[guess]** `Engine.Platform.exploreFolder('/settings/...')` opens a
+  user-folder path in the system's file browser, as the game's own Open
+  user folder button does. Export's Open folder uses it (in a pcall,
+  logging if it fails); not yet tried in the game.
 
 ### Reloading during development
 

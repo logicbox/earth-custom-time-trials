@@ -15,6 +15,7 @@ local function memoryBackend()
       return out
     end,
     remove = function(path) files[path] = nil end,
+    writeText = function(path, text) files[path] = text; return true end,
   }
 end
 
@@ -293,5 +294,29 @@ describe('times', function()
   it('records runs to disk', function()
     store.recordRun('aaaa0001', { vehicle = 'a', total = 30, splits = { 30 } })
     assert.equal(30, store.fastestRunFor('aaaa0001', 'a').total)
+  end)
+end)
+
+describe('saving an export to a file', function()
+  before_each(function() store.setBackend(memoryBackend()) end)
+
+  it('names it after the route, made safe for a file name', function()
+    assert.equal('Col de Turini', store.fileNameFor('Col de Turini'))
+    assert.equal('A-B- C-', store.fileNameFor('A/B: C?'))
+    assert.equal('Hidden', store.fileNameFor('..Hidden. '))
+    assert.equal('route', store.fileNameFor('...'))
+    assert.equal(store.FILE_NAME_MAX, #store.fileNameFor(string.rep('x', store.FILE_NAME_MAX + 20)))
+  end)
+
+  it('writes the text as it is in the export folder, never overwriting', function()
+    assert.equal('Col de Turini.json', store.saveExport('Col de Turini', '{ "a": 1 }'))
+    assert.equal('{ "a": 1 }', files[store.EXPORT_DIR .. 'Col de Turini.json'])
+    assert.equal('Col de Turini (2).json', store.saveExport('Col de Turini', '{}'))
+    assert.equal('col de turini (3).json', store.saveExport('col de turini', '{}'))   -- (case doesn't make it new)
+  end)
+
+  it('saves nothing without text', function()
+    local file, err = store.saveExport('One', '')
+    assert.is_nil(file); assert.equal('Nothing to save', err)
   end)
 end)
