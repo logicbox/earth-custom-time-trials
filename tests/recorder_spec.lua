@@ -209,3 +209,55 @@ describe('recorder', function()
     assert.equal(0, #r.checkpoints)
   end)
 end)
+
+describe('making a circuit\'s checkpoint the start', function()
+  -- start, then 1 north of it, 2 to the north-east, 3 east (placed from the GPS: no heading)
+  local function circuit()
+    return recorder.fromRoute({ type = 'circuit', checkpoints = {
+      { lat = 43.0, lon = 7.0, alt = 10, heading = 90, width = 8 },
+      { lat = 43.01, lon = 7.0, alt = 10, heading = 45, width = 8 },
+      { lat = 43.01, lon = 7.01, alt = 10, heading = 0, width = 8 },
+      { lat = 43.0, lon = 7.01, alt = 10, heading = 0, width = 8 },
+    } })
+  end
+  local function order(r)
+    local out = {}
+    for i, g in ipairs(r.checkpoints) do out[i] = g.lat .. ',' .. g.lon end
+    return table.concat(out, ' ')
+  end
+
+  it('turns the loop round so it comes first, the same way round', function()
+    local r = circuit()
+    assert.is_not_nil(r:makeStart(3))
+    assert.equal('43.01,7.01 43,7.01 43,7 43.01,7', order(r))
+  end)
+
+  it('keeps a heading placed from the car', function()
+    local r = circuit()
+    r:makeStart(2)
+    assert.equal(45, r.checkpoints[1].heading)
+  end)
+
+  it('points one without a heading towards the next checkpoint', function()
+    local r = circuit()
+    r:makeStart(3)   -- next: 3, due south of it
+    assert.near(180, r.checkpoints[1].heading, 0.1)
+    r = circuit()
+    r:makeStart(4)   -- next: the old start, due west
+    assert.near(270, r.checkpoints[1].heading, 0.1)
+  end)
+
+  it('changes the course, so saving clears the times and map', function()
+    local route = { type = 'circuit', checkpoints = circuit().checkpoints }
+    local r = circuit()
+    r:makeStart(2)
+    assert.is_true(r:changesCourse(route, true))
+  end)
+
+  it('does nothing for the start itself or one that isn\'t there', function()
+    local r = circuit()
+    local before = order(r)
+    assert.is_nil(r:makeStart(1)); assert.is_nil(r:makeStart(9))
+    assert.equal(before, order(r))
+  end)
+end)

@@ -7,9 +7,12 @@ _G.ColorI = function() return {} end
 _G.Point2F = function(a, b) return { a, b } end
 _G.String = function(s) return s end
 local function fakeDrawer()
-  drawn = { cylinders = 0, prisms = {}, labels = {} }
+  drawn = { cylinders = 0, columns = {}, prisms = {}, labels = {} }
   _G.debugDrawer = {
-    drawCylinder = function() drawn.cylinders = drawn.cylinders + 1 end,
+    drawCylinder = function(_, a, b, r, c)
+      drawn.cylinders = drawn.cylinders + 1
+      drawn.columns[#drawn.columns + 1] = { a = a, b = b, radius = r, colour = c }
+    end,
     drawSquarePrism = function(_, a, b, s1, s2, c) drawn.prisms[#drawn.prisms + 1] = { a = a, b = b, size = s1, colour = c } end,
     drawTextAdvanced = function(_, p, s) drawn.labels[#drawn.labels + 1] = s end,
   }
@@ -226,6 +229,18 @@ describe('making a route', function()
   it('shows each checkpoint\'s which-way sign, none on a sprint\'s finish', function()
     assert.equal('ahead right', signsFor(false))
     assert.equal(3, drawn.cylinders)
+  end)
+
+  it('draws a draft moved from the car unlabelled, not faded however close', function()
+    local car = p(0, 100)
+    fakeDrawer()
+    renderer.drawRecorder(frames, car, { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 })
+    assert.equal(4, drawn.cylinders)
+    assert.equal(3, #drawn.labels)                 -- the three placed checkpoints only
+    local draft, placed = drawn.columns[1], drawn.columns[3]   -- (drawn first), checkpoint 1 under the car
+    assert.near(1, draft.a.x, 1e-9)
+    assert.near(renderer.NEAR_MIN_ALPHA, placed.colour.a, 1e-9)   -- faded right up close
+    assert.truthy(draft.colour.a > placed.colour.a)                -- the draft isn't
   end)
 
   it('points a circuit\'s last checkpoint back to the start', function()

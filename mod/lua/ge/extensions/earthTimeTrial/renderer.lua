@@ -269,8 +269,11 @@ end
 -- Each has its which-way sign, as a run would show it from where the car is:
 -- the turn to the checkpoint after it (a circuit's last: back to the start;
 -- a sprint's last, the finish, has none). carDir: the car's forward
--- direction; circuit: the route is ticked as a circuit.
-function M.drawRecorder(frames, carPos, carDir, circuit)
+-- direction; circuit: the route is ticked as a circuit. preview: a frame
+-- (start: it's the start) for where a checkpoint being edited would move to,
+-- drawn as a temporary column, unlabelled and at full opacity however close.
+function M.drawRecorder(frames, carPos, carDir, circuit, preview)
+  if preview then M.drawCheckpoint(preview, preview.start and 'start' or 'recorded', nil, carPos, nil, true) end
   for i, f in ipairs(frames) do
     M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', i == 1 and 'START' or tostring(i - 1), carPos)
     local after = frames[i + 1] or (circuit and frames[1]) or nil

@@ -223,9 +223,22 @@ fainter one for the checkpoint after it (section 6.5).
    opens a dialog with its position (typed, or from the car or the GPS) and
    an **Advanced** section with its **Altitude** (empty: measured when the
    car comes near), **Heading** and **Width** (3 to 60 m). A typed or GPS
-   position has no altitude yet; the start can't be moved to the GPS. The
-   dialog's draft is kept in the extension, so it survives the game
-   recreating the app.
+   position has no altitude yet; the start can't be moved to the GPS. Moved
+   from the car, the draft shows in the world as a temporary column there,
+   unlabelled and not faded close up, until **Update** moves the checkpoint
+   (or Cancel, or another move, drops it). The dialog's draft is kept in the
+   extension, so it survives the game recreating the app.
+
+   Editing a circuit, each checkpoint but the start also has a small
+   chequered flag button (four checks, like the map's finish) after its
+   edit button. It asks to **Make this checkpoint the start** ("Will
+   reorder checkpoints, remove lap times and require a re-mapping");
+   **Update** turns the loop round so that
+   checkpoint comes first, the order round it unchanged (S, 1, 2, 3 with 2
+   chosen: 2, 3, S, 1). The new start keeps its heading if it was placed
+   from the car; one from the GPS (no heading) is pointed towards the next
+   checkpoint. Like any change, it's only saved with **Save**, which then
+   clears the times and the route map, as the course has changed.
 3. Name the route and press **Save**: it's saved and its page opens.
    - By default it's a sprint, and the last checkpoint is the finish.
    - **Make a circuit** makes the start the finish line too. A circuit is

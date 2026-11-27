@@ -197,6 +197,21 @@ angular.module('beamng.apps')
           ok: function () { scope.removeCheckpoint(i) }
         })
       }
+      // a circuit's flag on a checkpoint (Edit Route): make it the start?
+      scope.askMakeStart = function (i) {
+        if (!scope.s.recorder || !scope.s.recorder.checkpoints[i]) return
+        scope.confirm({
+          title: 'Move the start',
+          text: 'Make this checkpoint the start',
+          detail: 'Will reorder checkpoints, remove lap times and require a re-mapping',
+          okLabel: 'Update',
+          ok: function () { call('makeStart', i + 1) }
+        })
+      }
+      // the flag buttons: only editing a saved circuit
+      scope.canMoveStart = function () {
+        return !!(scope.s.recorder && scope.s.recorder.editing && scope.form && scope.form.circuit && scope.s.recorder.canCircuit)
+      }
       // the route page's Records: the Route Record page, and Back from it
       scope.openRecord = function () { call('openRecords') }
       scope.closeRecords = function () { call('closeRecords') }

@@ -621,7 +621,9 @@ end
 -- here (the game can recreate the app). It can be typed in, or taken from the
 -- car or the GPS destination; Update moves the checkpoint, Cancel drops it.
 -- `rev` changes when the draft is moved from the car or the GPS, so the app
--- refreshes its text field.
+-- refreshes its text field. Moved from the car, the draft is drawn as a
+-- temporary column there (`carPreview`) until Update or Cancel, or until
+-- it's moved some other way.
 
 function M.editCheckpoint(i)
   if st.mode ~= 'recording' or not st.recorder.checkpoints[i] then return end
@@ -650,6 +652,7 @@ function M.setEditFrom(source)
   if p then
     p.width = e.point.width   -- the width set in Advanced stays
     e.point, e.rev, e.error, e.fieldError = p, e.rev + 1, nil, nil
+    e.carPreview = source == 'car' or nil
   else
     e.error = err
   end
@@ -673,6 +676,7 @@ function M.setEditText(lat, lon)
   if e.point.headingSet then p.heading, p.headingSet = e.point.heading, true end
   p.width = e.point.width
   e.point = p
+  e.carPreview = nil
   pushState()   -- the Advanced section shows the height gone
 end
 
@@ -702,6 +706,19 @@ end
 function M.cancelEdit()
   if st.mode ~= 'recording' or not st.recorder then return end
   st.recorder.edit = nil
+  pushState()
+end
+
+-- A circuit's flag button on a checkpoint in the list (Edit Route), once
+-- confirmed: that checkpoint becomes the start (recorder.makeStart). Saved
+-- with Save, which then clears the times and the route map, as any change
+-- to the course does.
+function M.makeStart(i)
+  if st.mode ~= 'recording' or not (st.recorder.form and st.recorder.form.circuit) then return end
+  st.recorder.edit = nil
+  local g = st.recorder:makeStart(i)
+  if g then logm('I', string.format('Checkpoint %d made the start, heading %.1f degrees', i - 1, g.heading)) end
+  st.message = nil
   pushState()
 end
 
@@ -1411,8 +1428,14 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
       end
       local carPos = carState(veh)
       local okDir, dir = pcall(function() return veh:getDirectionVector() end)
+      -- a checkpoint's draft moved from the car, in the dialog: where it would go
+      local e, preview = st.recorder.edit, nil
+      if e and e.carPreview and e.point.lat then
+        local pos = geo.toGame(e.point.lat, e.point.lon, e.point.alt or 0)
+        if pos then preview = { pos = pos, width = e.point.width, start = e.index == 1 } end
+      end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
-        st.recorder.form and st.recorder.form.circuit or false)
+        st.recorder.form and st.recorder.form.circuit or false, preview)
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map

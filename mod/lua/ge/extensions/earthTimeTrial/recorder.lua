@@ -189,6 +189,24 @@ function Recorder:remove(i)
   return table.remove(self.checkpoints, i)
 end
 
+-- A circuit's checkpoint i becomes the start: the loop is turned round so
+-- it's first, the order round it unchanged (S, 1, 2, 3 with 2 chosen: 2, 3,
+-- S, 1). The start needs a heading (the way the car is set down after
+-- Teleport to start): its own if it was placed from the car, else (a GPS
+-- point: none, 0) towards the next checkpoint.
+function Recorder:makeStart(i)
+  local cps = self.checkpoints
+  if type(i) ~= 'number' or i < 2 or not cps[i] then return nil end
+  local turned = {}
+  for k = 1, #cps do turned[k] = cps[(i + k - 2) % #cps + 1] end
+  self.checkpoints = turned
+  local s, nx = turned[1], turned[2]
+  if s.fromGps or (s.heading or 0) == 0 then
+    s.heading = round(geo.bearing(s.lat, s.lon, nx.lat, nx.lon) % 360, 1) % 360
+  end
+  return s
+end
+
 -- Can the route be made a circuit yet? It needs CIRCUIT_MIN checkpoints, the
 -- start included, to go round.
 function Recorder:canCircuit()
