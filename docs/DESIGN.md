@@ -607,7 +607,11 @@ highest there is, " (2)", " (3)" and so on, replacing a count it already
 ends in rather than adding another ("Turini (2)" comes in as "Turini (3)",
 never "Turini (2) (2)"). Its `estimatedDistance` is worked out again (the map's length, or the straight
 lines between its checkpoints). The import folder holds exported routes to
-import from files.
+import from files: Import lists what's in it each time it opens (picked from
+a list of the app's own: a `<select>`'s drop-down doesn't show in the game's
+UI). The extension makes the folder when it loads if it isn't there (after
+the default routes, as making it makes the user folder), so it's ready to
+drop files in.
 
 Save to file names its file after the route, with characters a file name
 can't have (`/ \ : * ? " < > |`) as "-", no leading or trailing dots or

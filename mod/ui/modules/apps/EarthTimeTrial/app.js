@@ -261,8 +261,10 @@ angular.module('beamng.apps')
         }
       }
       // a file picked from the list: its JSON into the box, to look at and import
-      scope.pickImportFile = function () {
-        if (scope.transfer.file) call('loadImportFile', scope.transfer.file)
+      scope.pickImportFile = function (name) {
+        scope.transfer.file = name
+        scope.transfer.filesOpen = false
+        if (name) call('loadImportFile', name)
       }
       scope.exportRoute = function () {
         scope.transfer = { text: '', withMap: !!(scope.s.recorder && scope.s.recorder.measured), done: false, error: null,

@@ -264,6 +264,9 @@ us, beyond the table in DESIGN.md section 3.1:
   imperial.
 - **[game]** An inline SVG icon renders fine in an app; we used it for the
   gear button.
+- **[game]** A native `<select>` shows in an app, but its drop-down opens
+  empty: the game's UI doesn't draw the list. Use a list of our own (Import's
+  file list does).
 
 ### Points of interest: the big map and nearby activities (not implemented)
 

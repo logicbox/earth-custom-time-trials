@@ -1450,6 +1450,9 @@ function M.onExtensionLoaded()
   -- no user folder yet (the first run, or it was deleted): the default routes
   local okD, errD = pcall(importDefaults)
   if not okD then logm('W', 'Importing the default routes failed: ' .. tostring(errD)) end
+  -- the import folder, ready for files (after the defaults: it makes the user folder)
+  local okI, errI = pcall(routeStore.ensureImportDir)
+  if not okI then logm('W', 'Could not make the import folder: ' .. tostring(errI)) end
   -- TEMP migration (remove later): route maps into their route files
   local okM, moved = pcall(routeStore.migrateTraces)
   if not okM then logm('W', 'Moving route maps failed: ' .. tostring(moved))

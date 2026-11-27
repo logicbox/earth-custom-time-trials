@@ -320,3 +320,14 @@ describe('saving an export to a file', function()
     assert.is_nil(file); assert.equal('Nothing to save', err)
   end)
 end)
+
+describe('the import folder', function()
+  it('is made on load if it isn\'t there', function()
+    local made
+    local b = memoryBackend()
+    b.makeDir = function(dir) made = dir end
+    store.setBackend(b)
+    store.ensureImportDir()
+    assert.equal((store.IMPORT_DIR:gsub('/$', '')), made)
+  end)
+end)

@@ -38,6 +38,7 @@ local function gameBackend()
     end,
     remove = function(path) if FS:fileExists(path) then FS:removeFile(path) end end,
     dirExists = function(dir) return FS:directoryExists(dir) and true or false end,
+    makeDir = function(dir) if not FS:directoryExists(dir) then FS:directoryCreate(dir, true) end end,
   }
 end
 
@@ -355,6 +356,14 @@ function M.userFolderExists()
   local b = io_()
   if b.dirExists then return b.dirExists(M.ROOT:gsub('/$', '')) end
   return #b.list(M.ROOT) > 0
+end
+
+-- Make the import folder if it isn't there, so players find it ready to
+-- drop files in (on load, after the default routes: making it makes the
+-- user folder too).
+function M.ensureImportDir()
+  local b = io_()
+  if b.makeDir then b.makeDir(M.IMPORT_DIR:gsub('/$', '')) end
 end
 
 function M.loadTimes(id)

@@ -307,9 +307,19 @@
                                           padding: 4px 5px; font-family: monospace; font-size: 11px; line-height: 1.3; }
     .ett .ett-modal label.opt { display: block; margin-top: 6px; }
     .ett .ett-modal .error { margin-top: 4px; color: #e0483f; }
-    .ett .ett-modal select.import-file { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0;
-                                         background: #11141a; color: #eee; border: 1px solid #455; border-radius: 3px;
-                                         padding: 3px 4px; font-size: 12px; }   /* the danger red (a red button's edge) */
+    /* Import's list of files: a button like a text box, opening a list under it */
+    .ett .ett-modal .import-file { margin: 6px 0 0; }
+    .ett .ett-modal .import-file button.pick { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0;
+                                               box-sizing: border-box; background: #11141a; color: #eee; border: 1px solid #455;
+                                               border-radius: 3px; padding: 3px 6px; font-size: 12px; text-align: left; }
+    .ett .ett-modal .import-file button.pick .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .ett-modal .import-file button.pick svg.up { transform: rotate(180deg); }
+    .ett .ett-modal .import-file ul { margin: 2px 0 0; padding: 2px 0; max-height: 96px; overflow-y: auto;
+                                      background: #1b1e23; border: 1px solid #455; border-radius: 3px; }
+    .ett .ett-modal .import-file li { padding: 3px 6px; border: 0; font-size: 12px; cursor: pointer;
+                                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .ett-modal .import-file li:hover { background: rgba(255, 255, 255, 0.09); }
+    .ett .ett-modal .import-file li.on { color: #e59a2a; }   /* the danger red (a red button's edge) */
     .ett button.disclose { background: none; border: none; padding: 2px 0; margin: 8px 0 0; color: #ccc; font-size: 12px; }
     .ett button.disclose:hover { background: none; color: #fff; }
     .ett button.disclose .chevron { vertical-align: -3px; margin-right: 3px; transition: transform 0.15s; }
@@ -985,12 +995,20 @@
       <!-- Import (Create Route): paste a route's text -->
       <div ng-if="modal().kind === 'import'">
         <div class="muted">Paste an exported route's JSON to add it as a new route.</div>
-        <!-- or one from the import folder: its JSON fills the box -->
-        <select class="import-file" ng-if="importFiles.length" ng-model="transfer.file" ng-change="pickImportFile()"
-                aria-label="Load a route from a file">
-          <option value="">Or load one from a file…</option>
-          <option ng-repeat="f in importFiles track by f" value="{{ f }}">{{ f }}</option>
-        </select>
+        <!-- or one from the import folder: its JSON fills the box. Our own list,
+             not a <select>: the game's UI doesn't draw a select's drop-down -->
+        <div class="import-file" ng-if="importFiles.length">
+          <button class="pick" ng-click="transfer.filesOpen = !transfer.filesOpen"
+                  aria-expanded="{{ transfer.filesOpen ? 'true' : 'false' }}">
+            <span class="name">{{ transfer.file || 'Or load one from a file…' }}</span>
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" ng-class="{ up: transfer.filesOpen }">
+              <path d="M6 9l6 6 6-6" stroke="#ccc" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <ul ng-if="transfer.filesOpen">
+            <li ng-repeat="f in importFiles track by f" ng-click="pickImportFile(f)"
+                ng-class="{ on: f === transfer.file }">{{ f }}</li>
+          </ul>
+        </div>
         <textarea class="route-text" rows="6" ng-model="transfer.text" placeholder="Paste the route's JSON here"
                   aria-label="Route JSON to import" spellcheck="false"></textarea>
         <!-- why it couldn't be imported (from the extension, later) -->
