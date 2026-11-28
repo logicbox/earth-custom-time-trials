@@ -1010,11 +1010,20 @@ shading, rim, lip and glare), in two sections, **Driving** and
 **Creation**, a line under each but the last, each setting's grey note
 wrapping to fit:
 
-- Driving: **Enable GPS route for next checkpoint** (on), with "Follows
-  mapped roads; unreliable off-road or on tracks" below in smaller grey:
-  `gpsToNextCheckpoint`
-- Driving: **Show Checkpoint Labels**, with "START, 1/5, FINISH in a run;
-  always when making routes" below in smaller grey (off): `showLabels`
+- Driving: **Enable GPS route for next checkpoint** (on; the GPS follows
+  mapped roads), with "Can be unreliable off-road and on tracks" below in
+  smaller grey: `gpsToNextCheckpoint`
+- Driving: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
+  "Always shown when making routes" below in smaller grey (off): `showLabels`
+- Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
+  restart" below in smaller grey, on one line (off): `freeCameraAtFinish`.
+  At a sprint's finish the app switches to the game's free camera, as the
+  game's camera key does (`commands.setFreeCamera`, without its message),
+  unless it's free already. It switches back to the car's camera
+  (`commands.setGameCamera`) after `FREE_CAMERA_SHOW` (10 s, real time), on
+  Restart (before the quick teleport to the start), when a new run is
+  staged, or when the route is closed, but only if the app made it free and
+  it still is. Circuits never switch.
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)

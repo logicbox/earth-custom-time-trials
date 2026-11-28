@@ -23,6 +23,7 @@ is added, renamed or removed.
   - [Ground height](#ground-height)
   - [The road graph (map)](#the-road-graph-map)
   - [Vehicles](#vehicles)
+  - [The camera](#the-camera)
   - [Drawing (debugDrawer)](#drawing-debugdrawer)
   - [Fonts](#fonts)
   - [Sounds](#sounds)
@@ -170,6 +171,19 @@ us, beyond the table in DESIGN.md section 3.1:
   `(0)` (queued on the vehicle) to hold the car from Start to GO.
   **[guess]** a vehicle reset clears it, so it's set again after our own
   placement's reset. Not yet checked in game.
+
+### The camera
+
+- **[source]** The game's `commands` module (`ge/server/commands.lua`) is
+  what the camera key uses: `commands.isFreeCamera()` (the active camera is
+  `free`), `commands.setFreeCamera()` (the free camera where the view is
+  now) and `commands.setGameCamera()` (back to the car's own camera).
+  `commands.toggleCamera()` does the same plus a "free camera" message and
+  the `onCameraToggled` hook (`{cameraType = 'FreeCam' | 'GameCam'}`), which
+  the mod fires itself when it switches.
+- **[source]** With a car, BeamNG.Earth's `pose()` stays the car's while
+  the free camera is on (`camera` is false), and its world keeps following
+  the car; `camera` is true only with no car (or in a map view frame).
 
 ### Drawing (`debugDrawer`)
 
@@ -362,7 +376,7 @@ planned for now; notes kept for later.
   `ge/extensions/flowgraph/nodes/gameplay/countdown.lua`,
   `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`,
   `ge/extensions/gameplay/race/race.lua`, `ge/extensions/core/hotlapping.lua`,
-  `ge/extensions/scenario/waypoints.lua`)
+  `ge/extensions/scenario/waypoints.lua`, `ge/server/commands.lua`)
 - BeamNG 0.40.5 Lua stubs and docs:
   <https://github.com/Tim0219800/beamng-lua-atlas> (`map.lua`, `vehicle.lua`,
   `core/vehicles.md`)

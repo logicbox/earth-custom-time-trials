@@ -30,6 +30,7 @@ local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
+local FREE_CAMERA_SHOW = 10    -- s (real time) of the free camera after a sprint's finish (freeCameraAtFinish)
 local ROUTES_REFRESH = 5       -- s between refreshing the route list's distances while it shows
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
@@ -53,6 +54,7 @@ local st = {
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
   message = nil,
   lastResult = nil,
+  freeCameraLeft = nil, -- the app made the camera free at a sprint's finish: s until the car's camera is back
   uiTimer = 0,
   checkTimer = 0,
   altTimer = 0,
@@ -1180,8 +1182,42 @@ function M.loadRoute(id)
   pushState()
 end
 
+-- The free camera at a sprint's finish (the freeCameraAtFinish setting), as
+-- the game's camera key gives it (commands.toggleCamera, without its
+-- message). st.freeCameraLeft counts down the seconds until the car's camera
+-- is back.
+local function gameCommands()
+  local c = rawget(_G, 'commands')
+  if type(c) == 'table' and c.setFreeCamera and c.setGameCamera and c.isFreeCamera then return c end
+end
+
+local function freeCameraOn()
+  local c = gameCommands()
+  if not c then return end
+  local ok, free = pcall(c.isFreeCamera)
+  if not ok or free then return end   -- (already free: the player's own; left alone)
+  if pcall(c.setFreeCamera) then
+    extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
+    st.freeCameraLeft = FREE_CAMERA_SHOW
+  end
+end
+
+-- Back to the car's camera, if the app made it free and it still is (the
+-- player may have toggled it back already).
+local function restoreCamera()
+  if not st.freeCameraLeft then return end
+  st.freeCameraLeft = nil
+  local c = gameCommands()
+  if not c then return end
+  local ok, free = pcall(c.isFreeCamera)
+  if ok and free and pcall(c.setGameCamera) then
+    extensions.hook('onCameraToggled', { cameraType = 'GameCam' })
+  end
+end
+
 -- (declared before toggleTab, which uses it)
 function dropRoute()
+  restoreCamera()
   st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
   cancelTurn()
   clearRunGps()
@@ -1256,6 +1292,7 @@ function M.restart()
   if st.session then
     local quickRepeat = st.session.state == 'finished' and st.route and st.route.type ~= 'circuit'
     st.lastResult = nil
+    restoreCamera()   -- (before the teleport: the car's camera goes with the car)
     st.session:restart()
     pushState()
     if quickRepeat then M.teleportToStart() end
@@ -1357,6 +1394,7 @@ local function handleEvents()
       if st.route.type ~= 'circuit' then finishTrace() else st.trace = nil end
       onFinished()
       clearRunGps()
+      if st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish') then freeCameraOn() end
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
       altitudeFromCar(e.checkpoint)
@@ -1380,12 +1418,14 @@ local function handleEvents()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'restart' then
+      restoreCamera()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'staged' then
       -- a new run starts as the player last left the times (opened or folded
       -- with the button, kept between play sessions), not as the finish left them
       st.runExpanded = settings.get('timesOpen')
+      restoreCamera()
       st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
@@ -1563,6 +1603,10 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
       st.pbLeft = nil
       pushState()
     end
+  end
+  if st.freeCameraLeft then
+    st.freeCameraLeft = st.freeCameraLeft - dtReal
+    if st.freeCameraLeft <= 0 then restoreCamera() end
   end
   if st.deltaFlash then
     st.deltaFlash.left = st.deltaFlash.left - dtReal

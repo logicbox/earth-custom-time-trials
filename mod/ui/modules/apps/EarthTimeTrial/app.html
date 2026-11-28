@@ -620,10 +620,13 @@
       <div class="setting-group">Driving</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
-        <span class="hint">Follows mapped roads; unreliable off-road or on tracks</span></label>
+        <span class="hint">Can be unreliable off-road and on tracks</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.showLabels"
                     ng-change="settingChanged('showLabels')"> Show Checkpoint Labels
-        <span class="hint">START, 1/5, FINISH in a run; always when making routes</span></label>
+        <span class="hint">Always shown when making routes</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.freeCameraAtFinish"
+                    ng-change="settingChanged('freeCameraAtFinish')"> Free Camera at Finish
+        <span class="hint">Sprints only; for 10 s or until restart</span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
