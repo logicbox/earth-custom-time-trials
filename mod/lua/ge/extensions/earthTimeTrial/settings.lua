@@ -15,7 +15,7 @@ M.DEFAULTS = {
   gpsToNextCheckpoint = true,   -- point the GPS at the next checkpoint during a run
   roadSnapGps = false,          -- move GPS checkpoints onto the nearest road's centre line (roadSnap.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
-  freeCameraAtFinish = false,   -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
+  freeCameraAtFinish = true,    -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
 }
 
 -- What the app was last left showing, kept in the same file so it lasts

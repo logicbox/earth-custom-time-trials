@@ -10,8 +10,8 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 The first release.
 
 ### Added
-- An optional free camera at a sprint's finish (Settings › Free Camera at
-  Finish, off by default), back to the car after 10 s or on restart.
+- The free camera at a sprint's finish, back to the car after 10 s or on
+  restart (Settings › Free Camera at Finish, on by default).
 - Make routes in the game: add checkpoints from your car or from the GPS
   destination on BeamNG.Earth's world map, then edit, move or remove them.
   Checkpoints added from the map get their height as you first drive by.

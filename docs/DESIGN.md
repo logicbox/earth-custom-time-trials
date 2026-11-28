@@ -1016,7 +1016,7 @@ wrapping to fit:
 - Driving: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
   "Always shown when making routes" below in smaller grey (off): `showLabels`
 - Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
-  restart" below in smaller grey, on one line (off): `freeCameraAtFinish`.
+  restart" below in smaller grey, on one line (on): `freeCameraAtFinish`.
   At a sprint's finish the app switches to the game's free camera, as the
   game's camera key does (`commands.setFreeCamera`, without its message),
   unless it's free already. It switches back to the car's camera
