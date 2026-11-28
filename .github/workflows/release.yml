@@ -50,6 +50,6 @@ jobs:
         run: |
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" dist/earthTimeTrial.zip \
+          gh release create "$GITHUB_REF_NAME" dist/time-trials-bnge.zip \
             --title "Time Trials for BeamNG.Earth ${{ steps.v.outputs.version }}" \
             --notes-file notes.md $pre

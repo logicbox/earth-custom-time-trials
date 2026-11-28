@@ -18,7 +18,7 @@ world is rebuilt, and they can be shared with other players as JSON.
 
 ## Install
 
-1. Download `earthTimeTrial.zip` from the
+1. Download `time-trials-bnge.zip` from the
    [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
 2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
@@ -88,7 +88,7 @@ python tools/build.py
 python tools/build.py --install
 ```
 
-The first builds `dist/earthTimeTrial.zip`; the second also copies it into
+The first builds `dist/time-trials-bnge.zip`; the second also copies it into
 the game's `mods` folder. `--install` finds the game's user folder on its
 own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't.
 

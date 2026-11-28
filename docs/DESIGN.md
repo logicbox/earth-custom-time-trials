@@ -1044,7 +1044,7 @@ Planned:
 ```
 time-trials-for-beamng-earth/
   docs/DESIGN.md
-  mod/                                  # zipped into earthTimeTrial.zip
+  mod/                                  # zipped into time-trials-bnge.zip
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
@@ -1080,7 +1080,7 @@ test.
 
 The build is a Python script (`tools/build.py`, standard library only) so it
 runs the same on Windows and Linux. It zips `mod/` into
-`dist/earthTimeTrial.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
+`dist/time-trials-bnge.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
 the top of the zip, as the BeamNG.Earth Add-ons page requires. It also stamps
 the mod version into the zip (`version.lua`: the version, when it was built
 and the commit): `--version` if given, else `git describe` from the latest
@@ -1090,7 +1090,7 @@ game's `mods` folder for quick testing.
 
 Releases are made by pushing a `vX.Y.Z` tag: the release workflow runs the
 same checks as CI, builds the zip with the tag's version and publishes a
-GitHub release with it attached (still `earthTimeTrial.zip`, so an update
+GitHub release with it attached (always `time-trials-bnge.zip`, so an update
 replaces the old zip in `mods/`), its notes the version's section of
 `CHANGELOG.md`. A suffixed tag (`-beta.1`) is a pre-release; a tag with no
 changelog section fails before anything is published. Player-visible

@@ -31,5 +31,5 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/earthTimeTrial.zip
+          path: dist/time-trials-bnge.zip
           archive: false   # upload the zip as-is, not zipped again

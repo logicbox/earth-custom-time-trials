@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Build the Earth Time Trial mod zip.
 
-Zips mod/ into dist/earthTimeTrial.zip with the game folders (lua/, ui/,
+Zips mod/ into dist/time-trials-bnge.zip with the game folders (lua/, ui/,
 scripts/) at the top of the zip, as BeamNG.Earth's Add-ons page requires, and
 stamps the version into earthTimeTrial/version.lua: --version if given (the
 release workflow passes the tag's), else what git describe says from the
 latest vX.Y.Z tag (0.2.0-4-gabc1234: 4 commits after v0.2.0), else
 0.0.0-dev.
 
-    python tools/build.py                 # build dist/earthTimeTrial.zip
+    python tools/build.py                 # build dist/time-trials-bnge.zip
     python tools/build.py --version 0.2.0 # with that version
     python tools/build.py --install       # build, then copy into the game's mods folder
     python tools/build.py --install --mods-dir "D:/BeamNG/current/mods"
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MOD_DIR = ROOT / "mod"
 DIST_DIR = ROOT / "dist"
-ZIP_NAME = "earthTimeTrial.zip"
+ZIP_NAME = "time-trials-bnge.zip"
 VERSION_LUA = "lua/ge/extensions/earthTimeTrial/version.lua"
 GAME_FOLDERS = ("lua", "ui", "scripts")
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "__pycache__"}
