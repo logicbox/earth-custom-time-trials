@@ -459,6 +459,20 @@ function M.closeHelp()
   pushState()
 end
 
+-- The help page's links, which its [copy] buttons put on the clipboard
+-- (the game's setClipboard, as its editor's copy buttons use).
+M.LINKS = {
+  discord = 'https://discord.gg/EUvDfSKGaU',
+  github = 'https://github.com/logicbox/time-trials-for-beamng-earth',
+}
+
+function M.copyLink(name)
+  local url = M.LINKS[name]
+  if not url then return end
+  local ok, err = pcall(setClipboard, url)
+  if not ok then logm('W', 'Could not copy the link: ' .. tostring(err)) end
+end
+
 -- The home panel's collapse button: hide the panel, leaving the nav bar at
 -- the screen's edge; any of its tabs opens it again (toggleTab).
 function M.collapse()

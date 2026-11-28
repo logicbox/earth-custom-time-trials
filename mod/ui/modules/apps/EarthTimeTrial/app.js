@@ -116,6 +116,16 @@ angular.module('beamng.apps')
       // Home's ? button: the help page; Back to Home
       scope.openHelp = function () { call('openHelp') }
       scope.closeHelp = function () { call('closeHelp') }
+      // the help page's [copy]: the extension puts the link on the clipboard;
+      // [copied] for a moment
+      scope.copiedLink = null
+      var copiedTimer
+      scope.copyLink = function (name) {
+        call('copyLink', name)
+        scope.copiedLink = name
+        clearTimeout(copiedTimer)
+        copiedTimer = setTimeout(function () { scope.$evalAsync(function () { scope.copiedLink = null }) }, 2000)
+      }
       // the home panel's collapse button: only the nav bar stays; any tab reopens it
       scope.collapse = function () { call('collapse') }
       scope.newRoute = function () {

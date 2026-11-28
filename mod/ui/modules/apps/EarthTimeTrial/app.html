@@ -356,6 +356,7 @@
     .ett .help li { padding: 0; border: 0; margin: 0 0 2px; line-height: 1.3; }
     .ett .help li::marker { color: #9aa; }
     .ett .help b { font-weight: 600; color: #fff; }
+    .ett .help a.copy { text-decoration: none; }   /* [copy]: puts the link on the clipboard (copyLink) */
     .ett .ett-mode.home { position: relative; margin: -8px -10px; min-height: 139px; }
     /* the timer screen filling the panel inside its padding, its digits
        barely there, and over it (::before, under the glare) the panel's grey
@@ -542,10 +543,12 @@
         <li>Optionally bind <b>time trial</b> abort and restart keys in Controls.</li>
       </ul>
       <h4>Help</h4>
-      <u>
-        <li>Need help, found a bug? Visit our Discord: [https://discord.gg/EUvDfSKGaU] or Github [https://github.com/logicbox/time-trials-for-beamng-earth] 
-        </li>
-      </u>
+      <ul>
+        <li>Need help, or found a bug? Visit our <b>Discord</b>
+          <a class="link copy" ng-click="copyLink('discord')">{{ copiedLink === 'discord' ? '[copied]' : '[copy]' }}</a>
+          or <b>GitHub</b>
+          <a class="link copy" ng-click="copyLink('github')">{{ copiedLink === 'github' ? '[copied]' : '[copy]' }}</a>.</li>
+      </ul>
       </div>
     </div>
     <div class="ett-foot">
