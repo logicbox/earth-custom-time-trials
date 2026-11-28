@@ -2,7 +2,8 @@
 """Build the Earth Time Trial mod zip.
 
 Zips mod/ into dist/time-trials-bnge.zip with the game folders (lua/, ui/,
-scripts/) at the top of the zip, as BeamNG.Earth's Add-ons page requires, and
+scripts/) at the top of the zip, as BeamNG.Earth's Add-ons page requires,
+adds README.md, CHANGELOG.md and LICENSE from the repo's root beside them, and
 stamps the version into earthTimeTrial/version.lua: --version if given (the
 release workflow passes the tag's), else what git describe says from the
 latest vX.Y.Z tag (0.2.0-4-gabc1234: 4 commits after v0.2.0), else
@@ -33,6 +34,7 @@ DIST_DIR = ROOT / "dist"
 ZIP_NAME = "time-trials-bnge.zip"
 VERSION_LUA = "lua/ge/extensions/earthTimeTrial/version.lua"
 GAME_FOLDERS = ("lua", "ui", "scripts")
+DOC_FILES = ("README.md", "CHANGELOG.md", "LICENSE")   # from the repo's root, at the zip's top beside the folders
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "__pycache__"}
 SKIP_SUFFIXES = (".bak", ".tmp", ".swp", "~")
 
@@ -97,6 +99,9 @@ def check_layout(files: list[Path]) -> None:
         sys.exit(f"error: mod/ has top-level entries that aren't game folders: {', '.join(stray)}")
     if not (MOD_DIR / VERSION_LUA).exists():
         sys.exit(f"error: missing mod/{VERSION_LUA}")
+    missing = [name for name in DOC_FILES if not (ROOT / name).is_file()]
+    if missing:
+        sys.exit(f"error: missing {', '.join(missing)} at the repo's root")
 
 
 def build(out_dir: Path, version: str | None = None) -> Path:
@@ -116,10 +121,12 @@ def build(out_dir: Path, version: str | None = None) -> Path:
                 zf.writestr(arcname, version_lua(version, commit, built))
             else:
                 zf.write(path, arcname)
+        for name in DOC_FILES:
+            zf.write(ROOT / name, name)
     os.replace(tmp_path, zip_path)
 
     print(f"Built {zip_path.relative_to(ROOT) if zip_path.is_relative_to(ROOT) else zip_path}"
-          f" (version {version}{', ' + commit if commit else ''}, {len(files)} files)")
+          f" (version {version}{', ' + commit if commit else ''}, {len(files) + len(DOC_FILES)} files)")
     return zip_path
 
 

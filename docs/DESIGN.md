@@ -1081,7 +1081,10 @@ test.
 The build is a Python script (`tools/build.py`, standard library only) so it
 runs the same on Windows and Linux. It zips `mod/` into
 `dist/time-trials-bnge.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
-the top of the zip, as the BeamNG.Earth Add-ons page requires. It also stamps
+the top of the zip, as the BeamNG.Earth Add-ons page requires, and
+`README.md`, `CHANGELOG.md` and `LICENSE` from the repo's root beside them
+(loose files at a mod zip's top are harmless: the game only looks in its
+folders). It also stamps
 the mod version into the zip (`version.lua`: the version, when it was built
 and the commit): `--version` if given, else `git describe` from the latest
 `vX.Y.Z` tag (`0.2.0-4-gabc1234`), else `0.0.0-dev`. There's no version file:
