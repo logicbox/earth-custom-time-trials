@@ -7,26 +7,13 @@ really drive to your mate's house? Make it a timed sprint! How quick can you act
 a start, some checkpoints and a finish from your car (or from the world map), 
 then drive it against the clock and beat your best time.
 
-Routes are stored in real-world coordinates, so they still work after the
-world is rebuilt, and they can be shared with other players as JSON.
+Share your routes with other players: export one as JSON and post it in our [Discord](https://discord.gg/EUvDfSKGaU), or import someone else's to try their roads.
 
 ## Requirements
 
 - [BeamNG.drive](https://www.beamng.com/game/) (0.40 or later)
 - [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) with modding API
   1.7 or later
-
-## Install
-
-1. Download `time-trials-bnge.zip` from the
-   [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
-2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
-   - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
-   - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
-3. Start the game. Check the mod is enabled in the **Mod Manager**.
-4. Load BeamNG.Earth, open System > **HUD Apps**, edit **.Earth** 
-   layout, click **Add app**, scroll down and add **Time Trials for BeamNG.Earth** 
-   to your layout. 
 
 ## Features
 
@@ -54,6 +41,37 @@ world is rebuilt, and they can be shared with other players as JSON.
 - Distances in metric or imperial, following the game's own units setting.
 - Optionally bind keys to Time Trial: abort run and Time Trial: restart under 
   Options › Controls › Bindings › Gameplay.
+
+## Install
+
+1. Download `time-trials-bnge.zip` from the
+   [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
+2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
+   - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
+   - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
+3. Start the game. Check the mod is enabled in the **Mod Manager**.
+4. Load BeamNG.Earth, open System > **HUD Apps**, edit **.Earth** 
+   layout, click **Add app**, scroll down and add **Time Trials for BeamNG.Earth** 
+   to your layout. 
+
+## How to get started
+
+- Drive or teleport to the location your want your route to start.
+- Press + in the Time Trial app.
+- Point your vehicle in your desired direction and press 'Add from car' this
+  adds the start of your route.
+- Drive your route (recommended) and continue to add points or use the map to 
+  select a location then press 'Add from GPS'
+- On a sprint (point-to-point) the last point you place is the finish.
+- If you want a circuit, the last point you place will loop back to the start. 
+  This needs at least 3 points including the start.
+- Give it a name and press Save.
+- Then press the teleport button to get back to the start, this will place you 
+  ready to go. Press Start to initiate a Time Trial!
+- In order to generated height and map information, your first run will need be a
+  mapping run of the route. Drive Carefully, a reset will abort.
+- Then go for it! You can export the route via the edit page to share with 
+  your friends or on Discord.
 
 ## Credits
 
@@ -112,28 +130,5 @@ it (run from the repo root with `mod/lua/ge/extensions/?.lua` on the path).
 
 CI (`.github/workflows/ci.yml`) runs the specs, syntax-checks the Lua and JS,
 and uploads the built zip on every push.
-
-### Release
-
-Changes players will notice go under **Unreleased** in `CHANGELOG.md` as
-they're made. To release:
-
-1. Turn **Unreleased** into the version's section, `## [0.2.0] - 2026-12-01`,
-   with a new empty **Unreleased** above it; commit and push.
-2. Tag that commit and push the tag:
-
-```bash
-git tag v0.2.0
-```
-
-```bash
-git push origin v0.2.0
-```
-
-The release workflow (`.github/workflows/release.yml`) then runs the checks,
-builds the zip with that version, and publishes it on the Releases page
-with the version's changelog section as its notes. A tag with a suffix
-(`v0.2.0-beta.1`) is a pre-release. A tag that isn't `vX.Y.Z`, or has no
-section in the changelog, publishes nothing.
 
 </details>
