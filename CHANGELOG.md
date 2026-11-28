@@ -7,11 +7,11 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
 The first release.
 
 ### Added
-- The free camera at a sprint's finish, back to the car after 10 s or on
-  restart (Settings › Free Camera at Finish, on by default).
 - Make routes in the game: add checkpoints from your car or from the GPS
   destination on BeamNG.Earth's world map, then edit, move or remove them.
   Checkpoints added from the map get their height as you first drive by.
@@ -22,6 +22,8 @@ The first release.
   at the finish of a new best.
 - Resets don't end a run: each adds a 5 s penalty, shown in red on the
   split it happened in.
+- The free camera at a sprint's finish, back to the car after 10 s or on
+  restart (Settings › Free Camera at Finish, on by default).
 - Records per car, and a Records page for each route with its fastest time
   and its latest runs.
 - Route maps and height graphs, recorded on your first clean run, on the
@@ -30,6 +32,9 @@ The first release.
   compass and which-way arrows point you to the next checkpoint.
 - Share routes as JSON: export (copy, or save to a file) and import (paste,
   or pick a file).
+- Six routes to start with: Pikes Peak Highway, Route du Col de Turini,
+  Get to the Volcano! (Mt Vesuvius), Bridal Veil Descent, and two
+  circuits, Harry Bosch Loop in the Hollywood Hills and Le Bushey.
 - A sorted route list: nearest, distance, last driven, name or type.
 - A collapse button on the home panel, leaving just the nav bar.
 - A help page of quick tips, from the ? on the home panel.
