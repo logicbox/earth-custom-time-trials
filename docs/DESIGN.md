@@ -230,8 +230,7 @@ fainter one for the checkpoint after it (section 6.5).
    extension, so it survives the game recreating the app.
 
    Editing a circuit, each checkpoint but the start also has a small
-   chequered flag button (four checks, like the map's finish) after its
-   edit button. It asks to **Make this checkpoint the start** ("Will
+   button with a green circle (the map's start) after its edit button. It asks to **Make this checkpoint the start** ("Will
    reorder checkpoints, remove lap times and require a re-mapping");
    **Update** turns the loop round so that
    checkpoint comes first, the order round it unchanged (S, 1, 2, 3 with 2

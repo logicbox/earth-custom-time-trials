@@ -204,7 +204,7 @@
     .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .ett ul.cps button.edit { flex: none; margin: 0 0 0 auto; padding: 2px 3px; }
     .ett ul.cps button.remove { flex: none; margin: 0; padding: 2px 3px; }
-    .ett ul.cps button.startflag { flex: none; margin: 0; padding: 2px 3px; }
+    .ett ul.cps button.startmark { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
     .ett ul.cps .noremove { flex: none; width: 20px; }   /* the Lap row: room where the X would be */
     /* the Lap row isn't a checkpoint the player added: faded */
@@ -696,15 +696,13 @@
             <!-- a pencil (Material Icons "edit", Apache-2.0) -->
             <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
           </button>
-          <!-- editing a circuit: a chequered flag to make this checkpoint the start
-               (the start's row keeps the room, so the columns line up) -->
-          <button class="icon startflag" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index)"
+          <!-- editing a circuit: the map's green start circle, to make this checkpoint
+               the start (the start's row keeps the room, so the columns line up) -->
+          <button class="icon startmark" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index)"
                   title="Make this checkpoint the start" aria-label="Make this checkpoint the start">
-            <!-- a small square of four checks, like the map's finish flag (the box kept
-                 at 12 px, so the button is the size of the others) -->
+            <!-- (the box kept at 12 px, so the button is the size of the others) -->
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-              <rect x="3" y="3" width="6" height="6" fill="#fff" stroke="#fff" stroke-width="0.8"/>
-              <path fill="#11141a" d="M3 3h3v3H3zM6 6h3v3H6z"/>
+              <circle cx="6" cy="6" r="4" fill="#4cd964" stroke="#11141a" stroke-width="1"/>
             </svg>
           </button>
           <span class="noremove" ng-if="canMoveStart() && $index === 0"></span>
