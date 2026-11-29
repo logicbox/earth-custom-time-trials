@@ -1,21 +1,63 @@
-MIT License
+Time Trials for BeamNG.Earth (A mod for Beam.NG Drive)
+Copyright (c) 2026 Logicbox / WillTheConker (https://github.com/logicbox). All rights reserved.
 
-Copyright (c) 2026 WillTheConker / Logicbox
+This is a source-available licence, not an open-source licence. The source
+code is published so people can read it, but publishing it does not give
+anyone the right to reuse it.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. What you may do without asking
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+   a. Download the mod from this repository's Releases page, or from another
+      place the author has published it, and install and play it for your
+      own personal, non-commercial use.
+   b. Read the source code on GitHub and learn from it.
+   c. Make and share videos, streams, screenshots and reviews of you playing
+      the mod.
+   d. Share links to this repository or its Releases page.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+   GitHub's Terms of Service also let GitHub users view this repository and
+   fork it on GitHub. A fork on GitHub may be used only for that purpose and
+   for offering changes back to this repository through pull requests. It
+   does not give any of the rights listed in section 2.
+
+2. What needs the author's written permission first
+
+   Unless the author has given you permission in writing, you may not:
+
+   a. copy all or part of the code, assets or text into another project,
+      mod or game, whether or not it is for BeamNG.drive;
+   b. modify the mod and share, publish or upload the modified version;
+   c. re-upload, mirror, bundle or redistribute the mod, in original or
+      modified form, including in modpacks;
+   d. sell the mod, or use it in anything sold or paid for; or
+   e. sublicense any part of it;
+
+3. How to ask
+
+   Open an issue on this repository
+   (https://github.com/logicbox/time-trials-for-beamng-earth/issues)
+   or contact Logicbox through GitHub. Say what you want to use and how.
+   Permission counts only if the author gives it in writing, and it covers
+   only what the author agreed to.
+
+4. Contributions
+
+   If you send a pull request or other contribution, you agree that the
+   author may use, change and publish it as part of this project under this
+   licence or any other terms the author chooses.
+
+5. Third-party material
+
+   This licence covers only the author's own work. Material by others keeps
+   its own licence and is credited in README.md. BeamNG.Earth is a separate 
+   project by TecnaGamer under its own license. BeamNG.drive is a product of
+   BeamNG GmbH. This Software is not affiliated with either.
+
+6. No warranty
+
+   The mod is provided "as is", without warranty of any kind. The author is
+   not liable for any claim, damage or other liability arising from its use,
+   including lost saves or game problems.
+
+If any part of this licence cannot be enforced, the rest still applies. All
+rights not expressly granted here are reserved by the author.
