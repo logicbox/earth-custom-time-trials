@@ -7,6 +7,19 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30
+
+### Added
+- Two new routes to start with: Coast Ridge Rd, California, and the
+  Remarkables Descent, Queenstown.
+
+### Changed
+- The help page's Discord link now goes to our thread on the BeamNG.Earth
+  Discord.
+
+### Fixed
+- The Get to the Volcano! (Mt Vesuvius) route.
+
 ## [1.0.0] - 2026-11-28
 
 The first release.
