@@ -7,15 +7,24 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
-- Gates: a new kind of checkpoint, chosen per route with **Simple | Gates**
-  when making or editing it. A gate is a line across the road, drawn with
-  BeamNG's own race markers: green for the start, red for the next gate,
-  blue for the finish, with the gate after the next one shown too. Drive
-  through between its columns to pass it.
+- Gates: a new kind of checkpoint, chosen per route with the **Simple |
+  Gates** tabs when making or editing it. A gate is a line across the road,
+  drawn with BeamNG's own race markers: green for the start, red for the
+  next gate, blue for the finish, with the gate after the next one shown
+  too. Drive through between its columns to pass it. Changing a saved
+  route's kind asks first, as it clears the route's times and map.
 - Checkpoints on the minimap: the next one in its colour, with an arrow on
   the minimap's edge while it's off the map, and the one after paler. Gates
   show as a line across the road, simple checkpoints as a dot.
+
+### Changed
+- A tidier route form: the route's name and a **Circuit** box (was "Make a
+  circuit") on one line, just above the list of checkpoints.
+- The help page has a tip on Simple and Gates, and names our BeamNG.Earth
+  thread on Discord.
 
 ## [1.0.1] - 2026-11-30
 
