@@ -24,6 +24,7 @@ local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local gateMarkers = require('earthTimeTrial/gateMarkers')
+local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 
 local TAG = 'earthTimeTrial'
@@ -1538,9 +1539,11 @@ local update
 
 -- Each frame: the race markers of a route of gates are declared while
 -- drawing (renderer), then made, moved or removed (gateMarkers), whatever
--- the frame ends up drawing.
+-- the frame ends up drawing; the minimap's marks are collected the same way
+-- (minimapMarks), for the minimap's own hook to draw.
 function M.onUpdate(dtReal, dtSim, dtRaw)
   gateMarkers.beginFrame()
+  minimapMarks.beginFrame()
   update(dtReal, dtSim, dtRaw)
   gateMarkers.endFrame(dtReal, dtSim)
 end
@@ -1718,6 +1721,12 @@ function M.onVehicleResetted(vehId)
     refreshVehicle()   -- (changing parts resets the car)
     pushState()
   end
+end
+
+-- The game's minimap (0.40) asks every frame for anything to draw on it:
+-- the checkpoints marked this frame (minimapMarks).
+function M.onDrawOnMinimap(_td)
+  minimapMarks.draw()
 end
 
 -- The level ending: its objects go with it, the race markers among them.

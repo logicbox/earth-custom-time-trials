@@ -26,6 +26,7 @@ is added, renamed or removed.
   - [The camera](#the-camera)
   - [Drawing (debugDrawer)](#drawing-debugdrawer)
   - [Race markers](#race-markers)
+  - [The minimap](#the-minimap)
   - [Fonts](#fonts)
   - [Sounds](#sounds)
   - [UI apps (AngularJS)](#ui-apps-angularjs)
@@ -229,6 +230,22 @@ us, beyond the table in DESIGN.md section 3.1:
   `normal`, a corner of the car crossing the plane through the centre
   within a sphere of `radius` (a flat disc, either way); without, a corner
   entering the sphere.
+
+### The minimap
+
+- **[source]** BeamNG 0.40's minimap (the one BeamNG.Earth uses) is drawn
+  in Lua through imgui by `ui_apps_minimap_minimap`. Every frame it calls
+  the hook `onDrawOnMinimap(td)`, so any extension can draw on top
+  (BeamNG.Earth's research notes, and the 0.40.5 stubs in
+  beamng-lua-atlas).
+- **[source]** `ui_apps_minimap_utils` has the helpers: `worldToMapXY(x,
+  y)`, `simpleCircle(pos, fill, outline, radius)` and `simpleLine(pos1,
+  pos2, fill, outline)` on its gameplay markers layer, their
+  `...WithEdgePointer` forms (an arrow on the map's edge while the point,
+  or the line's middle, is off the map), and `drawEdgePointer`. Positions
+  are world `vec3`s; colours the game's `color(r, g, b, a)`, 0..255 packed
+  into one number. The game's race markers node draws each checkpoint this
+  way: a line for one with a `normal`, else a circle, with an edge pointer.
 
 ### Fonts
 

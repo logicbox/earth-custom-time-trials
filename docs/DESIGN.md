@@ -471,6 +471,7 @@ the run's `state`).
 │    ├── turnHint       the turn after the next checkpoint       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
 │    ├── gateMarkers    gates drawn with the game's race markers │
+│    ├── minimapMarks   the checkpoints on the game's minimap    │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
 │                             ▼                                  │
@@ -901,6 +902,22 @@ none leaves none behind. They're all removed when the extension unloads
 and when the level ends. The first error making or updating one is logged
 to `beamng.log`.
 
+**On the minimap.** The checkpoints are marked on the game's minimap too
+(BeamNG 0.40's, which BeamNG.Earth uses), as its own races mark theirs, at
+any distance (`minimapMarks.lua`): a gate as a short line between its
+columns, a cylinder as a dot. In a run the one to go for is marked in its
+colour (a gate's red, blue for a sprint's finish, green for a circuit's
+line; a cylinder green), with an arrow on the minimap's edge pointing at
+it while it's off the map; the one after is paler and smaller (white),
+with no arrow. On the route's page the start is marked with its arrow and
+the rest paler; while making a route every checkpoint is marked (gates in
+their colours, cylinders the start green and the rest blue), with no
+arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
+frame; the marks are collected each of our frames while drawing and drawn
+from there with the minimap's own helpers (`ui_apps_minimap_utils`), so a
+frame that marks nothing leaves nothing. Without the minimap nothing is
+drawn. The first error drawing them is logged to `beamng.log`.
+
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like
 a debug tool, v2 can spawn real objects.
@@ -1105,7 +1122,7 @@ time-trials-for-beamng-earth/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  gateMarkers.lua  settings.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  gateMarkers.lua  minimapMarks.lua  settings.lua
       turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
@@ -1118,6 +1135,7 @@ time-trials-for-beamng-earth/
     session_spec.lua
     renderer_spec.lua
     gateMarkers_spec.lua
+    minimapMarks_spec.lua
     settings_spec.lua
     turnHint_spec.lua
     geo_spec.lua
