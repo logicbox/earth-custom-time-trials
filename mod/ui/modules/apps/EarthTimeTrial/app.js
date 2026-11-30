@@ -137,10 +137,33 @@ angular.module('beamng.apps')
         call('setRouteForm', scope.form.name || '', !!scope.form.circuit, scope.form.cpType || 1)
       }
       // the route's kind of checkpoint: 1 Simple (cylinders), 2 Gates
+      // Changing it asks first: on a saved route, away from its saved kind
+      // (saving then clears its times and map); on a new route, once it has
+      // checkpoints (placed for the other kind)
+      var CP_TYPE_NAMES = { 1: 'Simple', 2: 'Gates' }
       scope.setCpType = function (t) {
-        if (scope.form.cpType === t) return
-        scope.form.cpType = t
-        scope.formChanged()
+        if ((scope.form.cpType || 1) === t) return
+        var change = function () {
+          scope.form.cpType = t
+          scope.formChanged()
+        }
+        var r = scope.s.recorder || {}
+        var detail = null
+        if (r.editing) {
+          if (t !== r.savedCpType) detail = "Saving will clear this route's times, splits, history and route map."
+        } else if (r.checkpoints && r.checkpoints.length) {
+          detail = t === 2
+            ? 'Checkpoints already placed may need moving: a gate lies across the road at its checkpoint\'s heading.'
+            : 'Checkpoints already placed may need moving: a simple checkpoint is a circle passed from any direction.'
+        }
+        if (!detail) return change()
+        scope.confirm({
+          title: 'Change checkpoints',
+          text: 'Change to ' + CP_TYPE_NAMES[t] + '?',
+          detail: detail,
+          okLabel: 'Change',
+          ok: change
+        })
       }
       scope.cancelRecording = function () { call('cancelRecording') }
       scope.addFromCar = function () { call('addCheckpointFromCar') }

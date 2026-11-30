@@ -155,19 +155,28 @@
     .ett .map-note { margin-top: 0; font-size: 12px; }
     .ett .muted { color: #9aa; }
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
+    /* paragraphs: spaced below, none above; the last in its box none below */
+    .ett p, .ett p.msg { margin: 0 0 8px; }
+    .ett p:last-child { margin-bottom: 0; }
     .ett button { background: #2d3440; color: #eee; border: 1px solid #455; border-radius: 3px;
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
     .ett button.primary.danger { background: #b3261e; border-color: #e0483f; }   /* a dialog's OK that loses something */
-    /* the route form's Make a circuit and, right, the kind of checkpoint: a
-       two-button toggle (Simple | Gates), the chosen one lit orange */
-    .ett .form-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ett .cp-type { display: inline-flex; flex: none; }
+    /* the route form's kind of checkpoint: two tabs (Simple | Gates) on top
+       of its screen, the chosen one in the screen's colour, joining it; the
+       screen's top left corner square under them */
+    .ett .cp-type { display: flex; flex: none; margin-top: 6px; }
     .ett .cp-type button { margin: 0; padding: 3px 9px; }
-    .ett .cp-type button:first-child { border-radius: 3px 0 0 3px; }
-    .ett .cp-type button:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
-    .ett .cp-type button.on { background: #c77d10; border-color: #e59a2a; color: #fff; cursor: default; }
+    .ett .cp-type button:first-child { border-radius: 3px 0 0 0; }
+    .ett .cp-type button:last-child { border-radius: 0 3px 0 0; border-left: 0; }
+    .ett .cp-type button.on { background: rgba(0, 0, 0, 0.28); border-color: transparent; color: #fff; cursor: default;
+                              box-shadow: inset 0 2px 0 #e59a2a; }   /* the screen's own colour, an orange line on top */
+    .ett .screen.tabbed { margin: 0; border-top-left-radius: 0; flex: none; }   /* the list scrolls, not this */
+    /* the name and the Circuit box on one line, the name taking the room */
+    .ett .screen.name-row { display: flex; align-items: center; gap: 10px; }
+    .ett .screen.name-row .route-name { flex: 1; min-width: 0; }
+    .ett .screen.name-row label { flex: none; white-space: nowrap; }
     .ett button:disabled svg { opacity: 0.45; }
     .ett button:disabled, .ett button:disabled:hover { background: #2d3440; border-color: #455;
                   color: #778; cursor: default; }
@@ -534,7 +543,7 @@
         <li>Press <b>Add from car</b>. Your car's position and direction determine the starting point.</li>
         <li>Add checkpoints from the car, or the world map (M) destination with
           <b>Add from GPS</b>.</li>
-        <li><b>Make a circuit</b> for hot laps (3+ checkpoints).</li>
+        <li>Tick <b>Circuit</b> for hot laps (3+ checkpoints).</li>
         <li>If <b>GPS routing</b> isn't working for you, disable it in settings.</li>
       </ul>
       <h4>Drive it</h4>
@@ -673,12 +682,12 @@
       </div>
       <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->
       <div class="ett-body ett-col create">
-      <div class="muted" style="margin-bottom: 8px" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from your vehicle, facing the desired direction of your route.</div>
+      <p class="muted" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from your vehicle, facing the desired direction of your route.</p>
       <!-- editing a saved route: changing its checkpoints clears its times -->
-      <div class="msg" style="margin: 0 0 8px" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</div>
+      <p class="msg" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</p>
       <!-- GPS points are placed from the map, not driven: ask for a test run -->
-      <div class="msg" style="margin: -4px 0 8px" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</div>
-      <div>
+      <p class="msg" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</p>
+      <p class="add-from">
         <button class="primary withicon" ng-click="addFromCar()">
           <!-- a car (Material Icons "directions_car", Apache-2.0) -->
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Add from car</button>
@@ -687,8 +696,21 @@
                 title="{{ !s.recorder.checkpoints.length ? 'The start is added from the car' : (!s.recorder.gpsSet ? 'Set a new destination on the world map (M) first' : 'Add the GPS destination') }}">
           <!-- a GPS fix (Material Icons "gps_fixed", Apache-2.0) -->
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>Add from GPS</button>
-      </div>
+      </p>
       <div class="msg" ng-if="s.message">{{ s.message }}</div>
+      <!-- the kind of checkpoint (cpType): two tabs on top of the form, the
+           chosen one joining it -->
+      <div class="cp-type" role="group" aria-label="Checkpoints">
+        <button ng-class="{ on: (form.cpType || 1) === 1 }" ng-click="setCpType(1)">Simple</button><button
+                ng-class="{ on: form.cpType === 2 }" ng-click="setCpType(2)">Gates</button>
+      </div>
+      <!-- its name and type, set into the panel like the timer's screen -->
+      <div class="screen tabbed name-row">
+        <input type="text" class="route-name" placeholder="Route name" ng-model="form.name" ng-change="formChanged()">
+        <label ng-class="{ muted: !s.recorder.canCircuit }"
+               title="A circuit needs at least three checkpoints"><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"
+               ng-disabled="!s.recorder.canCircuit"> Circuit</label>
+      </div>
       <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
       <ul class="cps" ng-if="s.recorder.checkpoints.length">
         <li ng-repeat="g in s.recorder.checkpoints track by $index">
@@ -740,22 +762,6 @@
           <span class="noremove" ng-if="canMoveStart()"></span>
         </li>
       </ul>
-      <!-- its name and type, set into the panel like the timer's screen -->
-      <div class="screen">
-        <div>
-          <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
-        </div>
-        <div class="form-row" style="margin-top: 4px">
-          <label ng-class="{ muted: !s.recorder.canCircuit }"
-                 title="A circuit needs at least three checkpoints"><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"
-                 ng-disabled="!s.recorder.canCircuit"> Make a circuit</label>
-          <!-- the kind of checkpoint (cpType): two buttons, the chosen one lit -->
-          <span class="cp-type" role="group" aria-label="Checkpoints">
-            <button ng-class="{ on: (form.cpType || 1) === 1 }" ng-click="setCpType(1)">Simple</button><button
-                    ng-class="{ on: form.cpType === 2 }" ng-click="setCpType(2)">Gates</button>
-          </span>
-        </div>
-      </div>
       </div>
       <div class="ett-foot">
         <span class="left"><button class="primary" ng-click="save()">Save</button></span>

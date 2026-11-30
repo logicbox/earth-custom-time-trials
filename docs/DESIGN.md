@@ -240,17 +240,28 @@ fainter one for the checkpoint after it (section 6.5).
    clears the times and the route map, as the course has changed.
 3. Name the route and press **Save**: it's saved and its page opens.
    - By default it's a sprint, and the last checkpoint is the finish.
-   - **Make a circuit** makes the start the finish line too. A circuit is
-     hot lapped until you press **Stop** (no lap count), and needs at least
-     three checkpoints (`recorder.CIRCUIT_MIN`); removing one below that
-     makes it a sprint again.
-   - Beside it, right, the kind of checkpoint, two buttons with the chosen
-     one lit orange: **Simple** (the default: cylinders, passed from any
+   - **Circuit**, a box on the same line as the name, makes the start the
+     finish line too. A circuit is hot lapped until you press **Stop** (no
+     lap count), and needs at least three checkpoints
+     (`recorder.CIRCUIT_MIN`); removing one below that makes it a sprint
+     again.
+   - The kind of checkpoint, two tabs on top of the name and Circuit
+     form (its top left corner square under them; the form sits under the
+     Add buttons, straight above the list of checkpoints), the chosen one
+     in the form's own dark colour with a thin orange line along its top, so
+     it joins the form: **Simple** (the default: cylinders, passed from any
      direction) or **Gates** (lines across the road, drawn with the game's
      race markers: sections 6.3 and 6.5). It's `cpType` in the file. While
      making a route of gates its checkpoints are drawn as gates already.
      Changing it on an edit changes the course, so Save clears the times and
-     the map as for any course change.
+     the map as for any course change. So changing it asks first (**Change
+     checkpoints**, "Change to Gates?", **Change** / **Cancel**): on a saved
+     route, when it moves away from the route's saved kind ("Saving will
+     clear this route's times, splits, history and route map."); on a new
+     route, once it has checkpoints ("Checkpoints already placed may need
+     moving: …", a gate lying across the road at its checkpoint's heading, a
+     simple checkpoint being a circle passed from any direction). Back to the
+     saved kind, or with no checkpoints yet, it changes at once.
 
 **Import and Export.** Create Route has an **Import** pill top right, Edit
 Route an **Export** pill.
@@ -424,7 +435,8 @@ the run's `state`).
   - Driving, Creation and Experimental sections; Save
 - **Recording** (`mode: recording`, section 4.2)
   - **Create Route** (`tab: new`): intro note, Add from car / Add from
-    GPS, the checkpoint list, route name, Make a circuit;
+    GPS, the Simple | Gates tabs over the route name and Circuit box, the
+    checkpoint list;
     Save / "Distance: ~n" / Cancel
   - **Edit Route** (`tab: edit`): the same, with the warning that times and
     the map are cleared, and the measured or estimated distance
@@ -1180,7 +1192,7 @@ changes are added to the changelog's Unreleased section as they're made.
 
 **M1: First working version.** The whole core loop, playable end to end:
 - route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
-  and **Save** with **Make a circuit** (per-checkpoint width is stored but
+  and **Save** with **Circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
 - route list sorted by its sort menu (nearest first by default), with Drive, Edit and Delete
 - **Navigate to start** and **Teleport to start**

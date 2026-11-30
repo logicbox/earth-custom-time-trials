@@ -244,6 +244,9 @@ local function buildState()
     local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
+                   -- editing: the kind of checkpoint as saved, for the app's warning on changing it
+                   savedCpType = st.recorder.editing and st.recorder.editing.original
+                                 and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
                    -- editing a mapped route: the length its map measured, while
                    -- its checkpoints are as saved (cpsChanged) and its type too
                    -- (the app checks that, as the player ticks the box)
