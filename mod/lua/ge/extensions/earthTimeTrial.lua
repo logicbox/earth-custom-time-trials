@@ -462,7 +462,7 @@ end
 -- The help page's links, which its [copy] buttons put on the clipboard
 -- (the game's setClipboard, as its editor's copy buttons use).
 M.LINKS = {
-  discord = 'https://discord.gg/EUvDfSKGaU',
+  discord = 'https://discord.com/channels/926212597513093202/1576445255107088584',
   github = 'https://github.com/logicbox/time-trials-for-beamng-earth',
 }
 

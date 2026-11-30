@@ -7,7 +7,9 @@ really drive to your mate's house? Make it a timed sprint! How quick can you act
 a start, some checkpoints and a finish from your car (or from the world map), 
 then drive it against the clock and beat your best time.
 
-Share your routes with other players: export one as JSON and post it in our [Discord](https://discord.gg/EUvDfSKGaU), or import someone else's to try their roads.
+Share your routes with other players: export one as JSON, or import someone else's to try their roads.
+
+Have feedback or need help see our thread on the [BeamNG.Earth Discord](https://tinyurl.com/time-trial-discord).
 
 ## Requirements
 
@@ -23,8 +25,7 @@ Share your routes with other players: export one as JSON and post it in our [Dis
 - **Sprints and circuits**: point to point, or hot laps of a loop until you
   stop.
 - **Accurate timing**: a big stopwatch-style timer, splits at every
-  checkpoint and deltas against your best, unaffected by frame rate, pause
-  or slow motion.
+  checkpoint and deltas against your best.
 - **Records**: every run is kept, and each route's Records page shows its
   best time and the car that set it, with a list of its latest runs.
 - **Route maps**: your first clean run records the route's map and height
