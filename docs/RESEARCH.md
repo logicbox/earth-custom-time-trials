@@ -25,6 +25,8 @@ is added, renamed or removed.
   - [Vehicles](#vehicles)
   - [The camera](#the-camera)
   - [Drawing (debugDrawer)](#drawing-debugdrawer)
+  - [Race markers](#race-markers)
+  - [The minimap](#the-minimap)
   - [Fonts](#fonts)
   - [Sounds](#sounds)
   - [UI apps (AngularJS)](#ui-apps-angularjs)
@@ -196,6 +198,54 @@ us, beyond the table in DESIGN.md section 3.1:
   `(0.6, roadWidth)`).
 - **[source]** `drawTextAdvanced(pos, String(text), ColorF, true, false,
   ColorI)` draws a label.
+
+### Race markers
+
+- **[source]** The game's races draw their checkpoints with
+  `scenario/race_marker` (`ge/extensions/scenario/race_marker.lua`).
+  `createRaceMarker(true, type)` makes one the caller looks after (not in
+  its own list): `marker:setToCheckpoint{pos, radius, normal, fadeNear,
+  fadeFar, minAlpha}` places it, `setMode(mode)` colours it,
+  `update(dt, dtSim)` each frame fades it and turns it, `clearMarkers()`
+  deletes its objects. The flowgraph's single marker node uses it this way.
+- **[source]** Types are the files in `scenario/raceMarkers/`:
+  `sideColumnMarker` (the default), `cylinderMarker`, `ringMarker`,
+  `overhead`, `sideMarker`, `sideHologramMarker`, `singleHologramMarker`,
+  `attention`, `noneMarker`.
+- **[source]** `sideColumnMarker` is three `TSStatic` objects: a column
+  either side (`art/shapes/interface/single_faded_column.dae`), at the
+  centre ± `radius` across `normal`, and a curved base
+  (`art/shapes/interface/sideMarker/checkpoint_curve_base.dae`) scaled to
+  `radius`. Without a `normal` the pair turns to face the camera. The
+  columns thicken with distance (0.125 m, or 3% of the distance), grow
+  from about 1 m to 21 m tall between 60 and 180 m away, and start 10 m
+  below `pos`; the whole marker fades from see-through close up to more
+  solid by 50 m (`fadeNear`, `fadeFar`).
+- **[source]** Its modes and colours: `default` red (1, 0.07, 0), `next`
+  near black, `start` and `lap` green (0.4, 1, 0.2), `final` blue
+  (0.1, 0.3, 1), `recovery` yellow, `branch` orange, `hidden`. A mode change
+  fades over 0.3 s; `modeInfos` can be changed per marker.
+- **[source]** The markers only draw. A race decides when a checkpoint is
+  passed itself (`gameplay/race/pathnode.lua`, `intersectCorners`): with a
+  `normal`, a corner of the car crossing the plane through the centre
+  within a sphere of `radius` (a flat disc, either way); without, a corner
+  entering the sphere.
+
+### The minimap
+
+- **[source]** BeamNG 0.40's minimap (the one BeamNG.Earth uses) is drawn
+  in Lua through imgui by `ui_apps_minimap_minimap`. Every frame it calls
+  the hook `onDrawOnMinimap(td)`, so any extension can draw on top
+  (BeamNG.Earth's research notes, and the 0.40.5 stubs in
+  beamng-lua-atlas).
+- **[source]** `ui_apps_minimap_utils` has the helpers: `worldToMapXY(x,
+  y)`, `simpleCircle(pos, fill, outline, radius)` and `simpleLine(pos1,
+  pos2, fill, outline)` on its gameplay markers layer, their
+  `...WithEdgePointer` forms (an arrow on the map's edge while the point,
+  or the line's middle, is off the map), and `drawEdgePointer`. Positions
+  are world `vec3`s; colours the game's `color(r, g, b, a)`, 0..255 packed
+  into one number. The game's race markers node draws each checkpoint this
+  way: a line for one with a `normal`, else a circle, with an edge pointer.
 
 ### Fonts
 

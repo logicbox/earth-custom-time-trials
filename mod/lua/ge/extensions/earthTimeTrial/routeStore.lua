@@ -88,10 +88,13 @@ function M.normalHeading(h)
   return h
 end
 
--- The kinds of checkpoint a route can use (cpType), by number as stored.
--- Only one so far; nothing depends on it yet.
-M.CP_TYPES = { [1] = 'Simple' }
+-- The kinds of checkpoint a route can use (cpType), by number as stored:
+-- 1 Simple, upright cylinders passed from any direction; 2 Gates, lines
+-- across the road square to each checkpoint's heading, drawn with the
+-- game's race markers (DESIGN.md section 6.5).
+M.CP_TYPES = { [1] = 'Simple', [2] = 'Gates' }
 M.DEFAULT_CP_TYPE = 1
+M.CP_GATES = 2
 
 -- Fill in defaults in a valid route: its cpType (1 if missing, as in routes
 -- saved before it, and written so on their next save), and every checkpoint

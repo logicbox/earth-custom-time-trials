@@ -23,6 +23,8 @@ local traceMod = require('earthTimeTrial/trace')
 local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
+local gateMarkers = require('earthTimeTrial/gateMarkers')
+local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 
 local TAG = 'earthTimeTrial'
@@ -535,7 +537,7 @@ function M.newRoute()
   st.recorder = recorderMod.new()
   -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
-  st.recorder.form = { name = '', circuit = false }
+  st.recorder.form = { name = '', circuit = false, cpType = routeStore.DEFAULT_CP_TYPE }
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -543,11 +545,17 @@ end
 
 -- The route creation form as the player types (no state push back: the app
 -- already shows it).
-function M.setRouteForm(name, circuit)
+-- cpType: the kind of checkpoint (routeStore.CP_TYPES), Simple or Gates.
+local function formCpType(cpType)
+  return routeStore.CP_TYPES[cpType] and cpType or routeStore.DEFAULT_CP_TYPE
+end
+
+function M.setRouteForm(name, circuit, cpType)
   if st.mode ~= 'recording' or not st.recorder then return end
   st.recorder.form = {
     name = type(name) == 'string' and name or '',
     circuit = circuit and true or false,
+    cpType = formCpType(cpType),
   }
 end
 
@@ -793,7 +801,7 @@ function M.setCheckpointWidth(i, w)
   pushState()
 end
 
-function M.saveRoute(name, circuit)
+function M.saveRoute(name, circuit, cpType)
   if st.mode ~= 'recording' then return end
   local ed = st.recorder.editing
   -- editing: the route as it is in the file now
@@ -806,7 +814,7 @@ function M.saveRoute(name, circuit)
     createdWith = ed and ed.createdWith or createdWith(),
     -- an edit keeps when the route was last driven, as it is in the file now
     lastDriven = saved and saved.lastDriven or nil,
-    cpType = saved and saved.cpType or nil,
+    cpType = formCpType(cpType),
   })
   if not route then
     st.message = err
@@ -816,7 +824,7 @@ function M.saveRoute(name, circuit)
   -- an edited route whose course changed: its times and map no longer match
   -- it. Otherwise it keeps its map, and the length the map measured stays
   -- its estimatedDistance.
-  local changed = ed and ed.original and st.recorder:changesCourse(ed.original, circuit)
+  local changed = ed and ed.original and st.recorder:changesCourse(ed.original, circuit, formCpType(cpType))
   local t = saved and not changed and routeStore.routeTrace(saved)
   if t then
     route.trace = t
@@ -1520,7 +1528,27 @@ function M.onExtensionLoaded()
   checkAvailable()
 end
 
-function M.onUpdate(dtReal, dtSim, _dtRaw)
+-- A gate's heading as a unit game direction, or nil.
+local function gateDir(lat, lon, alt, heading)
+  local d = geo.headingToGame(lat, lon, alt or 0, heading or 0)
+  local l = d and math.sqrt(d.x * d.x + d.y * d.y)
+  if l and l > 1e-6 then return { x = d.x / l, y = d.y / l } end
+end
+
+local update
+
+-- Each frame: the race markers of a route of gates are declared while
+-- drawing (renderer), then made, moved or removed (gateMarkers), whatever
+-- the frame ends up drawing; the minimap's marks are collected the same way
+-- (minimapMarks), for the minimap's own hook to draw.
+function M.onUpdate(dtReal, dtSim, dtRaw)
+  gateMarkers.beginFrame()
+  minimapMarks.beginFrame()
+  update(dtReal, dtSim, dtRaw)
+  gateMarkers.endFrame(dtReal, dtSim)
+end
+
+update = function(dtReal, dtSim, _dtRaw)
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -1543,9 +1571,17 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
     if st.warpTurnReady and geo.ready() then turnAfterWarp() end
     if geo.ready() then
       local frames = {}
+      -- a route of gates: each with its gate's direction, as it would be saved
+      local cpType = st.recorder.form and st.recorder.form.cpType
+      local gates = cpType == routeStore.CP_GATES
+      local headings = gates and st.recorder:gateHeadings(cpType)
       for i, g in ipairs(st.recorder.checkpoints) do
         local pos = geo.toGame(g.lat, g.lon, g.alt or 0)
-        if pos then frames[#frames + 1] = { pos = pos, width = g.width, needsAlt = g.needsAlt } end
+        if pos then
+          local f = { pos = pos, width = g.width, needsAlt = g.needsAlt }
+          if gates then f.gate = gateDir(g.lat, g.lon, g.alt, headings[i]) end
+          frames[#frames + 1] = f
+        end
       end
       local carPos = carState(veh)
       local okDir, dir = pcall(function() return veh:getDirectionVector() end)
@@ -1553,7 +1589,10 @@ function M.onUpdate(dtReal, dtSim, _dtRaw)
       local e, preview = st.recorder.edit, nil
       if e and e.carPreview and e.point.lat then
         local pos = geo.toGame(e.point.lat, e.point.lon, e.point.alt or 0)
-        if pos then preview = { pos = pos, width = e.point.width, start = e.index == 1 } end
+        if pos then
+          preview = { pos = pos, width = e.point.width, start = e.index == 1 }
+          if gates then preview.gate = gateDir(e.point.lat, e.point.lon, e.point.alt, e.point.heading or 0) end
+        end
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
         st.recorder.form and st.recorder.form.circuit or false, preview)
@@ -1684,7 +1723,19 @@ function M.onVehicleResetted(vehId)
   end
 end
 
+-- The game's minimap (0.40) asks every frame for anything to draw on it:
+-- the checkpoints marked this frame (minimapMarks).
+function M.onDrawOnMinimap(_td)
+  minimapMarks.draw()
+end
+
+-- The level ending: its objects go with it, the race markers among them.
+function M.onClientEndMission()
+  gateMarkers.clear()
+end
+
 function M.onExtensionUnloaded()
+  gateMarkers.clear()
   if st.frozenVehId then
     local veh = vehicleById(st.frozenVehId)
     if veh then setFreeze(veh, false) end

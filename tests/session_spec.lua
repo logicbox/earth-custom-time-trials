@@ -473,6 +473,42 @@ describe('turn hint', function()
   end)
 end)
 
+describe('gates', function()
+  local fake, route, s
+  -- a sprint of gates north: the start at the origin, gates at (0,100) and
+  -- (0,200), all facing north, so their lines run east-west
+  local function gates()
+    fake = fakeGeo.new(43.97, 7.39)
+    route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } },
+      { cpType = sessionMod.CP_GATES, headings = { 0, 0, 0 } })
+    s = sessionMod.new(route, fake, { countdown = 0 })
+  end
+
+  it('gives each checkpoint frame its gate direction', function()
+    gates()
+    local f = s:checkpointFrame(2)
+    assert.near(0, f.gate.x, 1e-6); assert.near(1, f.gate.y, 1e-6)
+  end)
+
+  it('passes a gate by crossing its line, not by coming near it', function()
+    gates()
+    begin(s, fake, 0.1)
+    -- 3 m short of gate 1, then sideways along it: a cylinder would count this
+    drive(s, fake, { 0, 0 }, { 0, 97 }, 20)
+    drive(s, fake, { 0, 97 }, { 3, 97 }, 5)
+    assert.equal(1, s.step)
+    drive(s, fake, { 3, 97 }, { 3, 101 }, 20)
+    assert.equal(2, s.step)
+  end)
+
+  it('finishes through the last gate', function()
+    gates()
+    begin(s, fake, 0.1)
+    drive(s, fake, { 0, 0 }, { 0, 210 }, 25)
+    assert.equal('finished', s.state)
+  end)
+end)
+
 describe('circuit (hot lapping)', function()
   -- a 100 x 200 m rectangle driven clockwise: up x=0, across, down x=100, back;
   -- 700 m a lap. Checkpoint 1 at (0,150), 2 at (100,100), the line at (0,0).

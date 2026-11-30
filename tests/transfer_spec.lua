@@ -1,5 +1,6 @@
 local transfer = require('earthTimeTrial/transfer')
 local recorder = require('earthTimeTrial/recorder')
+local routeStore = require('earthTimeTrial/routeStore')
 
 local function route(extra)
   local r = {
@@ -103,8 +104,8 @@ describe('import', function()
     rejects(function(d) d.name = '   ' end, 'name must be 1 to 80 characters')
     rejects(function(d) d.name = 5 end, 'name must be text')
     rejects(function(d) d.type = 'rally' end, 'type must be "sprint" or "circuit"')
-    rejects(function(d) d.cpType = 2 end, 'cpType must be 1')
-    rejects(function(d) d.cpType = 'Simple' end, 'cpType must be 1')
+    rejects(function(d) d.cpType = #routeStore.CP_TYPES + 1 end, 'cpType must be 1 or 2')
+    rejects(function(d) d.cpType = 'Simple' end, 'cpType must be 1 or 2')
   end)
 
   it('rejects too few checkpoints', function()

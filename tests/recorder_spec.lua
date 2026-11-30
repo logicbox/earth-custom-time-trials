@@ -67,7 +67,7 @@ describe('recorder', function()
     local sprint = r:build({ name = ' Hill ', id = 'abcd0001' })
     assert.equal('Hill', sprint.name)
     assert.equal('sprint', sprint.type)
-    assert.equal(1, sprint.cpType)   -- Simple, the only kind so far
+    assert.equal(1, sprint.cpType)   -- Simple, unless asked for
     assert.is_nil(sprint.laps)
     assert.equal(0, sprint.checkpoints[1].heading)
     -- a circuit needs three checkpoints to go round
@@ -207,6 +207,48 @@ describe('recorder', function()
     r:remove(3); r:remove(2)
     assert.equal(1, r:remove(1).lat)           -- now it's the only one
     assert.equal(0, #r.checkpoints)
+  end)
+end)
+
+describe('gates (cpType 2)', function()
+  local routeStore = require('earthTimeTrial/routeStore')
+  local GATES = routeStore.CP_GATES
+
+  -- the start from the car facing east, then two GPS checkpoints: north, then east
+  local function made()
+    local r = recorder.new()
+    r:addFromCar({ lat = 1, lon = 2, alt = 0, heading = 90 })
+    r:addFromGps({ lat = 1.01, lon = 2 })
+    r:addFromGps({ lat = 1.01, lon = 2.01 })
+    return r
+  end
+
+  it('gives a GPS checkpoint the bearing from the checkpoint before it', function()
+    local r = made()
+    local route = r:build({ name = 'G', id = 'abcd0001', cpType = GATES })
+    assert.equal(GATES, route.cpType)
+    assert.equal(90, route.checkpoints[1].heading)                 -- the car's
+    assert.near(0, route.checkpoints[2].heading % 360, 0.2)          -- north from the start
+    assert.near(90, route.checkpoints[3].heading, 0.2)              -- east from checkpoint 1
+  end)
+
+  it('keeps a heading set by hand, and leaves Simple routes as they are', function()
+    local r = made()
+    r.checkpoints[2].heading, r.checkpoints[2].headingSet = 45, true
+    local route = r:build({ name = 'G', id = 'abcd0001', cpType = GATES })
+    assert.equal(45, route.checkpoints[2].heading)
+    local simple = made():build({ name = 'S', id = 'abcd0002' })
+    assert.equal(0, simple.checkpoints[2].heading)
+  end)
+
+  it('counts the kind of checkpoint, and with gates every heading, as a course change', function()
+    local r = made()
+    local saved = r:build({ name = 'G', id = 'abcd0001', cpType = GATES })
+    local e = recorder.fromRoute(saved)
+    assert.is_false(e:changesCourse(saved, false))
+    assert.is_true(e:changesCourse(saved, false, 1))               -- back to Simple
+    e.checkpoints[3].heading, e.checkpoints[3].headingSet = 10, true
+    assert.is_true(e:changesCourse(saved, false))
   end)
 end)
 

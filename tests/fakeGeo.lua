@@ -65,11 +65,12 @@ function M.route(fake, points, opts)
   local checkpoints = {}
   for i, p in ipairs(points) do
     local lat, lon, alt = fake.geoAt(p[1], p[2], 0)
-    checkpoints[i] = { lat = lat, lon = lon, alt = alt, width = opts.width or 8 }
+    checkpoints[i] = { lat = lat, lon = lon, alt = alt, width = opts.width or 8,
+                       heading = opts.headings and opts.headings[i] or nil }
   end
   return {
     format = 1, id = 'test0001', name = 'Test', type = opts.type or 'sprint',
-    laps = opts.laps or 1, checkpoints = checkpoints,
+    laps = opts.laps or 1, checkpoints = checkpoints, cpType = opts.cpType,
   }
 end
 

@@ -244,6 +244,13 @@ fainter one for the checkpoint after it (section 6.5).
      hot lapped until you press **Stop** (no lap count), and needs at least
      three checkpoints (`recorder.CIRCUIT_MIN`); removing one below that
      makes it a sprint again.
+   - Beside it, right, the kind of checkpoint, two buttons with the chosen
+     one lit orange: **Simple** (the default: cylinders, passed from any
+     direction) or **Gates** (lines across the road, drawn with the game's
+     race markers: sections 6.3 and 6.5). It's `cpType` in the file. While
+     making a route of gates its checkpoints are drawn as gates already.
+     Changing it on an edit changes the course, so Save clears the times and
+     the map as for any course change.
 
 **Import and Export.** Create Route has an **Import** pill top right, Edit
 Route an **Export** pill.
@@ -463,6 +470,8 @@ the run's `state`).
 │    ├── settings       the player's settings (JSON)             │
 │    ├── turnHint       the turn after the next checkpoint       │
 │    ├── renderer       draws checkpoints with debugDrawer       │
+│    ├── gateMarkers    gates drawn with the game's race markers │
+│    ├── minimapMarks   the checkpoints on the game's minimap    │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
 │                             ▼                                  │
@@ -562,16 +571,24 @@ Route file:
   value across from the file as it is, so editing never changes it, even when
   the edit clears the times. Not shown; the route list's **Last Driven**
   order uses it.
-- `cpType` is the kind of checkpoint the route uses, by number: only 1,
-  Simple (`routeStore.CP_TYPES`), for now; nothing depends on it yet. A route
-  without one is taken as 1 when it's loaded, and written with it on its next
-  save; an edit keeps it; a route with any other value is invalid.
+- `cpType` is the kind of checkpoint the route uses, by number
+  (`routeStore.CP_TYPES`): 1, Simple, upright cylinders (section 6.3); 2,
+  Gates, lines across the road square to each checkpoint's heading, drawn
+  with the game's race markers (`routeStore.CP_GATES`; sections 6.3, 6.5).
+  Chosen in the route form (section 4.2). A route without one is taken as 1
+  when it's loaded, and written with it on its next save; a route with any
+  other value is invalid.
 - `width` is the checkpoint cylinder's diameter in metres.
 - `heading` is a direction in degrees clockwise from true north, from 0 up to
   (not including) 360; 0 if missing. The start's is the car's heading when it
   was added, and after **Teleport** the car is set down facing it
   (section 6.7). Other checkpoints store the car's heading too (0 for GPS
-  checkpoints), unused for now. Values outside the range are wrapped into it
+  checkpoints); a route of gates lays each gate across its checkpoint's
+  heading. Saving a route of gates gives a checkpoint with none (from the
+  GPS and not set by hand in Advanced, or 0) the bearing from the checkpoint
+  before it (the start: towards the next), so its gate lies across that line
+  (`recorder:gateHeadings`); a heading set by hand is kept. On a Simple
+  route they're unused. Values outside the range are wrapped into it
   (360 reads as 0, -10 as 350); one that isn't a number makes the route
   invalid.
 - A checkpoint added from the GPS has no `alt` and `"needsAlt": true` until
@@ -758,6 +775,17 @@ checkpoint.
 
 Only the next expected checkpoint is tested.
 
+**Gates** (a route with `cpType` 2) are lines instead of circles: through
+the checkpoint's point, square to its `heading`, `width` long, with the same
+±5 m height tolerance (`checkpointDetector`, a frame's `gate` direction).
+A gate counts when any part of the footprint gets 10 cm over the line within
+the gate's width (overlapping its ends by 10 cm), from either side; driving
+along beside the line, however close, doesn't. Across, the footprint's
+whole extent is used, a little generous for a car crossing at a slant. The
+time is the moment within the frame it first got 10 cm over. To press
+**Start** at a gate start, the car's position must be within its width,
+from 10 m behind the line to 2 m past it (`START_BEHIND`, `START_AHEAD`).
+
 Passing a checkpoint plays the game's own checkpoint sound
 (`event:UI_Checkpoint` through `Engine.Audio.playOnce` on the interface
 channel, as the game's race system plays it for its checkpoints, laps and
@@ -787,6 +815,9 @@ car jumped:
   move). The app reports it as a vehicle reset.
 
 ### 6.5 Drawing checkpoints
+
+A route of gates is drawn differently: see **Gates** at the end of this
+section. The rest is for Simple routes.
 
 Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
 `width` across and at least 100 m tall, so it stands out above trees and
@@ -847,6 +878,46 @@ goes with its checkpoint, and there's none before a sprint's finish, which
 has its chequered flag instead. The first error drawing it is logged to
 `beamng.log`.
 
+**Gates.** A route of gates uses the game's own race markers, the
+coloured columns its built-in races use (`scenario/race_marker`, its side
+column marker, through `gateMarkers.lua`): a column either side of the gate,
+`width` apart, across the gate's heading, and a curved base between them.
+In a run the gate to go for is red, the one after it near black, a sprint's
+finish blue and a circuit's line green; on the route's page (before Start)
+the start is green, the finish blue and the rest near black; while making a
+route the start is green, a sprint's finish blue and the rest red, and a
+checkpoint being moved from the car shows where it would go as a red gate
+(the start's green). The markers fade and thicken with distance by
+themselves. Labels (as for columns, with the showLabels setting) and a
+sprint's chequered flag, hung along the gate, are still drawn; gates have
+no which-way sign and no cylinder. Only gates within 2 km of the car are
+shown.
+
+Markers are objects in the world, not drawings, so they're made once and
+kept: each frame the renderer declares the gates to show, and
+`gateMarkers` makes the new ones, moves or recolours the ones that changed
+(a rebase moves every gate's game position, so its marker follows on the
+next frame), removes the rest and updates them all; a frame that shows
+none leaves none behind. They're all removed when the extension unloads
+and when the level ends. The first error making or updating one is logged
+to `beamng.log`.
+
+**On the minimap.** The checkpoints are marked on the game's minimap too
+(BeamNG 0.40's, which BeamNG.Earth uses), as its own races mark theirs, at
+any distance (`minimapMarks.lua`): a gate as a short line between its
+columns, a cylinder as a dot. In a run the one to go for is marked in its
+colour (a gate's red, blue for a sprint's finish, green for a circuit's
+line; a cylinder green), with an arrow on the minimap's edge pointing at
+it while it's off the map; the one after is paler and smaller (white),
+with no arrow. On the route's page the start is marked with its arrow and
+the rest paler; while making a route every checkpoint is marked (gates in
+their colours, cylinders the start green and the rest blue), with no
+arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
+frame; the marks are collected each of our frames while drawing and drawn
+from there with the minimap's own helpers (`ui_apps_minimap_utils`), so a
+frame that marks nothing leaves nothing. Without the minimap nothing is
+drawn. The first error drawing them is logged to `beamng.log`.
+
 Redrawing every frame means origin shifts and streaming never leave stale
 objects behind, and there is no cleanup to get wrong. If it looks too much like
 a debug tool, v2 can spawn real objects.
@@ -894,8 +965,8 @@ world is there and it's ready, the mod places the car itself. Pressing
 **Start** places the car the same way, after driving in too, before the
 countdown begins, so every start is from the same spot:
 
-1. Take the start line (section 4.3: across the front edge of the start,
-   square to the start's `heading`, checkpoint 0's: the car's heading when
+1. Take the start line (section 4.3: across the front edge of the start; a
+   gate start's line is the gate itself; square to the start's `heading`, checkpoint 0's: the car's heading when
    the start was added; 0, north, if missing) and the car's footprint (its
    bounding box from above, section 6.3).
 2. Work out where the car goes: facing along the heading, centred across the
@@ -1051,7 +1122,7 @@ time-trials-for-beamng-earth/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  settings.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  gateMarkers.lua  minimapMarks.lua  settings.lua
       turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
@@ -1063,6 +1134,8 @@ time-trials-for-beamng-earth/
     heights_spec.lua
     session_spec.lua
     renderer_spec.lua
+    gateMarkers_spec.lua
+    minimapMarks_spec.lua
     settings_spec.lua
     turnHint_spec.lua
     geo_spec.lua

@@ -154,3 +154,57 @@ describe('placing the car at the start', function()
     assert.near(4 - 0.25 - 2.2 - 0.5, at.y, 1e-9)
   end)
 end)
+
+describe('gates', function()
+  -- a 10 m gate at the origin facing north: its line runs east-west, x -5..5
+  local gate = { pos = { x = 0, y = 0, z = 0 }, width = 10, gate = { x = 0, y = 1 } }
+  local PEN = gd.PENETRATION
+
+  it('counts the car crossing the line, where it happened', function()
+    assert.near(0.5, gd.crossing(gate, p(0, -1), p(0, 1)), 1e-9)
+  end)
+
+  it('counts from either side', function()
+    assert.near(0.5, gd.crossing(gate, p(0, 1), p(0, -1)), 1e-9)
+  end)
+
+  it('ignores coming up to the line without crossing it, or passing beside it', function()
+    assert.is_nil(gd.crossing(gate, p(0, -9), p(0, -0.01)))
+    assert.is_nil(gd.crossing(gate, p(5.1, -1), p(5.1, 1)))
+    assert.truthy(gd.crossing(gate, p(4.9, -1), p(4.9, 1)))
+  end)
+
+  it("doesn't count driving along beside the line, however close to its centre", function()
+    -- a gate is a line, not a circle: 1 m south of it, east to west, is nothing
+    assert.is_nil(gd.crossing(gate, p(-9, -1), p(9, -1)))
+    assert.truthy(gd.crossing({ pos = gate.pos, width = 10 }, p(-9, -1), p(9, -1)))   -- a cylinder would
+  end)
+
+  it('counts any part of the footprint reaching over the line by PENETRATION', function()
+    -- a 4 m long, 2 m wide car heading north, its centre on its position
+    local shape = { fwd = { x = 0, y = 1 }, halfLength = 2, halfWidth = 1 }
+    -- its nose (2 m ahead) reaches the line plus PENETRATION when the centre is 2 - PEN short of it
+    local t = gd.crossing(gate, p(0, -4), p(0, 0), shape)
+    assert.near((4 - 2 + PEN) / 4, t, 1e-9)
+    -- clipping the gate's end: the car's side 1 m from its centre
+    assert.truthy(gd.crossing(gate, p(5 + 1 - PEN * 2, -4), p(5 + 1 - PEN * 2, 4), shape))
+    assert.is_nil(gd.crossing(gate, p(5 + 1, -4), p(5 + 1, 4), shape))
+  end)
+
+  it('keeps the height tolerance', function()
+    assert.is_nil(gd.crossing(gate, p(0, -1, gd.HEIGHT_TOL + 1), p(0, 1, gd.HEIGHT_TOL + 1)))
+  end)
+
+  it('has its start zone behind and just past the line, within its width', function()
+    assert.is_true(gd.inside(gate, p(0, -gd.START_BEHIND)))
+    assert.is_true(gd.inside(gate, p(4.9, gd.START_AHEAD)))
+    assert.is_false(gd.inside(gate, p(0, -gd.START_BEHIND - 0.1)))
+    assert.is_false(gd.inside(gate, p(0, gd.START_AHEAD + 0.1)))
+    assert.is_false(gd.inside(gate, p(5.1, 0)))
+  end)
+
+  it('puts a gate start\'s line on the gate itself', function()
+    local line = gd.startLine(gate, { x = 0, y = 1 })
+    assert.near(0, line.center.y, 1e-9)
+  end)
+end)
