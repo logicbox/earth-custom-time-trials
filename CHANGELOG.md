@@ -7,6 +7,13 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Added
+- Gates: a new kind of checkpoint, chosen per route with **Simple | Gates**
+  when making or editing it. A gate is a line across the road, drawn with
+  BeamNG's own race markers: green for the start, red for the next gate,
+  blue for the finish, with the gate after the next one shown too. Drive
+  through between its columns to pass it.
+
 ## [1.0.1] - 2026-11-30
 
 ### Added

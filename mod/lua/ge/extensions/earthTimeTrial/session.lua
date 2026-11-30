@@ -28,6 +28,8 @@ local turnHintMod = require('earthTimeTrial/turnHint')
 
 local M = {}
 
+M.CP_GATES = 2   -- routeStore.CP_GATES: a route of gates
+
 local S = {
   IDLE = 'idle',
   APPROACH = 'approach',
@@ -151,6 +153,13 @@ function Session:checkpointFrame(i)
     heightTol = g.needsAlt and math.huge or nil,
     needsAlt = g.needsAlt or nil,
   }
+  -- a route of gates: the line's heading (checkpointDetector), and for
+  -- drawing which way across it lies
+  if self.route.cpType == M.CP_GATES then
+    local d = self.geo.headingToGame(g.lat, g.lon, g.alt or 0, g.heading or 0)
+    local l = d and math.sqrt(d.x * d.x + d.y * d.y)
+    if l and l > 1e-6 then f.gate = { x = d.x / l, y = d.y / l } end
+  end
   self.cache[i] = f
   return f
 end

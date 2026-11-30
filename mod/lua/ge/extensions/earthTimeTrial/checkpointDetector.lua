@@ -8,6 +8,14 @@
 -- from any direction, with the car's height within the tolerance of the base.
 -- Clipping a checkpoint counts. Being at the start (inside): the car's own
 -- position must be inside the circle, as before.
+--
+-- A gate (a route of Gates, cpType 2) is a line instead: { pos, width,
+-- heightTol, gate = {x, y} } with gate the unit direction of its heading.
+-- The line runs through pos, square to the heading, width long. Passing it:
+-- any part of the footprint gets PENETRATION over the line, within the
+-- gate's width (overlapping its ends by PENETRATION), from either side.
+-- Being at a gate start: the car's own position within the width, from
+-- START_BEHIND m behind the line to START_AHEAD m past it.
 
 local M = {}
 
@@ -35,9 +43,71 @@ local function heightOk(checkpoint, z)
   return math.abs(z - checkpoint.pos.z) <= (checkpoint.heightTol or M.HEIGHT_TOL)
 end
 
+M.START_BEHIND = 10   -- m behind a gate start's line that still counts as in it
+M.START_AHEAD = 2     -- m past it
+
+-- p relative to a gate: along its heading, and across (to its right).
+local function gateFrame(checkpoint, p)
+  local n = checkpoint.gate
+  local dx, dy = p.x - checkpoint.pos.x, p.y - checkpoint.pos.y
+  return dx * n.x + dy * n.y, dx * n.y - dy * n.x
+end
+
 -- Is p inside the checkpoint (within the radius and the height tolerance)?
+-- A gate: within its start zone (see the top).
 function M.inside(checkpoint, p)
-  return M.horizontalDistance(checkpoint.pos, p) <= checkpoint.width / 2 and heightOk(checkpoint, p.z)
+  if not heightOk(checkpoint, p.z) then return false end
+  if checkpoint.gate then
+    local along, across = gateFrame(checkpoint, p)
+    return math.abs(across) <= checkpoint.width / 2 and along >= -M.START_BEHIND and along <= M.START_AHEAD
+  end
+  return M.horizontalDistance(checkpoint.pos, p) <= checkpoint.width / 2
+end
+
+-- The fractions t in [0, 1] at which |v0 + dv * t| <= e, as t0, t1, or nil.
+local function within(v0, dv, e)
+  if e < 0 then return nil end
+  if math.abs(dv) < 1e-12 then
+    if math.abs(v0) <= e then return 0, 1 end
+    return nil
+  end
+  local ta, tb = (-e - v0) / dv, (e - v0) / dv
+  if ta > tb then ta, tb = tb, ta end
+  ta, tb = math.max(0, ta), math.min(1, tb)
+  if ta > tb then return nil end
+  return ta, tb
+end
+
+-- A gate's crossing (see the top): the footprint, a rectangle, reaches over
+-- the line where its extent along the gate's heading spans it, and lies
+-- within the gate where its extent across overlaps the gate's width. (Across,
+-- the rectangle's whole extent is used, a little generous for a car crossing
+-- at a slant.) Arguments and result as crossing.
+local function gateCrossing(checkpoint, p0, p1, shape)
+  local n = checkpoint.gate
+  local sx, sy = n.y, -n.x   -- along the line (the gate's right)
+  local ea, eb, pen, ox, oy = 0, 0, 0, 0, 0
+  if shape then
+    local fx, fy = shape.fwd.x, shape.fwd.y
+    local rx, ry = fy, -fx
+    local hl, hw = shape.halfLength or 0, shape.halfWidth or 0
+    ea = hl * math.abs(fx * n.x + fy * n.y) + hw * math.abs(rx * n.x + ry * n.y)
+    eb = hl * math.abs(fx * sx + fy * sy) + hw * math.abs(rx * sx + ry * sy)
+    ox, oy = shape.dx or 0, shape.dy or 0
+    pen = math.min(M.PENETRATION, ea)
+  end
+  local cx, cy = p0.x + ox - checkpoint.pos.x, p0.y + oy - checkpoint.pos.y
+  local mx, my = p1.x - p0.x, p1.y - p0.y
+  local a0, da = cx * n.x + cy * n.y, mx * n.x + my * n.y
+  local b0, db = cx * sx + cy * sy, mx * sx + my * sy
+  local ta1, ta2 = within(a0, da, ea - pen)
+  if not ta1 then return nil end
+  local tb1, tb2 = within(b0, db, checkpoint.width / 2 + eb - (shape and M.PENETRATION or 0))
+  if not tb1 then return nil end
+  local t1, t2 = math.max(ta1, tb1), math.min(ta2, tb2)
+  if t1 > t2 then return nil end
+  if not heightOk(checkpoint, p0.z + (p1.z - p0.z) * t1) then return nil end
+  return t1
 end
 
 -- First fraction t in [0, 1] at which p + d*t is inside the axis-aligned box
@@ -84,6 +154,7 @@ end
 -- checkpoint's centre, seen from the car, is within (radius - PENETRATION) of
 -- the rectangle. The car's turning within one frame is ignored.
 function M.crossing(checkpoint, p0, p1, shape)
+  if checkpoint.gate then return gateCrossing(checkpoint, p0, p1, shape) end
   local r = checkpoint.width / 2
   local hl, hw, ox, oy, fx, fy = 0, 0, 0, 0, 0, 1
   if shape then
@@ -118,9 +189,9 @@ end
 -- down just behind it when Start is pressed (startPlacement).
 
 -- start: the start's frame (checkpointFrame(1)); dir: unit game direction of
--- its heading. Returns { center, dir }.
+-- its heading. Returns { center, dir }. A gate start's line is the gate itself.
 function M.startLine(start, dir)
-  local r = start.width / 2
+  local r = start.gate and 0 or start.width / 2
   return {
     center = { x = start.pos.x + dir.x * r, y = start.pos.y + dir.y * r, z = start.pos.z },
     dir = { x = dir.x, y = dir.y },

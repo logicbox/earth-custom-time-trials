@@ -1,9 +1,14 @@
 -- renderer: draws checkpoints as tall translucent cylinders with the GE
 -- debugDrawer, every frame. Redrawing each frame means origin shifts and
--- streaming never leave stale objects behind.
+-- streaming never leave stale objects behind. A route of gates (frames with
+-- a gate direction) is drawn with the game's race markers instead
+-- (gateMarkers.lua), declared here each frame in the same way; their labels
+-- and a sprint's chequered flag are still drawn here, and gates have no
+-- which-way sign.
 
 local checkpointDetector = require('earthTimeTrial/checkpointDetector')
 local turnHintMod = require('earthTimeTrial/turnHint')
+local gateMarkers = require('earthTimeTrial/gateMarkers')
 
 local M = {}
 
@@ -57,6 +62,24 @@ function M.nearAlpha(alpha, checkpoint, carPos)
   local span = M.NEAR_FADE_START - M.NEAR_FADE_END
   local k = span > 0 and math.max(0, math.min(1, (edge - M.NEAR_FADE_END) / span)) or (edge > M.NEAR_FADE_END and 1 or 0)
   return lo + (alpha - lo) * k
+end
+
+-- A gate (a frame with a gate direction): its race marker this frame, in the
+-- marker's mode (gateMarkers.lua), and its label as a column's. key: unique
+-- to the gate. Within MAX_DRAW_DISTANCE of the car, like the columns.
+function M.drawGate(frame, key, mode, label, carPos)
+  if not frame then return end
+  if carPos and checkpointDetector.horizontalDistance(frame.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
+  local p = frame.pos
+  local base = (frame.needsAlt and carPos) and carPos.z or p.z
+  gateMarkers.want(key, { x = p.x, y = p.y, z = base }, frame.width, frame.gate, mode)
+  local dd = rawget(_G, 'debugDrawer')
+  if label and dd then
+    pcall(function()
+      dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
+        ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
+    end)
+  end
 end
 
 -- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
@@ -178,6 +201,11 @@ end
 -- car's own direction). nil without a direction.
 function M.flagFrame(finish, carPos, carDir)
   local p = finish.pos
+  -- a gate's flag hangs along the gate, between its columns
+  if finish.gate then
+    local z = ((finish.needsAlt and carPos) and carPos.z or p.z) + M.SIGN_HEIGHT
+    return { x = p.x, y = p.y, z = z, rx = finish.gate.y, ry = -finish.gate.x }
+  end
   local fx, fy = p.x - carPos.x, p.y - carPos.y
   local l = math.sqrt(fx * fx + fy * fy)
   if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
@@ -219,7 +247,8 @@ function M.drawSession(session, carPos, showAfter, carDir, noLabels)
   -- start/finish each lap.
   if session.state == 'running' or (session.state == 'approach' and not session.inStart) then
     local nextIdx = session:upcoming(1)[1]
-    M.drawTurnSign(nextIdx and session:checkpointFrame(nextIdx), session:turnHint(carPos, carDir), carPos, carDir)
+    local f = nextIdx and session:checkpointFrame(nextIdx)
+    if f and not f.gate then M.drawTurnSign(f, session:turnHint(carPos, carDir), carPos, carDir) end
   end
   local n = #session.route.checkpoints
   -- the route's page (approach): every checkpoint in range, as while making
@@ -236,7 +265,12 @@ function M.drawSession(session, carPos, showAfter, carDir, noLabels)
         elseif isFinish then label = 'FINISH'
         else label = string.format('%d/%d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
-      M.drawCheckpoint(frame, ci == 1 and 'start' or 'recorded', label, carPos, nil, isFinish)
+      if frame and frame.gate then
+        -- gates: the start green, the finish blue, the rest dark (the course ahead)
+        M.drawGate(frame, 'cp' .. ci, ci == 1 and 'start' or (isFinish and 'final' or 'next'), label, carPos)
+      else
+        M.drawCheckpoint(frame, ci == 1 and 'start' or 'recorded', label, carPos, nil, isFinish)
+      end
       if isFinish then M.drawFinishFlag(frame, carPos, carDir, true) end
     end
     return
@@ -256,7 +290,18 @@ function M.drawSession(session, carPos, showAfter, carDir, noLabels)
       end
       if noLabels then label = nil end
       local isFinish = session.route.type ~= 'circuit' and ci == n and ci ~= 1
-      M.drawCheckpoint(session:checkpointFrame(ci), style, label, carPos, nil, isFinish)
+      local frame = session:checkpointFrame(ci)
+      if frame and frame.gate then
+        -- gates: the one to go for red (a sprint's finish blue, a circuit's
+        -- line green), the one after it dark
+        local mode
+        if isFinish then mode = 'final'
+        elseif ci == 1 then mode = (k == 1) and ((session.state == 'running') and 'lap' or 'start') or 'next'
+        else mode = (k == 1) and 'default' or 'next' end
+        M.drawGate(frame, 'cp' .. ci, mode, label, carPos)
+      else
+        M.drawCheckpoint(frame, style, label, carPos, nil, isFinish)
+      end
       if isFinish then
         -- a sprint's finish: a chequered flag in its column
         M.drawFinishFlag(session:checkpointFrame(ci), carPos, carDir, k ~= 1)
@@ -273,13 +318,27 @@ end
 -- (start: it's the start) for where a checkpoint being edited would move to,
 -- drawn as a temporary column, unlabelled and at full opacity however close.
 function M.drawRecorder(frames, carPos, carDir, circuit, preview)
-  if preview then M.drawCheckpoint(preview, preview.start and 'start' or 'recorded', nil, carPos, nil, true) end
+  if preview then
+    if preview.gate then
+      M.drawGate(preview, 'preview', preview.start and 'start' or 'default', nil, carPos)
+    else
+      M.drawCheckpoint(preview, preview.start and 'start' or 'recorded', nil, carPos, nil, true)
+    end
+  end
   for i, f in ipairs(frames) do
-    M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', i == 1 and 'START' or tostring(i - 1), carPos)
+    local label = i == 1 and 'START' or tostring(i - 1)
+    if f.gate then
+      -- gates: the start green, a sprint's finish blue, the rest red; no sign
+      local mode = i == 1 and 'start' or ((not circuit and i == #frames) and 'final' or 'default')
+      M.drawGate(f, 'cp' .. i, mode, label, carPos)
+      goto continue
+    end
+    M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', label, carPos)
     local after = frames[i + 1] or (circuit and frames[1]) or nil
     if after and carPos and checkpointDetector.horizontalDistance(f.pos, carPos) <= M.MAX_DRAW_DISTANCE then
       M.drawTurnSign(f, turnHintMod.hint(carPos, carDir, f.pos, after.pos), carPos, carDir)
     end
+    ::continue::
   end
 end
 

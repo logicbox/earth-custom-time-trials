@@ -160,6 +160,14 @@
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
     .ett button.primary.danger { background: #b3261e; border-color: #e0483f; }   /* a dialog's OK that loses something */
+    /* the route form's Make a circuit and, right, the kind of checkpoint: a
+       two-button toggle (Simple | Gates), the chosen one lit orange */
+    .ett .form-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ett .cp-type { display: inline-flex; flex: none; }
+    .ett .cp-type button { margin: 0; padding: 3px 9px; }
+    .ett .cp-type button:first-child { border-radius: 3px 0 0 3px; }
+    .ett .cp-type button:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
+    .ett .cp-type button.on { background: #c77d10; border-color: #e59a2a; color: #fff; cursor: default; }
     .ett button:disabled svg { opacity: 0.45; }
     .ett button:disabled, .ett button:disabled:hover { background: #2d3440; border-color: #455;
                   color: #778; cursor: default; }
@@ -737,10 +745,15 @@
         <div>
           <input type="text" placeholder="Route name" ng-model="form.name" ng-change="formChanged()" style="width: 60%">
         </div>
-        <div style="margin-top: 4px">
+        <div class="form-row" style="margin-top: 4px">
           <label ng-class="{ muted: !s.recorder.canCircuit }"
                  title="A circuit needs at least three checkpoints"><input type="checkbox" ng-model="form.circuit" ng-change="formChanged()"
                  ng-disabled="!s.recorder.canCircuit"> Make a circuit</label>
+          <!-- the kind of checkpoint (cpType): two buttons, the chosen one lit -->
+          <span class="cp-type" role="group" aria-label="Checkpoints">
+            <button ng-class="{ on: (form.cpType || 1) === 1 }" ng-click="setCpType(1)">Simple</button><button
+                    ng-class="{ on: form.cpType === 2 }" ng-click="setCpType(2)">Gates</button>
+          </span>
         </div>
       </div>
       </div>

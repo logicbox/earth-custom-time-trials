@@ -184,9 +184,13 @@ describe('routes', function()
     assert.equal(1, store.loadRoute('abcd0001').cpType)
     assert.equal(1, files[store.ROOT .. 'routes/abcd0001.json'].cpType)
     assert.equal('Simple', store.CP_TYPES[1])
-    local r = route('abcd0002', 'B'); r.cpType = 2
+    assert.equal('Gates', store.CP_TYPES[store.CP_GATES])
+    local g = route('abcd0003', 'C'); g.cpType = store.CP_GATES
+    assert.is_true((store.saveRoute(g)))
+    local bad = #store.CP_TYPES + 1
+    local r = route('abcd0002', 'B'); r.cpType = bad
     local ok, err = store.saveRoute(r)
-    assert.is_false(ok); assert.equal('unknown cpType 2', err)
+    assert.is_false(ok); assert.equal('unknown cpType ' .. bad, err)
   end)
 
   it('finds the default routes, and whether there\'s a user folder yet', function()

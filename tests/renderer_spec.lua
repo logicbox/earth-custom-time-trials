@@ -248,3 +248,58 @@ describe('making a route', function()
     assert.equal(3, signs)
   end)
 end)
+
+describe('drawing gates', function()
+  local DT = 1 / 60
+  local gm = require('earthTimeTrial/gateMarkers')
+  local modes
+  local function running()
+    local fake = fakeGeo.new(43.97, 7.39)
+    local route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 }, { 0, 300 } },
+      { cpType = sessionMod.CP_GATES, headings = { 0, 0, 0, 0 } })
+    local s = sessionMod.new(route, fake, { countdown = 0 })
+    for _ = 1, 6 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
+    return s, fake
+  end
+  -- what each gate was drawn as this frame: key -> mode
+  local function draw(s, car)
+    modes = {}
+    gm.setFactory(function()
+      local m = {}
+      function m.setToCheckpoint() end
+      function m:setMode(mode) self.mode = mode end
+      function m.update() end
+      function m.clearMarkers() end
+      return m
+    end)
+    gm.clear()
+    fakeDrawer()
+    local real = gm.want
+    gm.want = function(key, pos, width, dir, mode) modes[key] = mode; real(key, pos, width, dir, mode) end
+    gm.beginFrame()
+    renderer.drawSession(s, car, true, { x = 0, y = 1 })
+    gm.endFrame(DT, DT)
+    gm.want = real
+    return drawn
+  end
+
+  it('shows the route on its page: the start green, the finish blue, the rest dark, and no columns', function()
+    local s, fake = running()
+    local d = draw(s, fake.carPos(0, -20, 0))
+    assert.equal('start', modes.cp1); assert.equal('next', modes.cp2)
+    assert.equal('next', modes.cp3); assert.equal('final', modes.cp4)
+    assert.equal(0, d.cylinders)
+    assert.is_true(#d.prisms >= #renderer.flagLayout())   -- the finish's flag stays
+  end)
+
+  it('in a run: the gate to go for red, the one after it dark, no which-way sign', function()
+    local s, fake = running()
+    s:start()
+    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
+    local d = draw(s, fake.carPos(0, 10, 0))
+    assert.is_nil(modes.cp1); assert.equal('default', modes.cp2)
+    assert.equal('next', modes.cp3); assert.is_nil(modes.cp4)
+    assert.equal(0, #d.prisms)
+  end)
+end)
+

@@ -18,7 +18,7 @@ angular.module('beamng.apps')
 
       scope.s = { mode: 'unavailable' }
       scope.routes = []
-      scope.form = { name: '', circuit: false }
+      scope.form = { name: '', circuit: false, cpType: 1 }
       scope.formSynced = false   // has the form been taken from the extension yet?
       scope.settingsForm = {}
       scope.settingsSynced = false   // the same, for the settings dialog
@@ -33,7 +33,7 @@ angular.module('beamng.apps')
             scope.formSynced = false
           } else if (!scope.formSynced) {
             var f = scope.s.recorder && scope.s.recorder.form
-            if (f) scope.form = { name: f.name || '', circuit: !!f.circuit }
+            if (f) scope.form = { name: f.name || '', circuit: !!f.circuit, cpType: f.cpType || 1 }
             scope.formSynced = true
           }
           // editing a checkpoint: show its position in the text field when the
@@ -84,7 +84,7 @@ angular.module('beamng.apps')
       // closes it (the extension keeps which is open).
       scope.toggleTab = function (tab) {
         if (tab === 'new' && scope.s.tab !== 'new') {
-          scope.form = { name: '', circuit: false }
+          scope.form = { name: '', circuit: false, cpType: 1 }
           scope.formSynced = true
         }
         if (tab === 'settings') scope.settingsSynced = false
@@ -129,12 +129,18 @@ angular.module('beamng.apps')
       // the home panel's collapse button: only the nav bar stays; any tab reopens it
       scope.collapse = function () { call('collapse') }
       scope.newRoute = function () {
-        scope.form = { name: '', circuit: false }
+        scope.form = { name: '', circuit: false, cpType: 1 }
         scope.formSynced = true
         call('newRoute')
       }
       scope.formChanged = function () {
-        call('setRouteForm', scope.form.name || '', !!scope.form.circuit)
+        call('setRouteForm', scope.form.name || '', !!scope.form.circuit, scope.form.cpType || 1)
+      }
+      // the route's kind of checkpoint: 1 Simple (cylinders), 2 Gates
+      scope.setCpType = function (t) {
+        if (scope.form.cpType === t) return
+        scope.form.cpType = t
+        scope.formChanged()
       }
       scope.cancelRecording = function () { call('cancelRecording') }
       scope.addFromCar = function () { call('addCheckpointFromCar') }
@@ -621,7 +627,7 @@ angular.module('beamng.apps')
       }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
       scope.save = function () {
-        call('saveRoute', scope.form.name, !!scope.form.circuit)
+        call('saveRoute', scope.form.name, !!scope.form.circuit, scope.form.cpType || 1)
       }
       scope.load = function (r) { call('loadRoute', r.id) }
       // The route list's sort menu: a pill top right with the order and a

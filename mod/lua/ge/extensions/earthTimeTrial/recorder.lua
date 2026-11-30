@@ -32,30 +32,58 @@ function M.fromRoute(route, opts)
                          width = c.width or r.defaultWidth, needsAlt = c.needsAlt or nil,
                          fromGps = c.needsAlt or nil }
   end
-  r.form = { name = route.name or '', circuit = route.type == 'circuit' }
+  r.form = { name = route.name or '', circuit = route.type == 'circuit', cpType = route.cpType or 1 }
   return r
-end
-
--- Would saving these checkpoints (and this type) change the route's course
--- from `route` as it was saved? Its positions, widths, the start's heading
--- (where the car is set down), how many there are, or sprint / circuit.
--- Altitudes and the name don't count. Then its times no longer match it.
-function Recorder:changesCourse(route, circuit)
-  local old = route.checkpoints or {}
-  if (route.type == 'circuit') ~= (circuit and true or false) then return true end
-  if #old ~= #self.checkpoints then return true end
-  for i, g in ipairs(self.checkpoints) do
-    local o = old[i]
-    if g.lat ~= o.lat or g.lon ~= o.lon or (g.width or 0) ~= (o.width or 0) then return true end
-    if i == 1 and (g.heading or 0) ~= (o.heading or 0) then return true end
-  end
-  return false
 end
 
 local function round(v, places)
   local m = 10 ^ places
   return math.floor(v * m + 0.5) / m
 end
+
+-- Would saving these checkpoints (and this type, and kind of checkpoint)
+-- change the route's course from `route` as it was saved? Its positions,
+-- widths, the start's heading (where the car is set down), how many there
+-- are, sprint / circuit, or the kind of checkpoint; with gates, every
+-- checkpoint's heading (the way its line lies). Altitudes and the name don't
+-- count. Then its times no longer match it. cpType: nil for the route's own.
+function Recorder:changesCourse(route, circuit, cpType)
+  local old = route.checkpoints or {}
+  if (route.type == 'circuit') ~= (circuit and true or false) then return true end
+  local oldType = route.cpType or 1
+  cpType = cpType or oldType
+  if cpType ~= oldType then return true end
+  if #old ~= #self.checkpoints then return true end
+  local headings = self:gateHeadings(cpType)
+  for i, g in ipairs(self.checkpoints) do
+    local o = old[i]
+    if g.lat ~= o.lat or g.lon ~= o.lon or (g.width or 0) ~= (o.width or 0) then return true end
+    if (i == 1 or cpType == M.CP_GATES) and (headings[i] or 0) ~= (o.heading or 0) then return true end
+  end
+  return false
+end
+
+-- Each checkpoint's heading as it would be saved: its own, except that with
+-- gates (cpType 2) a checkpoint with none (placed from the GPS and not set by
+-- hand, or 0) faces along the line from the checkpoint before it (the start:
+-- towards the next), so its gate lies across that line.
+M.CP_GATES = 2
+function Recorder:gateHeadings(cpType)
+  local cps, out = self.checkpoints, {}
+  for i, g in ipairs(cps) do
+    local h = g.heading or 0
+    if cpType == M.CP_GATES and ((g.fromGps and not g.headingSet) or h == 0) then
+      local a, b = cps[i - 1], g
+      if not a then a, b = g, cps[i + 1] end
+      if a and b and (a.lat ~= b.lat or a.lon ~= b.lon) then
+        h = round(geo.bearing(a.lat, a.lon, b.lat, b.lon) % 360, 1) % 360
+      end
+    end
+    out[i] = h
+  end
+  return out
+end
+
 
 -- A checkpoint position from the car. pose: beamngEarth_api.pose(). Returns
 -- { lat, lon, alt, heading }, or nil, why.
@@ -242,9 +270,11 @@ function Recorder:build(opts)
   if circuit and not self:canCircuit() then
     return nil, 'A circuit needs at least ' .. M.CIRCUIT_MIN .. ' checkpoints'
   end
+  local cpType = opts.cpType or 1
+  local headings = self:gateHeadings(cpType)
   local checkpoints = {}
   for i, g in ipairs(self.checkpoints) do
-    checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading or 0, width = g.width,
+    checkpoints[i] = { lat = g.lat, lon = g.lon, alt = g.alt, heading = headings[i], width = g.width,
                        needsAlt = g.needsAlt }
   end
   return {
@@ -252,7 +282,7 @@ function Recorder:build(opts)
     id = opts.id,
     name = name,
     type = circuit and 'circuit' or 'sprint',   -- a circuit is hot lapped: no lap count
-    cpType = opts.cpType or 1,   -- the kind of checkpoint (routeStore.CP_TYPES): kept through an edit
+    cpType = cpType,   -- the kind of checkpoint (routeStore.CP_TYPES)
     createdAt = opts.createdAt,
     createdWith = opts.createdWith,
     lastDriven = opts.lastDriven,   -- kept through an edit; set when a run starts
