@@ -20,12 +20,6 @@ notes on GitHub. See latest [Releases](../../releases/latest).
   the minimap's edge while it's off the map, and the one after paler. Gates
   show as a line across the road, simple checkpoints as a dot.
 
-### Changed
-- A tidier route form: the route's name and a **Circuit** box (was "Make a
-  circuit") on one line, just above the list of checkpoints.
-- The help page has a tip on Simple and Gates, and names our BeamNG.Earth
-  thread on Discord.
-
 ## [1.0.1] - 2026-11-30
 
 ### Added
