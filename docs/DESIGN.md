@@ -404,9 +404,11 @@ screen-edge side (the bar square on that bottom corner); clicking it opens
 Home. It has no hover.
 
 A **?** in a circle floats top right of Home: it opens the help page, a few
-short tips under Make a route, Drive it, and Times and sharing, then Help:
-"Need help, or found a bug? Visit our **Discord** [copy] or **GitHub**
-[copy]." Each [copy] puts that link on the clipboard (`M.LINKS`, through the
+short tips under Make a route (first, the two kinds of checkpoint: Simple,
+circles you drive into, or Gates, race gates you drive between), Drive it,
+and Times and sharing, then Help:
+"Need help, or found a bug? Visit our BeamNG.Earth thread on **Discord**
+[copy] or **GitHub** [copy]." Each [copy] puts that link on the clipboard (`M.LINKS`, through the
 game's `setClipboard`) and reads [copied] for 2 s. All in an inset screen
 that scrolls when it doesn't fit. **Back** (or the Home tab, which stays lit) goes back
 to Home. The route list's distances and order refresh every 5 s
