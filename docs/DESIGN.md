@@ -1185,7 +1185,9 @@ Releases are made by pushing a `vX.Y.Z` tag: the release workflow runs the
 same checks as CI, builds the zip with the tag's version and publishes a
 GitHub release with it attached (always `time-trials-bnge.zip`, so an update
 replaces the old zip in `mods/`), its notes the version's section of
-`CHANGELOG.md`. A suffixed tag (`-beta.1`) is a pre-release; a tag with no
+`CHANGELOG.md` with the README's Install section under them in a block
+that opens on a click (`<details>`), so every release says how to install
+it. A suffixed tag (`-beta.1`) is a pre-release; a tag with no
 changelog section fails before anything is published. Player-visible
 changes are added to the changelog's Unreleased section as they're made.
 

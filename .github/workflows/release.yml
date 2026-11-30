@@ -2,8 +2,9 @@ name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-something, a pre-release) publishes it:
 # the checks (ci.yml), then the zip built with that version, released on
-# GitHub with the tag's section of CHANGELOG.md as its notes. A tag that
-# isn't a version, or has no section in the changelog, publishes nothing.
+# GitHub with the tag's section of CHANGELOG.md as its notes, and README.md's
+# Install section under them in a collapsed block. A tag that isn't a version, or has no section
+# in the changelog, publishes nothing.
 
 on:
   push:
@@ -40,6 +41,25 @@ jobs:
             echo "::error::CHANGELOG.md has no section for ${{ steps.v.outputs.version }}"
             exit 1
           fi
+
+      - name: Install steps from README.md
+        run: |
+          # README's "## Install" section (without its heading), up to the next
+          # "## " heading, under the notes in a block that opens on a click,
+          # so every release says how to install it
+          awk '
+            /^## / { if (on) exit; on = ($0 == "## Install"); next }
+            on { print }
+          ' README.md > install.md
+          if ! grep -q '[^[:space:]]' install.md; then
+            echo "::error::README.md has no ## Install section"
+            exit 1
+          fi
+          {
+            printf '\n<details>\n<summary><strong>Install</strong></summary>\n\n'
+            cat install.md
+            printf '\n</details>\n'
+          } >> notes.md
 
       - name: Build
         run: python3 tools/build.py --version "${{ steps.v.outputs.version }}"

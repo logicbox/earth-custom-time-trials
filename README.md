@@ -45,15 +45,28 @@ Have feedback or need help see our thread on the [BeamNG.Earth Discord](https://
 
 ## Install
 
+### In the game
+
+1. Load BeamNG.Earth and open the **BeamNG.Earth** tab > **Add-ons** >
+   **Add from GitHub**.
+2. Paste this repository's address:
+   `https://github.com/logicbox/time-trials-for-beamng-earth`
+3. Install it and turn it on.
+
+### Manually
+
 1. Download `time-trials-bnge.zip` from the
    [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
 2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
 3. Start the game. Check the mod is enabled in the **Mod Manager**.
-4. Load BeamNG.Earth, open System > **HUD Apps**, edit **.Earth** 
-   layout, click **Add app**, scroll down and add **Time Trials for BeamNG.Earth** 
-   to your layout. 
+
+### Add the app
+
+Load BeamNG.Earth, open System > **HUD Apps**, edit the **.Earth** layout,
+click **Add app**, scroll down and add **Time Trials for BeamNG.Earth** to
+your layout.
 
 ## How to get started
 
