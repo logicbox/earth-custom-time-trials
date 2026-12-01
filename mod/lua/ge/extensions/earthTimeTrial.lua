@@ -761,8 +761,12 @@ function M.setEditField(field, value)
   local e = st.mode == 'recording' and st.recorder.edit
   if not e then return end
   local ok, err = recorderMod.setPointField(e.point, field, value)
+  local had = e.fieldError
   e.fieldError = (not ok and err) or nil
-  if not ok then pushState() end
+  -- tell the app when the warning comes or goes (a valid value typed after
+  -- an empty or bad one clears it, and Update works again); not on every
+  -- keystroke otherwise, which would fight the typing
+  if e.fieldError ~= had then pushState() end
 end
 
 function M.applyEdit()

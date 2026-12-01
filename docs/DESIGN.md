@@ -222,7 +222,9 @@ fainter one for the checkpoint after it (section 6.5).
    (BeamNG.Earth's teleport, then turned to its heading). Its edit button
    opens a dialog with its position (typed, or from the car or the GPS) and
    an **Advanced** section with its **Altitude** (empty: measured when the
-   car comes near), **Heading** and **Width** (3 to 60 m). A typed or GPS
+   car comes near), **Heading** and **Width** (3 to 60 m). A value that
+   isn't valid (an empty heading or width, say) shows why in yellow and
+   disables **Update** until it's put right. A typed or GPS
    position has no altitude yet; the start can't be moved to the GPS. Moved
    from the car, the draft shows in the world as a temporary column there,
    unlabelled and not faded close up, until **Update** moves the checkpoint

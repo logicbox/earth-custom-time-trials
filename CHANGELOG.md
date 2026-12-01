@@ -11,6 +11,8 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 - **Save**: disabled until there's something to save.
 - **Cancel** and the nav bar: ask before discarding unsaved changes to a
   route.
+- **Checkpoint width and heading**: the warning clears once a valid value
+  is typed, so Update works again.
 
 ## [1.1.0] - 2026-11-30
 
