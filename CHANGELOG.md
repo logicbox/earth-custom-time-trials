@@ -7,12 +7,15 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-01
+
+### Changed
+- **Default routes**: Bosch Loop and Le Bushey use Gates.
+
 ### Fixed
 - **Save**: disabled until there's something to save.
-- **Cancel** and the nav bar: ask before discarding unsaved changes to a
-  route.
-- **Checkpoint dialog**: a warning on the position, width or heading clears
-  once a valid value is typed, so Update works again.
+- **Cancel** and the nav bar: ask before discarding unsaved changes.
+- **Checkpoint dialog**: warnings clear once a valid value is typed.
 
 ## [1.1.0] - 2026-11-30
 
