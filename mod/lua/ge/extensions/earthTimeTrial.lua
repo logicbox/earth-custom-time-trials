@@ -24,6 +24,7 @@ local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local raceMarkers = require('earthTimeTrial/raceMarkers')
+local finishRamp = require('earthTimeTrial/finishRamp')
 local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 
@@ -1264,6 +1265,7 @@ end
 -- (declared before toggleTab, which uses it)
 function dropRoute()
   restoreCamera()
+  finishRamp.clear()
   st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
   cancelTurn()
   clearRunGps()
@@ -1433,6 +1435,27 @@ local function altitudeFromCar(i)
   end
 end
 
+-- Experimental: the Metal Ramp on a sprint's finish line (finishRamp.lua),
+-- with the free camera at the finish to watch the jump. Spawned as the car
+-- nears the finish in a run, facing the way the route arrives: along a
+-- gate's heading, or from the checkpoint before.
+local function updateFinishRamp(carPos)
+  local s = st.session
+  if s.state ~= 'running' or st.route.type == 'circuit' or not settings.get('freeCameraAtFinish') then return end
+  local n = #st.route.checkpoints
+  if n < 2 or s:nextCheckpointIndex() ~= n then return end
+  local finish, before = s:checkpointFrame(n), s:checkpointFrame(n - 1)
+  if not finish then return end
+  local dir = finish.gate
+  if not dir and before then
+    local dx, dy = finish.pos.x - before.pos.x, finish.pos.y - before.pos.y
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l > 1e-6 then dir = { x = dx / l, y = dy / l } end
+  end
+  if finish.needsAlt then return end   -- (its height isn't known yet: the ramp would be lost)
+  finishRamp.update(finish.pos, dir, carPos)
+end
+
 local function handleEvents()
   for _, e in ipairs(st.session:popEvents()) do
     if e.event == 'finished' then
@@ -1463,10 +1486,12 @@ local function handleEvents()
       if e.penalty and e.penalty > 0 then st.deltaFlash = { penalty = e.penalty, left = DELTA_SHOW } end
     elseif e.event == 'cancelled' then
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
+      finishRamp.clear()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'restart' then
       restoreCamera()
+      finishRamp.clear()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'staged' then
@@ -1474,6 +1499,7 @@ local function handleEvents()
       -- with the button, kept between play sessions), not as the finish left them
       st.runExpanded = settings.get('timesOpen')
       restoreCamera()
+      finishRamp.clear()
       st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
       -- Start pressed: checkpoint 1 is next, the GPS too
       gpsToNextCheckpoint()
@@ -1663,6 +1689,7 @@ update = function(dtReal, dtSim, _dtRaw)
     renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil,
       { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
         arrows = settings.get('useArrows') })
+    updateFinishRamp(pos)
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0
@@ -1759,10 +1786,12 @@ end
 -- The level ending: its objects go with it, the race markers among them.
 function M.onClientEndMission()
   raceMarkers.clear()
+  finishRamp.clear()
 end
 
 function M.onExtensionUnloaded()
   raceMarkers.clear()
+  finishRamp.clear()
   if st.frozenVehId then
     local veh = vehicleById(st.frozenVehId)
     if veh then setFreeze(veh, false) end

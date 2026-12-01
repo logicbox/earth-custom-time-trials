@@ -24,6 +24,7 @@ is added, renamed or removed.
   - [The road graph (map)](#the-road-graph-map)
   - [Vehicles](#vehicles)
   - [The camera](#the-camera)
+  - [Props](#props)
   - [Drawing (debugDrawer)](#drawing-debugdrawer)
   - [Race markers](#race-markers)
   - [The minimap](#the-minimap)
@@ -186,6 +187,16 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[source]** With a car, BeamNG.Earth's `pose()` stays the car's while
   the free camera is on (`camera` is false), and its world keeps following
   the car; `camera` is true only with no car (or in a map view frame).
+
+### Props
+
+- **[source]** The Metal Ramp is a vehicle, jbeam `metal_ramp` (listed in
+  `util/precompileVehicles.lua`; the "A Run For Life" mission places it from
+  a pool of prop vehicles and tells it apart by `veh.jbeam`). So it's spawned
+  like any vehicle: `core_vehicles.spawnNewVehicle('metal_ramp', {pos, rot,
+  autoEnterVehicle = false})`, and removed with the object's `delete()`.
+  BeamNG.Earth spawns its parked buses the same way, setting them on the
+  ground with `be:getSurfaceHeightBelow`.
 
 ### Drawing (`debugDrawer`)
 
