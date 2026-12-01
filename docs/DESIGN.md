@@ -401,7 +401,8 @@ route.
 
 What the app shows first: a faint blank timer screen (000:00.0) fading into
 the panel, with the logo over it (**Time Trials**, "for **BeamNG.Earth**"),
-the number of routes and the version ("12 routes · v0.1.0"), and four
+the number of routes and under it the version ("12 routes", "v1.1.0"),
+and four
 buttons: **New** (as the + tab), **Routes** (as the list tab), **Nearest**
 (loads the route whose start is nearest the car; greyed out with no
 routes) and a square collapse button, an arrow to the edge (→|) pointing

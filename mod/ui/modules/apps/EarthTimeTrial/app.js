@@ -134,6 +134,14 @@ angular.module('beamng.apps')
       }
       // the home panel's collapse button: only the nav bar stays; any tab reopens it
       scope.collapse = function () { call('collapse') }
+      // The version on Home, short: a test build's git describe
+      // (1.1.0-3-g7ae42c3-dirty) as 1.1.0+3* (3 commits past 1.1.0, *
+      // with uncommitted changes); a release (1.1.0) or anything else as it is
+      scope.shortVersion = function (v) {
+        var m = /^(\d+\.\d+\.\d+(?:-(?!dirty$)[0-9A-Za-z.]+?)?)(?:-(\d+)-g[0-9a-f]+)?(-dirty)?$/.exec(v || '')
+        if (!m) return v || ''
+        return m[1] + (m[2] ? '+' + m[2] : '') + (m[3] ? '*' : '')
+      }
       scope.newRoute = function () {
         scope.form = { name: '', circuit: false, cpType: 1 }
         scope.formSynced = true
