@@ -331,8 +331,9 @@ at the car's height and counts at any height.
    route's first clean run. While a run records it, "Recording route map"
    shows in place of the route's type.
 3. **Drive into the start and stop.** Nothing starts on its own (after a
-   teleport the world can take a while to stream in). On the way, a sign in
-   the start shows which way to leave it (section 6.5). **Start** is enabled
+   teleport the world can take a while to stream in). On the way, with the
+   **Use Arrows** setting, a sign in the start shows which way to leave it
+   (section 6.5). **Start** is enabled
    while the car is in the start and nearly stopped. Pressing it:
    - puts the car just behind the start line, centred, as after
      **Teleport** (section 6.7), so every run starts from the same place;
@@ -740,8 +741,8 @@ entry, and the lap record if it's faster. A finished sprint adds a
    └─────(teleport, vehicle change, reset in countdown)─ CANCELLED
 ```
 
-- **APPROACH**: the start drawn, with the which-way sign inside it until
-  the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
+- **APPROACH**: the start drawn, with the which-way sign inside it (with
+  **Use Arrows**) until the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The car is set down behind the start line
   and held still, the start is hidden, the first checkpoint is next, and
@@ -866,10 +867,12 @@ making or updating one is logged to `beamng.log`.
 
 **While making a route**, the start is green, a sprint's finish blue and
 the rest red, all labelled, and a checkpoint being moved from the car shows
-where it would go as a marker of its own (red, the start's green). A Simple
-checkpoint has its which-way sign as a run would show it from where the car
-is (a circuit's last pointing back to the start; a sprint's last, the
-finish, none).
+where it would go as a marker of its own (red, the start's green). Every
+checkpoint, whatever its type and the **Use Arrows** setting, has an arrow
+lying flat inside it, pointing straight at the checkpoint after it in the
+route (a circuit's last back to the start; a sprint's last, the finish,
+none), whatever the car's doing (`renderer.drawPointer`): the same arrow as
+the which-way sign below, at the same height, its axis level.
 
 **Debug cylinders.** With the **Use Debug Cylinders (Simple Only)** setting (section 7), a
 Simple route's checkpoints are drawn with the GE `debugDrawer` as
@@ -904,8 +907,9 @@ laid out once in the flag's own frame (across and up from its centre), and
 each frame only that frame (its centre and across direction) is worked out.
 Circuits keep their start/finish checkpoint.
 
-**Which way next**: once the next checkpoint is within
-250 m, a sign is drawn inside a Simple checkpoint (the start's too, before Start,
+**Which way next**: with the **Use Arrows** setting (off; section 7), once
+the next checkpoint is within 250 m, a sign is drawn inside it, a Simple
+checkpoint or a gate (the start's too, before Start,
 for the way out of it, until the car is inside the start, where it would
 block the view; none during the countdown; on a circuit it's back at the
 start/finish each lap, as for any checkpoint), low enough to see from the cockpit
@@ -925,8 +929,8 @@ has its chequered flag instead. The first error drawing it is logged to
 column either side of the gate, `width` apart, across the gate's heading,
 and a curved base between them, in the colours above. The columns thicken
 with distance by themselves. Gates are always markers, whatever the
-debug cylinders setting. A sprint's chequered flag is hung along the gate; gates
-have no which-way sign. Only gates within 2 km of the car are shown.
+debug cylinders setting. A sprint's chequered flag is hung along the gate.
+Only gates within 2 km of the car are shown.
 
 **On the minimap.** The checkpoints are marked on the game's minimap too
 (BeamNG 0.40's, which BeamNG.Earth uses), as its own races mark theirs, at
@@ -1127,6 +1131,11 @@ wrapping to fit:
   further away" below in smaller grey (off): `debugCylinders`. Simple
   checkpoints are drawn as the `debugDrawer` columns in place of the cylinder
   race markers, in a run and while making a route (section 6.5).
+- Checkpoints: **Use Arrows**, marked *Experimental* in yellow, with "Which
+  way to turn after the next checkpoint" below in smaller grey (off):
+  `useArrows`. The which-way sign in the next checkpoint during a run, for
+  both types of checkpoint (section 6.5). While making a route the arrows
+  always show, pointing at the next checkpoint.
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)

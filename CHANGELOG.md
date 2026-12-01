@@ -9,9 +9,11 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ### Added
 - **Use Debug Cylinders (Simple Only)** setting: the old columns, under a new Checkpoints section.
+- **Use Arrows** setting (experimental): the which-way sign in a run, for gates too.
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.
+- **Arrows**: off by default in a run; while making a route they point at the next checkpoint.
 
 ## [1.1.1] - 2026-12-01
 

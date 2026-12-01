@@ -555,7 +555,7 @@
       <ul>
         <li>Open the route, get to the start (<b>Navigate</b> or <b>Teleport</b>), stop
           in it and press <b>Start</b>.</li>
-        <li>Drive through each checkpoint; its arrow shows the way.</li>
+        <li>Drive through each checkpoint. Turn on <b>Use Arrows</b> in settings to see which way next.</li>
         <li>A reset adds a 5sec penalty. Your first clean run maps the route.</li>
       </ul>
       <h4>Times and sharing</h4>
@@ -662,6 +662,9 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.debugCylinders"
                     ng-change="settingChanged('debugCylinders')"> Use Debug Cylinders (Simple Only)
         <span class="hint">Taller columns, seen from further away</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.useArrows"
+                    ng-change="settingChanged('useArrows')"> Use Arrows <span class="exp">Experimental</span>
+        <span class="hint">Which way to turn after the next checkpoint</span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"

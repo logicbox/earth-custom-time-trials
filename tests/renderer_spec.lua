@@ -174,16 +174,19 @@ describe('drawing a run', function()
     local signs = 0
     local drawTurnSign = renderer.drawTurnSign
     renderer.drawTurnSign = function(frame, turn) if frame and turn then signs = signs + 1 end end
+    local arrows = { arrows = true }
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
+    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 }, arrows)
     assert.equal(0, signs)                               -- in the start: no sign in the way
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, -20, 0), speed = 0, dt = DT, dtReal = DT }) end
     renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 })
+    assert.equal(0, signs)                               -- without the useArrows setting: none
+    renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 }, arrows)
     assert.equal(1, signs)                               -- approaching it: the way out of the start
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
     s:start()
     signs = 0
-    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 })
+    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 }, arrows)
     assert.equal(0, signs)                               -- the countdown: no sign
     assert.is_nil(renderer.drawWall)                     -- and no start line to draw
     renderer.drawTurnSign = drawTurnSign
@@ -195,7 +198,7 @@ describe('drawing a run', function()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
     assert.equal('1/2', drawn.labels[1])
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, true)
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, { noLabels = true })
     assert.equal(0, #drawn.labels)
     assert.equal(2, #drawn.markers)       -- the markers still
   end)
@@ -210,7 +213,7 @@ describe('drawing a run', function()
     assert.equal('start,next,next,final', modesOf(drawn.markers))
     assert.equal('START,1/3,2/3,FINISH', table.concat(drawn.labels, ','))
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, true)
+    renderer.drawSession(s, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, { noLabels = true })
     assert.equal(4, #drawn.markers); assert.equal(0, #drawn.labels)
     -- out of range: not drawn
     fakeDrawer()
@@ -228,12 +231,12 @@ describe('drawing a run', function()
   it('draws debug cylinders instead with the debugCylinders setting, the one after faint', function()
     local s, fake = running('sprint')
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, false, true)
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, { debug = true })
     assert.equal(2, drawn.cylinders); assert.equal(0, #drawn.markers)
     assert.truthy(drawn.columns[2].colour.a < drawn.columns[1].colour.a)
     fakeDrawer()   -- and on the route's page
     local page = sessionMod.new(s.route, fake, {})
-    renderer.drawSession(page, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, false, true)
+    renderer.drawSession(page, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, { debug = true })
     assert.equal(3, drawn.cylinders); assert.equal(0, #drawn.markers)
   end)
 end)
@@ -242,18 +245,25 @@ describe('making a route', function()
   -- start, a checkpoint 100 m north, then one 100 m east of it: a right turn
   local frames = { { pos = p(0, 0), width = 8 }, { pos = p(0, 100), width = 8 }, { pos = p(100, 100), width = 8 } }
 
-  local function signsFor(circuit)
-    local turns = {}
-    local drawTurnSign = renderer.drawTurnSign
-    renderer.drawTurnSign = function(frame, turn) if frame and turn then turns[#turns + 1] = turn.kind end end
+  -- the way each checkpoint's arrow points: N, E, S, W or between (NE...)
+  local function pointersFor(circuit)
+    local ways = {}
+    local drawPointer = renderer.drawPointer
+    renderer.drawPointer = function(frame, to)
+      local dx, dy = to.x - frame.pos.x, to.y - frame.pos.y
+      ways[#ways + 1] = (dy > 1 and 'N' or dy < -1 and 'S' or '') .. (dx > 1 and 'E' or dx < -1 and 'W' or '')
+      drawPointer(frame, to, p(0, -50))
+    end
     fakeDrawer()
     renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, circuit)
-    renderer.drawTurnSign = drawTurnSign
-    return table.concat(turns, ' ')
+    renderer.drawPointer = drawPointer
+    return table.concat(ways, ' ')
   end
 
-  it('shows each checkpoint\'s which-way sign, none on a sprint\'s finish', function()
-    assert.equal('ahead right', signsFor(false))
+  it('points each checkpoint\'s arrow straight at the next, none on a sprint\'s finish', function()
+    assert.equal('N E', pointersFor(false))
+    assert.equal(4, #drawn.prisms)   -- two arrows of two prisms
+    for _, pr in ipairs(drawn.prisms) do assert.near(pr.a.z, pr.b.z, 1e-9) end   -- lying flat
     assert.equal('start,default,final', modesOf(drawn.markers))   -- as cylinder markers
     assert.equal(raceMarkers.CYLINDER, drawn.markers[1].kind)
     assert.equal(0, drawn.cylinders)
@@ -287,8 +297,7 @@ describe('making a route', function()
   end)
 
   it('points a circuit\'s last checkpoint back to the start', function()
-    local _, signs = signsFor(true):gsub('%S+', '')
-    assert.equal(3, signs)
+    assert.equal('N E SW', pointersFor(true))
   end)
 end)
 
@@ -349,7 +358,7 @@ describe('drawing gates', function()
     assert.falsy(items[2].pointer); assert.is_true(items[2].faint)
   end)
 
-  it('in a run: the gate to go for red, the one after it dark, no which-way sign', function()
+  it('in a run: the gate to go for red, the one after it dark, no which-way sign by default', function()
     local s, fake = running()
     s:start()
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
@@ -358,5 +367,23 @@ describe('drawing gates', function()
     assert.equal('next', modes.cp3); assert.is_nil(modes.cp4)
     assert.equal(0, #d.prisms)
   end)
-end)
 
+  it('shows the which-way sign in the gate to go for with the useArrows setting', function()
+    local s, fake = running()
+    s:start()
+    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
+    gm.setFactory(function()
+      local m = {}
+      function m.setToCheckpoint() end
+      function m.setMode() end
+      function m.update() end
+      function m.clearMarkers() end
+      return m
+    end)
+    fakeDrawer()
+    gm.beginFrame()
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, { arrows = true })
+    gm.endFrame(DT, DT)
+    assert.equal(2, #drawn.prisms)   -- the arrow's two prisms
+  end)
+end)
