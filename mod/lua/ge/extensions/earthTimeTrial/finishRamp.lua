@@ -16,26 +16,53 @@ M.MODEL = 'metal_ramp'
 M.SPAWN_WITHIN = 300   -- m (horizontal) from the finish
 M.PAST_LINE = 4        -- m from the finish line to the ramp's centre, along the route
 M.FLIP = false         -- turn it round, if the model's front turns out to be its high end
-M.LIFT = 0.3           -- m above the ground it's set down at
+M.LIFT = 0.05          -- m between the ground and the bottom of its box
+
+local function groundAt(v3, x, y, z)
+  local be_ = rawget(_G, 'be')
+  if not be_ then return z end
+  local ground = be_:getSurfaceHeightBelow(v3(x, y, z + 3))
+  if ground and ground > -1e6 then return ground end
+  return z
+end
+
+-- Where to put the vehicle's position (its reference node, which isn't its
+-- middle: a spawned vehicle sits by that node) so its bounding box is
+-- centred on (x, y) with its bottom at z. box: the spawned vehicle's
+-- getSpawnWorldOOBB(); at: its position then.
+function M.refFor(box, at, x, y, z)
+  local c, h = box:getCenter(), box:getHalfExtents()
+  local down = 0   -- how far the box reaches below its centre
+  for i, half in ipairs({ h.x, h.y, h.z }) do
+    down = down + math.abs(box:getAxis(i - 1).z * half)
+  end
+  return { x = x + (at.x - c.x), y = y + (at.y - c.y), z = z + (at.z - (c.z - down)) }
+end
 
 local function gameBackend()
   return {
     spawn = function(pos, dir)
       local cv, v3, q = rawget(_G, 'core_vehicles'), rawget(_G, 'vec3'), rawget(_G, 'quatFromDir')
       if not cv or not v3 or not q then return nil end
-      local be_ = rawget(_G, 'be')
-      local z = pos.z
-      if be_ then
-        local ground = be_:getSurfaceHeightBelow(v3(pos.x, pos.y, pos.z + 3))
-        if ground and ground > -1e6 then z = ground end
-      end
+      local rot = q(v3(dir.x, dir.y, 0), v3(0, 0, 1))
+      local z = groundAt(v3, pos.x, pos.y, pos.z)
       local veh = cv.spawnNewVehicle(M.MODEL, {
-        pos = v3(pos.x, pos.y, z + M.LIFT),
-        rot = q(v3(dir.x, dir.y, 0), v3(0, 0, 1)),
-        autoEnterVehicle = false,
-        vehicleName = 'ett_finish_ramp',
+        pos = v3(pos.x, pos.y, z + M.LIFT), rot = rot,
+        autoEnterVehicle = false, vehicleName = 'ett_finish_ramp',
       })
-      return veh and veh:getID()
+      if not veh then return nil end
+      -- then centred where it was meant to go, on the ground
+      local ok, err = pcall(function()
+        local r = M.refFor(veh:getSpawnWorldOOBB(), veh:getPosition(), pos.x, pos.y, z + M.LIFT)
+        local sp = rawget(_G, 'spawn')
+        if sp and sp.safeTeleport then sp.safeTeleport(veh, v3(r.x, r.y, r.z), rot)
+        else veh:setPosition(v3(r.x, r.y, r.z)) end
+      end)
+      if not ok then
+        local log = rawget(_G, 'log')
+        if log then pcall(log, 'W', 'earthTimeTrial', 'Finish ramp: could not centre it: ' .. tostring(err)) end
+      end
+      return veh:getID()
     end,
     remove = function(id)
       local be_ = rawget(_G, 'be')

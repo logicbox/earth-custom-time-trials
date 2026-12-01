@@ -61,4 +61,17 @@ describe('finishRamp', function()
     ramp.update(p(0, 0), north, p(0, -10))
     assert.equal(2, calls)
   end)
+
+  it('works out where its reference node goes so its box is centred on the spot, its bottom on the ground', function()
+    -- a box 6 m long (along y), 4 m wide, 2 m tall, centred 3 m ahead of and
+    -- 1 m left of the node it was spawned by, its bottom at the node's height
+    local axes = { [0] = { x = 1, y = 0, z = 0 }, { x = 0, y = 1, z = 0 }, { x = 0, y = 0, z = 1 } }
+    local box = {
+      getCenter = function() return { x = 9, y = 23, z = 6 } end,
+      getHalfExtents = function() return { x = 2, y = 3, z = 1 } end,
+      getAxis = function(_, i) return axes[i] end,
+    }
+    local r = ramp.refFor(box, p(10, 20, 5), 0, 0, 100)
+    assert.near(1, r.x, 1e-9); assert.near(-3, r.y, 1e-9); assert.near(100, r.z, 1e-9)
+  end)
 end)

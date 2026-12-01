@@ -197,6 +197,10 @@ us, beyond the table in DESIGN.md section 3.1:
   autoEnterVehicle = false})`, and removed with the object's `delete()`.
   BeamNG.Earth spawns its parked buses the same way, setting them on the
   ground with `be:getSurfaceHeightBelow`.
+- **[game]** A vehicle is spawned at its reference node, not its middle:
+  the Metal Ramp set down at a point stood off to one side and back from
+  it. To centre one, read its box once spawned (`getSpawnWorldOOBB()`) and
+  move it by the difference between the box's centre and `getPosition()`.
 
 ### Drawing (`debugDrawer`)
 
