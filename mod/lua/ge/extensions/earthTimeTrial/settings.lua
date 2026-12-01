@@ -13,6 +13,7 @@ M.PATH = 'settings/earthTimeTrial/settings.json'
 
 M.DEFAULTS = {
   gpsToNextCheckpoint = true,   -- point the GPS at the next checkpoint during a run
+  placeCarAtStart = true,       -- Start sets the car down behind the start line (earthTimeTrial.lua)
   roadSnapGps = false,          -- move GPS checkpoints onto the nearest road's centre line (roadSnap.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)

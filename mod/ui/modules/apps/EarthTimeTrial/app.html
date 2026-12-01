@@ -651,6 +651,9 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
         <span class="hint">Can be unreliable off-road and on tracks</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.placeCarAtStart"
+                    ng-change="settingChanged('placeCarAtStart')"> Reset Car Position at Start
+        <span class="hint">Lines the car up behind the start line</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.freeCameraAtFinish"
                     ng-change="settingChanged('freeCameraAtFinish')"> Free Camera at Finish
         <span class="hint">Sprints only; for 10 s or until restart</span></label>

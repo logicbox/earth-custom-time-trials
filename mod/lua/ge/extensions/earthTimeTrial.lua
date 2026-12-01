@@ -1323,7 +1323,9 @@ end
 -- start, however it was driven in, then the countdown begins.
 function M.start()
   if not st.session or not st.session.canStart then return end
-  placeAtStart()
+  -- line the car up behind the start line (the placeCarAtStart setting);
+  -- otherwise it's held where it stopped, in the start
+  if settings.get('placeCarAtStart') then placeAtStart() end
   st.message = nil   -- (a run aborted, say)
   if st.session:start() then
     syncFreeze()

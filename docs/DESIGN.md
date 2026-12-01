@@ -336,7 +336,9 @@ at the car's height and counts at any height.
    (section 6.5). **Start** is enabled
    while the car is in the start and nearly stopped. Pressing it:
    - puts the car just behind the start line, centred, as after
-     **Teleport** (section 6.7), so every run starts from the same place;
+     **Teleport** (section 6.7), so every run starts from the same place
+     (with **Reset Car Position at Start**, on by default; without it the
+     car stays where it stopped, in the start);
    - makes the first checkpoint the next one (and points the GPS at it if
      that setting is on);
    - after a 1 s pause (`startDelay`), runs a 3-2-1-GO countdown, shown huge
@@ -745,7 +747,7 @@ entry, and the lap record if it's faster. A finished sprint adds a
   **Use Arrows**) until the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The car is set down behind the start line
-  and held still, the start is hidden, the first checkpoint is next, and
+  (with **Reset Car Position at Start**) and held still, the start is hidden, the first checkpoint is next, and
   after a 1 s pause the countdown runs.
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
   adds the reset penalty (5 s) and the run carries on. A circuit
@@ -1116,6 +1118,11 @@ wrapping to fit:
 - Driving: **Enable GPS route for next checkpoint** (on; the GPS follows
   mapped roads), with "Can be unreliable off-road and on tracks" below in
   smaller grey: `gpsToNextCheckpoint`
+- Driving: **Reset Car Position at Start**, with "Lines the car up behind
+  the start line" below in smaller grey (on): `placeCarAtStart`. Pressing
+  **Start** sets the car down behind the start line (section 4.3). Setting
+  it down can upset some cars, so it can be turned off; the car is then held
+  where it stopped. **Teleport** still places the car either way.
 - Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
   restart" below in smaller grey, on one line (on): `freeCameraAtFinish`.
   At a sprint's finish the app switches to the game's free camera, as the
