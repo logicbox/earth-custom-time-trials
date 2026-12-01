@@ -7,6 +7,9 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Changed
+- **Checkpoints**: Simple routes use the game's own cylinder markers in a run.
+
 ## [1.1.1] - 2026-12-01
 
 ### Changed

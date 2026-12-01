@@ -187,8 +187,8 @@ far away its start is. Clicking it opens its page (section 4.3). (Deleting
 a route isn't in the app for now; its confirmation dialog is kept for when
 it comes back.)
 
-In-world: the next checkpoint drawn as a tall translucent column, plus a
-fainter one for the checkpoint after it (section 6.5).
+In-world: the next checkpoint drawn as a race marker, plus a darker one
+for the checkpoint after it (section 6.5).
 
 ### 4.2 Making a route
 
@@ -494,8 +494,8 @@ the run's `state`).
 │    ├── transfer       routes as JSON: export, check an import  │
 │    ├── settings       the player's settings (JSON)             │
 │    ├── turnHint       the turn after the next checkpoint       │
-│    ├── renderer       draws checkpoints with debugDrawer       │
-│    ├── gateMarkers    gates drawn with the game's race markers │
+│    ├── renderer       draws checkpoints, labels and signs      │
+│    ├── raceMarkers    checkpoints as the game's race markers   │
 │    ├── minimapMarks   the checkpoints on the game's minimap    │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
 │                             │                                  │
@@ -841,39 +841,49 @@ car jumped:
 
 ### 6.5 Drawing checkpoints
 
-A route of gates is drawn differently: see **Gates** at the end of this
-section. The rest is for Simple routes.
+In a run, and on the route's page before Start, checkpoints are the game's
+own race markers (`scenario/race_marker`, through `raceMarkers.lua`), the
+ones its built-in races use: a Simple route's as its **cylinder marker**, one
+cylinder `width` across with a ring at its foot, and a route of gates as its
+side columns (see **Gates** at the end of this section). The one to go for
+is red, the one after it dark grey, a sprint's finish blue and a circuit's
+line green; once Start is pressed the start itself is no longer drawn. On
+the route's page every checkpoint within 2 km is drawn, so the course can be
+seen before setting off: the start green, a sprint's finish blue and the
+rest dark grey. The markers fade by themselves: a cylinder is see-through
+close up and more solid by 70 m away. Labels (START, `n/N`, LAP n, FINISH)
+are drawn at eye level only with the **Show Checkpoint Labels** setting (off
+by default).
 
-Each checkpoint is drawn with the GE `debugDrawer` as a translucent cylinder,
-`width` across and at least 100 m tall, so it stands out above trees and
-buildings and the road stays visible through it. Its height follows the car,
-so it still shows over hills and the horizon: its top is at least 20 m above
-the car or its own base, whichever is higher, plus 8% of the horizontal
-distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`), never more than 1.5 km
-tall (`MAX_HEIGHT`). So it grows with distance (2 km away on the level: 180
-m) and when the car is above it (on a ridge looking down into a valley). The
-terrain between isn't known, since it only streams in near the car, so
-this goes by the car and the distance alone. It also fades as the car closes in, so it doesn't
-fill the view: its usual opacity until the car is 100 m from its edge, then
-down to 10% opaque at 10 m and closer (`NEAR_FADE_START`, `NEAR_FADE_END`,
-`NEAR_MIN_ALPHA`), never gone. Its which-way arrow fades the same way; its
-label stays as it is, and a sprint's finish (its column and flag) doesn't
-fade. It starts 2 m below the
-ground so it doesn't float on a slope. During a run it has its label (START,
-`n/N`, LAP n, FINISH) at eye level only with the **Show Checkpoint Labels**
-setting (off by default); while making a route the checkpoints placed are
-always labelled, and each has its which-way sign as a run would show it
-from where the car is (a circuit's last pointing back to the start; a
-sprint's last, the finish, none). The next checkpoint, the start included, is
-green, and the one after it a fainter white. Once Start is pressed the start
-itself is no longer drawn.
+Markers are objects in the world, not drawings, so they're made once and
+kept: each frame the renderer declares the checkpoints to show, and
+`raceMarkers` makes the new ones, moves or recolours the ones that changed
+(a rebase moves every checkpoint's game position, so its marker follows on
+the next frame), remakes one whose kind changed, removes the rest and
+updates them all; a frame that shows none leaves none behind. They're all
+removed when the extension unloads and when the level ends. The first error
+making or updating one is logged to `beamng.log`.
 
-On the route's page (before Start), every checkpoint within 2 km is drawn,
-as while making a route, so the course can be seen before setting off: the
-start green, the others blue, labelled as in a run (START, `n/N`, FINISH)
-only with **Show Checkpoint Labels**, and a sprint's finish with its flag.
+**While making a route**, a Simple route's checkpoints are drawn with the GE
+`debugDrawer` as translucent cylinders instead, so they can be told apart
+from a run's: `width` across and at least 100 m tall, so they stand out
+above trees and buildings and the road stays visible through them. The
+height follows the car, so it still shows over hills and the horizon: its
+top is at least 20 m above the car or its own base, whichever is higher,
+plus 8% of the horizontal distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`),
+never more than 1.5 km tall (`MAX_HEIGHT`). The terrain between isn't known,
+since it only streams in near the car, so this goes by the car and the
+distance alone. It also fades as the car closes in: its usual opacity until
+the car is 100 m from its edge, then down to 10% opaque at 10 m and closer
+(`NEAR_FADE_START`, `NEAR_FADE_END`, `NEAR_MIN_ALPHA`), never gone; its
+which-way arrow fades the same way. It starts 2 m below the ground so it
+doesn't float on a slope. The start is green and the rest blue, all
+labelled, and each has its which-way sign as a run would show it from
+where the car is (a circuit's last pointing back to the start; a sprint's
+last, the finish, none). A checkpoint being moved from the car shows where
+it would go as a temporary column, at full opacity however close.
 
-**The finish of a sprint** is its column like any checkpoint (passed the
+**The finish of a sprint** is drawn like any checkpoint (passed the
 same way, section 6.3), with a chequered flag inside it in place of the
 which-way sign: a chequer of 0.5 m black and white boxes, 8 across and 6
 up, the top left one black (4 x 3 m, 10 cm thick; `renderer.FLAG_COLS`,
@@ -884,10 +894,10 @@ faint while the finish is the checkpoint after next. `debugDrawer` has no
 objects to parent, so it's a parent transform done by hand: the chequer is
 laid out once in the flag's own frame (across and up from its centre), and
 each frame only that frame (its centre and across direction) is worked out.
-Circuits keep their start/finish column.
+Circuits keep their start/finish checkpoint.
 
 **Which way next**: once the next checkpoint is within
-250 m, a sign is drawn inside its column (the start's too, before Start,
+250 m, a sign is drawn inside a Simple checkpoint (the start's too, before Start,
 for the way out of it, until the car is inside the start, where it would
 block the view; none during the countdown; on a circuit it's back at the
 start/finish each lap, as for any checkpoint), low enough to see from the cockpit
@@ -903,36 +913,21 @@ goes with its checkpoint, and there's none before a sprint's finish, which
 has its chequered flag instead. The first error drawing it is logged to
 `beamng.log`.
 
-**Gates.** A route of gates uses the game's own race markers, the
-coloured columns its built-in races use (`scenario/race_marker`, its side
-column marker, through `gateMarkers.lua`): a column either side of the gate,
-`width` apart, across the gate's heading, and a curved base between them.
-In a run the gate to go for is red, the one after it near black, a sprint's
-finish blue and a circuit's line green; on the route's page (before Start)
-the start is green, the finish blue and the rest near black; while making a
-route the start is green, a sprint's finish blue and the rest red, and a
-checkpoint being moved from the car shows where it would go as a red gate
-(the start's green). The markers fade and thicken with distance by
-themselves. Labels (as for columns, with the showLabels setting) and a
-sprint's chequered flag, hung along the gate, are still drawn; gates have
-no which-way sign and no cylinder. Only gates within 2 km of the car are
-shown.
-
-Markers are objects in the world, not drawings, so they're made once and
-kept: each frame the renderer declares the gates to show, and
-`gateMarkers` makes the new ones, moves or recolours the ones that changed
-(a rebase moves every gate's game position, so its marker follows on the
-next frame), removes the rest and updates them all; a frame that shows
-none leaves none behind. They're all removed when the extension unloads
-and when the level ends. The first error making or updating one is logged
-to `beamng.log`.
+**Gates.** A route of gates uses the race markers' side column marker: a
+column either side of the gate, `width` apart, across the gate's heading,
+and a curved base between them, in the colours above. The columns thicken
+with distance by themselves. Gates are markers while making a route too:
+the start green, a sprint's finish blue and the rest red, and a checkpoint
+being moved from the car shows where it would go as a red gate (the
+start's green). A sprint's chequered flag is hung along the gate; gates
+have no which-way sign. Only gates within 2 km of the car are shown.
 
 **On the minimap.** The checkpoints are marked on the game's minimap too
 (BeamNG 0.40's, which BeamNG.Earth uses), as its own races mark theirs, at
 any distance (`minimapMarks.lua`): a gate as a short line between its
 columns, a cylinder as a dot. In a run the one to go for is marked in its
 colour (a gate's red, blue for a sprint's finish, green for a circuit's
-line; a cylinder green), with an arrow on the minimap's edge pointing at
+line), with an arrow on the minimap's edge pointing at
 it while it's off the map; the one after is paler and smaller (white),
 with no arrow. On the route's page the start is marked with its arrow and
 the rest paler; while making a route every checkpoint is marked (gates in
@@ -1147,7 +1142,7 @@ time-trials-for-beamng-earth/
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
-      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  gateMarkers.lua  minimapMarks.lua  settings.lua
+      session.lua  checkpointDetector.lua  heights.lua  renderer.lua  raceMarkers.lua  minimapMarks.lua  settings.lua
       turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
@@ -1159,7 +1154,7 @@ time-trials-for-beamng-earth/
     heights_spec.lua
     session_spec.lua
     renderer_spec.lua
-    gateMarkers_spec.lua
+    raceMarkers_spec.lua
     minimapMarks_spec.lua
     settings_spec.lua
     turnHint_spec.lua

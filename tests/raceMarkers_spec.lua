@@ -1,9 +1,9 @@
-local gm = require('earthTimeTrial/gateMarkers')
+local gm = require('earthTimeTrial/raceMarkers')
 
 -- A stand-in for the game's race marker: records what's done to it.
 local made
-local function fakeFactory()
-  local m = { placed = 0, modes = {}, updates = 0, cleared = false }
+local function fakeFactory(kind)
+  local m = { kind = kind, placed = 0, modes = {}, updates = 0, cleared = false }
   function m:setToCheckpoint(wp) self.placed = self.placed + 1; self.wp = wp end
   function m:setMode(mode) self.modes[#self.modes + 1] = mode; self.mode = mode end
   function m:update() self.updates = self.updates + 1 end
@@ -14,7 +14,7 @@ end
 
 local function frame(wants)
   gm.beginFrame()
-  for _, w in ipairs(wants) do gm.want(w[1], w[2], w[3] or 8, w[4], w[5] or 'default') end
+  for _, w in ipairs(wants) do gm.want(w[1], w[2], w[3] or 8, w[4], w[5] or 'default', w[6]) end
   gm.endFrame(1 / 60, 1 / 60)
 end
 
@@ -25,7 +25,7 @@ local function at(y)
   for _, m in ipairs(made) do if m.wp.pos.y == y then return m end end
 end
 
-describe('gateMarkers', function()
+describe('raceMarkers', function()
   before_each(function()
     made = {}
     gm.setFactory(fakeFactory)
@@ -64,5 +64,16 @@ describe('gateMarkers', function()
     gm.setFactory(function() return nil end)
     frame({ { 'cp1', p(0, 0) } })
     assert.equal(0, gm.count())
+  end)
+
+  it('makes side columns by default and a cylinder when asked, remaking one whose kind changed', function()
+    frame({ { 'cp1', p(0, 0) }, { 'cp2', p(0, 10), 8, nil, 'default', gm.CYLINDER } })
+    assert.equal(gm.COLUMNS, at(0).kind); assert.equal(gm.CYLINDER, at(10).kind)
+    assert.equal(1, gm.count(gm.CYLINDER))
+    local old = at(0)
+    frame({ { 'cp1', p(0, 0), 8, nil, 'default', gm.CYLINDER }, { 'cp2', p(0, 10), 8, nil, 'default', gm.CYLINDER } })
+    assert.is_true(old.cleared)
+    assert.equal(3, #made); assert.equal(gm.CYLINDER, made[3].kind)
+    assert.equal(2, gm.count(gm.CYLINDER)); assert.equal(0, gm.count(gm.COLUMNS))
   end)
 end)

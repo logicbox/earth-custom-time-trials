@@ -7,7 +7,7 @@ _G.ColorI = function() return {} end
 _G.Point2F = function(a, b) return { a, b } end
 _G.String = function(s) return s end
 local function fakeDrawer()
-  drawn = { cylinders = 0, columns = {}, prisms = {}, labels = {} }
+  drawn = { cylinders = 0, columns = {}, prisms = {}, labels = {}, markers = {} }
   _G.debugDrawer = {
     drawCylinder = function(_, a, b, r, c)
       drawn.cylinders = drawn.cylinders + 1
@@ -19,6 +19,18 @@ local function fakeDrawer()
 end
 
 local renderer = require('earthTimeTrial/renderer')
+-- the race markers wanted (raceMarkers.want), in the order drawn: {key, mode, kind}
+local raceMarkers = require('earthTimeTrial/raceMarkers')
+local realWant = raceMarkers.want
+raceMarkers.want = function(key, pos, width, dir, mode, kind)
+  if drawn then drawn.markers[#drawn.markers + 1] = { key = key, mode = mode, kind = kind } end
+  realWant(key, pos, width, dir, mode, kind)
+end
+local function modesOf(markers)
+  local out = {}
+  for _, m in ipairs(markers) do out[#out + 1] = m.mode end
+  return table.concat(out, ',')
+end
 local sessionMod = require('earthTimeTrial/session')
 -- most tests count down straight from Start; the pause before it has its own test
 sessionMod.defaults.startDelay = 0
@@ -132,14 +144,16 @@ describe('drawing a run', function()
     return s, fake
   end
 
-  it('draws a sprint finish as its column with the chequered flag in it', function()
+  it('draws a sprint finish as a blue cylinder marker with the chequered flag in it', function()
     local s, fake = running('sprint')
     -- drive past checkpoint 1: the finish (at 200 m) is next
     for i = 1, 400 do s:update({ pos = fake.carPos(0, i * 0.4, 0), speed = 24, dt = DT, dtReal = DT }) end
     assert.equal(3, s:nextCheckpointIndex())
     fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 190, 0), true, { x = 0, y = 1 })   -- close up: still its column
-    assert.equal(1, drawn.cylinders)
+    renderer.drawSession(s, fake.carPos(0, 190, 0), true, { x = 0, y = 1 })   -- close up: still its marker
+    assert.equal(1, #drawn.markers)
+    assert.equal('final', drawn.markers[1].mode); assert.equal(raceMarkers.CYLINDER, drawn.markers[1].kind)
+    assert.equal(0, drawn.cylinders)   -- no debug columns in a run
     assert.is_true(#drawn.prisms >= 48)
   end)
 
@@ -147,7 +161,7 @@ describe('drawing a run', function()
     local s, fake = running('sprint')
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
-    assert.equal(2, drawn.cylinders)   -- checkpoint 1, next, and the finish's column far off
+    assert.equal('default,final', modesOf(drawn.markers))   -- checkpoint 1, next, and the finish far off
     local faint = drawn.prisms[#drawn.prisms].colour.a
     assert.truthy(faint < 0.5)
   end)
@@ -183,7 +197,7 @@ describe('drawing a run', function()
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, true)
     assert.equal(0, #drawn.labels)
-    assert.equal(2, drawn.cylinders)       -- the columns still
+    assert.equal(2, #drawn.markers)       -- the markers still
   end)
 
   it('shows every checkpoint on the route\'s page, labelled unless labels are off', function()
@@ -193,22 +207,22 @@ describe('drawing a run', function()
     assert.equal('approach', s.state)
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, -50, 0), true, { x = 0, y = 1 })
-    assert.equal(4, drawn.cylinders)
+    assert.equal('start,next,next,final', modesOf(drawn.markers))
     assert.equal('START,1/3,2/3,FINISH', table.concat(drawn.labels, ','))
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, true)
-    assert.equal(4, drawn.cylinders); assert.equal(0, #drawn.labels)
+    assert.equal(4, #drawn.markers); assert.equal(0, #drawn.labels)
     -- out of range: not drawn
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, -1850, 0), true, { x = 0, y = 1 })
-    assert.equal(2, drawn.cylinders)   -- (only the first two are within 2 km)
+    assert.equal(2, #drawn.markers)   -- (only the first two are within 2 km)
   end)
 
   it('leaves circuits alone', function()
     local s, fake = running('circuit')
     fakeDrawer()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
-    assert.equal(2, drawn.cylinders)          -- checkpoints 1 and 2 as columns
+    assert.equal('default,next', modesOf(drawn.markers))   -- checkpoints 1 and 2
   end)
 end)
 
@@ -251,7 +265,7 @@ end)
 
 describe('drawing gates', function()
   local DT = 1 / 60
-  local gm = require('earthTimeTrial/gateMarkers')
+  local gm = require('earthTimeTrial/raceMarkers')
   local modes
   local function running()
     local fake = fakeGeo.new(43.97, 7.39)

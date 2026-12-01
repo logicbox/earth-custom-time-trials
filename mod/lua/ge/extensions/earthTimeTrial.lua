@@ -23,7 +23,7 @@ local traceMod = require('earthTimeTrial/trace')
 local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
-local gateMarkers = require('earthTimeTrial/gateMarkers')
+local raceMarkers = require('earthTimeTrial/raceMarkers')
 local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 
@@ -1561,15 +1561,15 @@ end
 
 local update
 
--- Each frame: the race markers of a route of gates are declared while
--- drawing (renderer), then made, moved or removed (gateMarkers), whatever
+-- Each frame: the race markers of a run (and of gates while making a route) are declared while
+-- drawing (renderer), then made, moved or removed (raceMarkers), whatever
 -- the frame ends up drawing; the minimap's marks are collected the same way
 -- (minimapMarks), for the minimap's own hook to draw.
 function M.onUpdate(dtReal, dtSim, dtRaw)
-  gateMarkers.beginFrame()
+  raceMarkers.beginFrame()
   minimapMarks.beginFrame()
   update(dtReal, dtSim, dtRaw)
-  gateMarkers.endFrame(dtReal, dtSim)
+  raceMarkers.endFrame(dtReal, dtSim)
 end
 
 update = function(dtReal, dtSim, _dtRaw)
@@ -1755,11 +1755,11 @@ end
 
 -- The level ending: its objects go with it, the race markers among them.
 function M.onClientEndMission()
-  gateMarkers.clear()
+  raceMarkers.clear()
 end
 
 function M.onExtensionUnloaded()
-  gateMarkers.clear()
+  raceMarkers.clear()
   if st.frozenVehId then
     local veh = vehicleById(st.frozenVehId)
     if veh then setFreeze(veh, false) end
