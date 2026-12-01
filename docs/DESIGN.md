@@ -445,7 +445,7 @@ the run's `state`).
   - The route list, a type badge on each row
   - Empty state (no routes yet)
 - **Settings** (`tab: settings`, section 7)
-  - Driving, Creation and Experimental sections; Save
+  - Driving, Checkpoints and Creation sections; Save
 - **Recording** (`mode: recording`, section 4.2)
   - **Create Route** (`tab: new`): intro note, Add from car / Add from
     GPS, the Simple | Gates tabs over the route name and Circuit box, the
@@ -841,7 +841,7 @@ car jumped:
 
 ### 6.5 Drawing checkpoints
 
-In a run, and on the route's page before Start, checkpoints are the game's
+Checkpoints are the game's
 own race markers (`scenario/race_marker`, through `raceMarkers.lua`), the
 ones its built-in races use: a Simple route's as its **cylinder marker**, one
 cylinder `width` across with a ring at its foot, and a route of gates as its
@@ -864,10 +864,18 @@ updates them all; a frame that shows none leaves none behind. They're all
 removed when the extension unloads and when the level ends. The first error
 making or updating one is logged to `beamng.log`.
 
-**While making a route**, a Simple route's checkpoints are drawn with the GE
-`debugDrawer` as translucent cylinders instead, so they can be told apart
-from a run's: `width` across and at least 100 m tall, so they stand out
-above trees and buildings and the road stays visible through them. The
+**While making a route**, the start is green, a sprint's finish blue and
+the rest red, all labelled, and a checkpoint being moved from the car shows
+where it would go as a marker of its own (red, the start's green). A Simple
+checkpoint has its which-way sign as a run would show it from where the car
+is (a circuit's last pointing back to the start; a sprint's last, the
+finish, none).
+
+**Debug cylinders.** With the **Use Debug Cylinders (Simple Only)** setting (section 7), a
+Simple route's checkpoints are drawn with the GE `debugDrawer` as
+translucent cylinders instead, in a run and while making a route: `width`
+across and at least 100 m tall, so they stand out above trees and buildings
+and the road stays visible through them. The
 height follows the car, so it still shows over hills and the horizon: its
 top is at least 20 m above the car or its own base, whichever is higher,
 plus 8% of the horizontal distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`),
@@ -877,11 +885,11 @@ distance alone. It also fades as the car closes in: its usual opacity until
 the car is 100 m from its edge, then down to 10% opaque at 10 m and closer
 (`NEAR_FADE_START`, `NEAR_FADE_END`, `NEAR_MIN_ALPHA`), never gone; its
 which-way arrow fades the same way. It starts 2 m below the ground so it
-doesn't float on a slope. The start is green and the rest blue, all
-labelled, and each has its which-way sign as a run would show it from
-where the car is (a circuit's last pointing back to the start; a sprint's
-last, the finish, none). A checkpoint being moved from the car shows where
-it would go as a temporary column, at full opacity however close.
+doesn't float on a slope. In a run the one to go for is green and the one
+after it a fainter white; on the route's page and while making a route the
+start is green and the rest blue. A checkpoint being moved from the car
+shows where it would go as a temporary column, at full opacity however
+close.
 
 **The finish of a sprint** is drawn like any checkpoint (passed the
 same way, section 6.3), with a chequered flag inside it in place of the
@@ -916,10 +924,8 @@ has its chequered flag instead. The first error drawing it is logged to
 **Gates.** A route of gates uses the race markers' side column marker: a
 column either side of the gate, `width` apart, across the gate's heading,
 and a curved base between them, in the colours above. The columns thicken
-with distance by themselves. Gates are markers while making a route too:
-the start green, a sprint's finish blue and the rest red, and a checkpoint
-being moved from the car shows where it would go as a red gate (the
-start's green). A sprint's chequered flag is hung along the gate; gates
+with distance by themselves. Gates are always markers, whatever the
+debug cylinders setting. A sprint's chequered flag is hung along the gate; gates
 have no which-way sign. Only gates within 2 km of the car are shown.
 
 **On the minimap.** The checkpoints are marked on the game's minimap too
@@ -930,8 +936,8 @@ colour (a gate's red, blue for a sprint's finish, green for a circuit's
 line), with an arrow on the minimap's edge pointing at
 it while it's off the map; the one after is paler and smaller (white),
 with no arrow. On the route's page the start is marked with its arrow and
-the rest paler; while making a route every checkpoint is marked (gates in
-their colours, cylinders the start green and the rest blue), with no
+the rest paler; while making a route every checkpoint is marked (markers in
+their colours; debug cylinders the start green and the rest blue), with no
 arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
 frame; the marks are collected each of our frames while drawing and drawn
 from there with the minimap's own helpers (`ui_apps_minimap_utils`), so a
@@ -1099,15 +1105,13 @@ at first. Those aren't settings and aren't in the dialog
 settings dialog in the app's panel, like the one for making a route:
 
 Set into the panel like the timer's screen (the same dark inset face,
-shading, rim, lip and glare), in two sections, **Driving** and
-**Creation**, a line under each but the last, each setting's grey note
+shading, rim, lip and glare), in three sections, **Driving**,
+**Checkpoints** and **Creation**, a line under each but the last, each setting's grey note
 wrapping to fit:
 
 - Driving: **Enable GPS route for next checkpoint** (on; the GPS follows
   mapped roads), with "Can be unreliable off-road and on tracks" below in
   smaller grey: `gpsToNextCheckpoint`
-- Driving: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
-  "Always shown when making routes" below in smaller grey (off): `showLabels`
 - Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
   restart" below in smaller grey, on one line (on): `freeCameraAtFinish`.
   At a sprint's finish the app switches to the game's free camera, as the
@@ -1117,6 +1121,12 @@ wrapping to fit:
   Restart (before the quick teleport to the start), when a new run is
   staged, or when the route is closed, but only if the app made it free and
   it still is. Circuits never switch.
+- Checkpoints: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
+  "Always shown when making routes" below in smaller grey (off): `showLabels`
+- Checkpoints: **Use Debug Cylinders (Simple Only)**, with "Taller columns, seen from
+  further away" below in smaller grey (off): `debugCylinders`. Simple
+  checkpoints are drawn as the `debugDrawer` columns in place of the cylinder
+  race markers, in a run and while making a route (section 6.5).
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)

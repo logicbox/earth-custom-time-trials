@@ -7,8 +7,11 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Added
+- **Use Debug Cylinders (Simple Only)** setting: the old columns, under a new Checkpoints section.
+
 ### Changed
-- **Checkpoints**: Simple routes use the game's own cylinder markers in a run.
+- **Checkpoints**: Simple routes use the game's own cylinder markers.
 
 ## [1.1.1] - 2026-12-01
 

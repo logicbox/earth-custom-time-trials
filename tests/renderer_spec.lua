@@ -224,6 +224,18 @@ describe('drawing a run', function()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
     assert.equal('default,next', modesOf(drawn.markers))   -- checkpoints 1 and 2
   end)
+
+  it('draws debug cylinders instead with the debugCylinders setting, the one after faint', function()
+    local s, fake = running('sprint')
+    fakeDrawer()
+    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, false, true)
+    assert.equal(2, drawn.cylinders); assert.equal(0, #drawn.markers)
+    assert.truthy(drawn.columns[2].colour.a < drawn.columns[1].colour.a)
+    fakeDrawer()   -- and on the route's page
+    local page = sessionMod.new(s.route, fake, {})
+    renderer.drawSession(page, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, false, true)
+    assert.equal(3, drawn.cylinders); assert.equal(0, #drawn.markers)
+  end)
 end)
 
 describe('making a route', function()
@@ -242,13 +254,30 @@ describe('making a route', function()
 
   it('shows each checkpoint\'s which-way sign, none on a sprint\'s finish', function()
     assert.equal('ahead right', signsFor(false))
-    assert.equal(3, drawn.cylinders)
+    assert.equal('start,default,final', modesOf(drawn.markers))   -- as cylinder markers
+    assert.equal(raceMarkers.CYLINDER, drawn.markers[1].kind)
+    assert.equal(0, drawn.cylinders)
   end)
 
-  it('draws a draft moved from the car unlabelled, not faded however close', function()
+  it('draws a draft moved from the car as a marker of its own, unlabelled', function()
+    fakeDrawer()
+    renderer.drawRecorder(frames, p(0, 100), { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 })
+    assert.equal('preview', drawn.markers[1].key); assert.equal('default', drawn.markers[1].mode)
+    assert.equal(4, #drawn.markers); assert.equal(3, #drawn.labels)
+  end)
+
+  it('draws debug cylinders instead with the debugCylinders setting, the start green and the rest blue', function()
+    fakeDrawer()
+    renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, false, nil, true)
+    assert.equal(3, drawn.cylinders); assert.equal(0, #drawn.markers)
+    assert.truthy(drawn.columns[1].colour.g > drawn.columns[1].colour.b)   -- green
+    assert.truthy(drawn.columns[2].colour.b > drawn.columns[2].colour.g)   -- blue
+  end)
+
+  it('with debug cylinders, draws a draft moved from the car unlabelled, not faded however close', function()
     local car = p(0, 100)
     fakeDrawer()
-    renderer.drawRecorder(frames, car, { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 })
+    renderer.drawRecorder(frames, car, { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 }, true)
     assert.equal(4, drawn.cylinders)
     assert.equal(3, #drawn.labels)                 -- the three placed checkpoints only
     local draft, placed = drawn.columns[1], drawn.columns[3]   -- (drawn first), checkpoint 1 under the car

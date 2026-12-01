@@ -1561,7 +1561,7 @@ end
 
 local update
 
--- Each frame: the race markers of a run (and of gates while making a route) are declared while
+-- Each frame: the race markers are declared while
 -- drawing (renderer), then made, moved or removed (raceMarkers), whatever
 -- the frame ends up drawing; the minimap's marks are collected the same way
 -- (minimapMarks), for the minimap's own hook to draw.
@@ -1619,7 +1619,7 @@ update = function(dtReal, dtSim, _dtRaw)
         end
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
-        st.recorder.form and st.recorder.form.circuit or false, preview)
+        st.recorder.form and st.recorder.form.circuit or false, preview, settings.get('debugCylinders'))
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map
@@ -1659,7 +1659,7 @@ update = function(dtReal, dtSim, _dtRaw)
   if geo.ready() then
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
     renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil,
-      not settings.get('showLabels'))
+      not settings.get('showLabels'), settings.get('debugCylinders'))
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0

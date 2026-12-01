@@ -651,12 +651,17 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.gpsToNextCheckpoint"
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
         <span class="hint">Can be unreliable off-road and on tracks</span></label>
-      <label class="setting"><input type="checkbox" ng-model="settingsForm.showLabels"
-                    ng-change="settingChanged('showLabels')"> Show Checkpoint Labels
-        <span class="hint">Always shown when making routes</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.freeCameraAtFinish"
                     ng-change="settingChanged('freeCameraAtFinish')"> Free Camera at Finish
         <span class="hint">Sprints only; for 10 s or until restart</span></label>
+      <div class="setting-sep"></div>
+      <div class="setting-group">Checkpoints</div>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.showLabels"
+                    ng-change="settingChanged('showLabels')"> Show Checkpoint Labels
+        <span class="hint">Always shown when making routes</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.debugCylinders"
+                    ng-change="settingChanged('debugCylinders')"> Use Debug Cylinders (Simple Only)
+        <span class="hint">Taller columns, seen from further away</span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
