@@ -385,14 +385,13 @@
     .ett .home .logo-row { position: absolute; left: 20px; right: 20px; bottom: 52px;
                            display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
     .ett .home .logo .l1 { font-family: 'Open Sans Extrabold', 'Open Sans', sans-serif; font-size: 26px; line-height: 1;
-                           letter-spacing: -0.02em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
-    .ett .home .logo .l2 { font-size: 12px; color: #9aa; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px; }
+                           letter-spacing: -0.02em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+    .ett .home .logo .l2 { font-size: 12px; color: #9aa; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px; white-space: nowrap; }
     .ett .home .logo .l2 b { color: #e59a2a; font-weight: 600; }
     /* the logo keeps its size; the routes and version give way, cut short with … */
     .ett .home .logo { flex: none; }
-    .ett .home .info { font-size: 11px; color: #9aa; white-space: nowrap; margin-bottom: 1px; text-align: right;
-                       min-width: 0; line-height: 1.35; }
-    .ett .home .info > div { overflow: hidden; text-overflow: ellipsis; }
+    .ett .home .info { max-width: 105px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #9aa; white-space: nowrap; 
+                       margin-bottom: 1px; text-align: right; min-width: 0; line-height: 1.35; }
     .ett .home .acts { position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; gap: 6px; }
     .ett .home .acts button { flex: 1; margin: 0; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
     /* square, as tall as the others; see-through, its border alone (a plain
@@ -518,7 +517,7 @@
     <div class="logo-row">
       <div class="logo"><div class="l1">Time Trials</div><div class="l2">for <b>BeamNG.Earth</b></div></div>
       <!-- the number of routes, and under it the version, beside the logo's two lines -->
-      <div class="info"><div>{{ routes.length }} route{{ routes.length === 1 ? '' : 's' }}</div><div>v{{ shortVersion(s.version) }}</div></div>
+      <div class="info">{{ routes.length }} route{{ routes.length === 1 ? '' : 's' }} · v{{ s.version }}</div>
     </div>
     <div class="acts">
       <button class="primary withicon" ng-click="toggleTab('new')">
