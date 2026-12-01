@@ -7,6 +7,11 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Fixed
+- **Save**: disabled until there's something to save.
+- **Cancel** and the nav bar: ask before discarding unsaved changes to a
+  route.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added

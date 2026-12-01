@@ -63,6 +63,23 @@ function Recorder:changesCourse(route, circuit, cpType)
   return false
 end
 
+-- Are the checkpoints any different from `route`'s as saved: how many, or
+-- any checkpoint's position, altitude, heading, width or waiting for its
+-- altitude? (Unlike changesCourse, an altitude or a heading counts: saving
+-- would write it.) The app's Save is disabled until something changes.
+function Recorder:differsFrom(route)
+  local old = route.checkpoints or {}
+  if #old ~= #self.checkpoints then return true end
+  for i, g in ipairs(self.checkpoints) do
+    local o = old[i]
+    if g.lat ~= o.lat or g.lon ~= o.lon or g.alt ~= o.alt or (g.heading or 0) ~= (o.heading or 0)
+        or (g.width or 0) ~= (o.width or 0) or (g.needsAlt and true or false) ~= (o.needsAlt and true or false) then
+      return true
+    end
+  end
+  return false
+end
+
 -- Each checkpoint's heading as it would be saved: its own, except that with
 -- gates (cpType 2) a checkpoint with none (placed from the GPS and not set by
 -- hand, or 0) faces along the line from the checkpoint before it (the start:

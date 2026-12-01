@@ -210,6 +210,25 @@ describe('recorder', function()
   end)
 end)
 
+describe('differsFrom (Save disabled until something changes)', function()
+  local route = { name = 'R', type = 'sprint', checkpoints = {
+    { lat = 1, lon = 2, alt = 10, heading = 90, width = 8 },
+    { lat = 1.1, lon = 2, heading = 0, width = 8, needsAlt = true } } }
+
+  it('is false as loaded, true for any checkpoint change, an altitude or heading included', function()
+    local r = recorder.fromRoute(route)
+    assert.is_false(r:differsFrom(route))
+    r.checkpoints[1].alt = 11
+    assert.is_true(r:differsFrom(route))
+    r = recorder.fromRoute(route); r.checkpoints[2].heading = 45
+    assert.is_true(r:differsFrom(route))
+    r = recorder.fromRoute(route); r.checkpoints[2].width = 9
+    assert.is_true(r:differsFrom(route))
+    r = recorder.fromRoute(route); r:remove(2)
+    assert.is_true(r:differsFrom(route))
+  end)
+end)
+
 describe('gates (cpType 2)', function()
   local routeStore = require('earthTimeTrial/routeStore')
   local GATES = routeStore.CP_GATES

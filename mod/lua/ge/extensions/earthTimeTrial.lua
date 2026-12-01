@@ -230,6 +230,16 @@ local function recorderMeasured()
   return { length = ed.traceLength, circuit = circuit, cpsChanged = st.recorder:changesCourse(ed.original, circuit) }
 end
 
+-- Editing a saved route: its name and type as saved, and whether its
+-- checkpoints differ from the saved ones ({ name, circuit, cpsChanged }),
+-- else nil. The app compares the name and type with its form itself.
+local function savedForm()
+  local ed = st.recorder and st.recorder.editing
+  local o = ed and ed.original
+  if not o then return nil end
+  return { name = o.name or '', circuit = o.type == 'circuit', cpsChanged = st.recorder:differsFrom(o) }
+end
+
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
@@ -247,6 +257,8 @@ local function buildState()
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
+                   -- editing: the route as saved, for Save (disabled until something differs)
+                   saved = savedForm(),
                    -- editing a mapped route: the length its map measured, while
                    -- its checkpoints are as saved (cpsChanged) and its type too
                    -- (the app checks that, as the player ticks the box)

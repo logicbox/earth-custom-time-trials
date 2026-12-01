@@ -765,7 +765,7 @@
       </ul>
       </div>
       <div class="ett-foot">
-        <span class="left"><button class="primary" ng-click="save()">Save</button></span>
+        <span class="left"><button class="primary" ng-click="save()" ng-disabled="!canSave()">Save</button></span>
         <!-- the route's length so far, a circuit's round the lap (saved with it) -->
         <span class="where" ng-if="s.recorder.checkpoints.length" title="{{ (s.recorder.measured && distanceLabel()[0] !== '~') ? 'As the route map measured it' : 'Straight lines between checkpoints' }}">Distance: {{ distanceLabel() }}</span>
         <span><button ng-click="cancelRecording()">Cancel</button></span>

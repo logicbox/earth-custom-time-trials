@@ -83,12 +83,18 @@ angular.module('beamng.apps')
       // The header's tabs: 'new', 'routes', 'settings'. Pressing the open one
       // closes it (the extension keeps which is open).
       scope.toggleTab = function (tab) {
-        if (tab === 'new' && scope.s.tab !== 'new') {
-          scope.form = { name: '', circuit: false, cpType: 1 }
-          scope.formSynced = true
+        var go = function () {
+          if (tab === 'new' && scope.s.tab !== 'new') {
+            scope.form = { name: '', circuit: false, cpType: 1 }
+            scope.formSynced = true
+          }
+          if (tab === 'settings') scope.settingsSynced = false
+          call('toggleTab', tab)
         }
-        if (tab === 'settings') scope.settingsSynced = false
-        call('toggleTab', tab)
+        // another tab while making or editing a route leaves it: with
+        // unsaved changes, ask first (as Cancel does)
+        if (scope.s.mode === 'recording' && tab !== scope.s.tab && scope.canSave()) return askDiscard(go)
+        go()
       }
       // The tab bar goes on the side facing the middle of the screen: left
       // when the app is on the right half, right when it's on the left. The
@@ -165,7 +171,23 @@ angular.module('beamng.apps')
           ok: change
         })
       }
-      scope.cancelRecording = function () { call('cancelRecording') }
+      // Leaving a route being made or edited with unsaved changes (what Save
+      // would save, canSave), by Cancel or another tab, asks first
+      function askDiscard (leave) {
+        var editing = !!(scope.s.recorder && scope.s.recorder.editing)
+        scope.confirm({
+          title: 'Unsaved changes',
+          text: 'Discard your changes?',
+          detail: editing ? 'The route stays as it was last saved.' : "This route won't be saved.",
+          okLabel: 'Discard', danger: true,
+          ok: leave
+        })
+      }
+      scope.cancelRecording = function () {
+        var leave = function () { call('cancelRecording') }
+        if (!scope.canSave()) return leave()
+        askDiscard(leave)
+      }
       scope.addFromCar = function () { call('addCheckpointFromCar') }
       scope.addFromGps = function () { call('addCheckpointFromGps') }
       scope.removeCheckpoint = function (i) { call('removeCheckpoint', i + 1) }
@@ -649,7 +671,20 @@ angular.module('beamng.apps')
         return imperial ? Math.round(m / 0.3048) + ' ft' : Math.round(m) + ' m'
       }
       scope.setWidth = function (i, w) { call('setCheckpointWidth', i + 1, Number(w)) }
+      // Save is disabled with nothing to save: a new route with no
+      // checkpoints and no name; a saved one as it was saved (its
+      // checkpoints, name, circuit box and kind of checkpoint)
+      scope.canSave = function () {
+        var r = scope.s.recorder
+        if (!r || !scope.form) return false
+        var name = (scope.form.name || '').trim()
+        var sv = r.saved
+        if (!r.editing || !sv) return (r.checkpoints && r.checkpoints.length > 0) || name !== ''
+        return !!sv.cpsChanged || name !== sv.name || !!scope.form.circuit !== !!sv.circuit ||
+          (scope.form.cpType || 1) !== (r.savedCpType || 1)
+      }
       scope.save = function () {
+        if (!scope.canSave()) return
         call('saveRoute', scope.form.name, !!scope.form.circuit, scope.form.cpType || 1)
       }
       scope.load = function (r) { call('loadRoute', r.id) }

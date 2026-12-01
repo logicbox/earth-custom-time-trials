@@ -239,6 +239,15 @@ fainter one for the checkpoint after it (section 6.5).
    checkpoint. Like any change, it's only saved with **Save**, which then
    clears the times and the route map, as the course has changed.
 3. Name the route and press **Save**: it's saved and its page opens.
+   **Save** is disabled while there's nothing to save: a new route with
+   no checkpoints and no name; a saved route as it was saved (its
+   checkpoints, positions, altitudes, headings and widths included, its
+   name, Circuit box and kind of checkpoint; `recorder:differsFrom`).
+   **Cancel**, or another tab in the nav bar, with unsaved changes
+   (whenever Save is enabled) asks first:
+   **Unsaved changes**, "Discard your changes?", "The route stays as it was
+   last saved." (editing) or "This route won't be saved." (a new route),
+   with a red **Discard** and **Cancel**.
    - By default it's a sprint, and the last checkpoint is the finish.
    - **Circuit**, a box on the same line as the name, makes the start the
      finish line too. A circuit is hot lapped until you press **Stop** (no
