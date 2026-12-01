@@ -743,9 +743,14 @@ function M.setEditText(lat, lon)
     pushState()
     return
   end
+  local had = e.error
   e.error = nil
-  -- unchanged: keep what it was (its height, its heading)
-  if p.lat == e.point.lat and p.lon == e.point.lon then return end
+  -- unchanged: keep what it was (its height, its heading); the warning a
+  -- bad value showed goes, so the app hears of it
+  if p.lat == e.point.lat and p.lon == e.point.lon then
+    if had then pushState() end
+    return
+  end
   -- moved: no height yet; a heading typed in Advanced stays
   if e.point.headingSet then p.heading, p.headingSet = e.point.heading, true end
   p.width = e.point.width
