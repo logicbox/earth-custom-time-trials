@@ -1443,8 +1443,10 @@ local function rampOn()
   return st.route and st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish')
 end
 
--- The finish's frame and the way the route arrives at it: along a gate's
--- heading, or from the checkpoint before. nil, nil without them.
+-- The finish's frame and the way the route arrives at it, as a gate faces:
+-- a gate's heading; a simple finish's own saved heading (the car's, placed
+-- from the car); or, with none (0: placed from the GPS), from the checkpoint
+-- before. nil, nil without them.
 local function finishAndDir()
   local s = st.session
   local n = #st.route.checkpoints
@@ -1452,6 +1454,12 @@ local function finishAndDir()
   local finish, before = s:checkpointFrame(n), s:checkpointFrame(n - 1)
   if not finish then return nil end
   local dir = finish.gate
+  local c = st.route.checkpoints[n]
+  local h = routeStore.normalHeading(c.heading)
+  if not dir and h and h ~= 0 then
+    local d = geo.headingToGame(c.lat, c.lon, c.alt or 0, h)
+    if d then dir = { x = d.x, y = d.y } end
+  end
   if not dir and before then
     local dx, dy = finish.pos.x - before.pos.x, finish.pos.y - before.pos.y
     local l = math.sqrt(dx * dx + dy * dy)
