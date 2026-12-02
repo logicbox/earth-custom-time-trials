@@ -654,6 +654,9 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.placeCarAtStart"
                     ng-change="settingChanged('placeCarAtStart')"> Reset Car Position at Start
         <span class="hint">Lines the car up behind the start line</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.hideSectorTimes"
+                    ng-change="settingChanged('hideSectorTimes')"> Hide Sector Times when Hot Lapping
+        <span class="hint">Lap times only in the timing list</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.freeCameraAtFinish"
                     ng-change="settingChanged('freeCameraAtFinish')"> Free Camera at Finish
         <span class="hint">Sprints only; for 10 s or until restart</span></label>
@@ -940,7 +943,7 @@
       <div class="ett-rows" ng-show="s.runExpanded">
         <!-- newest at the top: the checkpoint being driven towards (running) or
              the sprint's Total (finished) first, then the passed rows newest first -->
-        <table ng-if="!(s.run.state === 'finished' && isCircuit())">
+        <table ng-if="!(s.run.state === 'finished' && isCircuit()) && !lapsOnly()">
           <tr class="current head" ng-if="s.run.state === 'running'">
             <td>{{ rowLabel(s.run.lap, s.run.next, s.run.total) }}</td>
             <td class="num">{{ fmtDist(s.run.nextDistance) }}</td>
@@ -964,6 +967,23 @@
                none in the countdown) -->
           <tr class="filler" ng-repeat="f in fillerRows((s.run.rows || []).length + (s.run.state === 'staged' ? 0 : 1)) track by $index">
             <td></td><td></td><td ng-if="isCircuit()"></td><td></td>
+          </tr>
+        </table>
+        <!-- hot lapping with Hide Sector Times when Hot Lapping: the lap being
+             driven, then each lap done, newest first: its time (as a lap's
+             last sector row colours it) and delta on the best earlier lap
+             this run, with the reset penalties added in that lap -->
+        <table ng-if="lapsOnly() && s.run.state !== 'finished'">
+          <tr class="current head" ng-if="s.run.state === 'running'">
+            <td>Lap {{ s.run.lap }}</td><td></td><td></td>
+          </tr>
+          <tr ng-repeat="r in newestFirst(lapRows()) track by $index">
+            <td>Lap {{ r.lap }}<span class="pen" ng-if="r.penalty > 0">+{{ round(r.penalty) }}</span></td>
+            <td class="num" ng-class="lapTimeClass(r)">{{ fmtTime(r.lapTime) }}</td>
+            <td class="num" ng-class="{ ahead: r.delta < 0, behind: r.delta > 0 }">{{ fmtDelta(r.delta) }}</td>
+          </tr>
+          <tr class="filler" ng-repeat="f in fillerRows(lapRows().length + (s.run.state === 'staged' ? 0 : 1)) track by $index">
+            <td></td><td></td><td></td>
           </tr>
         </table>
         <!-- a stopped circuit: Best lap first, then the laps in order -->

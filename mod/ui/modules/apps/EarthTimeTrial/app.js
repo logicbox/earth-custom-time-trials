@@ -825,6 +825,29 @@ angular.module('beamng.apps')
       }
       scope.isCircuit = function () { return !!(scope.s.route && scope.s.route.type === 'circuit') }
 
+      // Hot lapping with the hideSectorTimes setting: the list shows laps only.
+      scope.lapsOnly = function () { return scope.isCircuit() && !!scope.s.hideSectors }
+      // Each completed lap's row (a lap's last sector row: its lapTime is the
+      // lap's, its delta on the best earlier lap), with the reset penalties
+      // of all that lap's sectors. Kept until the rows change: the same row
+      // objects each digest, or ng-repeat would see new ones every time.
+      var lapRowsFor = null, lapRowsLen = -1, lapRowsOut = []
+      scope.lapRows = function () {
+        var rows = (scope.s.run && scope.s.run.rows) || []
+        if (rows === lapRowsFor && rows.length === lapRowsLen) return lapRowsOut
+        var out = [], pen = 0
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i]
+          pen += r.penalty || 0
+          if (r.n === r.total) {
+            out.push({ lap: r.lap, n: r.n, total: r.total, lapTime: r.lapTime, delta: r.delta, penalty: pen })
+            pen = 0
+          }
+        }
+        lapRowsFor = rows; lapRowsLen = rows.length; lapRowsOut = out
+        return out
+      }
+
       // Finished sprint: the total against the previous best (none on a first
       // run). A record (purple) is a new best, including a first run.
       scope.totalDelta = function () {

@@ -152,7 +152,12 @@ the split (time since GO) and the delta on your best run there. Circuits:
 "L2 Sector 1/3", the sector's own time, the lap time so far, and its delta
 on the best earlier lap this run at the same point; on a lap's last sector
 the completed lap's time, green if it's this run's fastest, purple if it
-beats the lap record as it stood when the run began. The number matches
+beats the lap record as it stood when the run began. With **Hide Sector
+Times when Hot Lapping** (on by default) a circuit's list shows laps only:
+the lap being driven ("Lap 3"), then each lap done, newest first, with its
+time (coloured as above), its delta on the best earlier lap this run, and
+the reset penalties added in that lap; the footer still shows the sector.
+The number matches
 the checkpoint's in-world label: a start, one checkpoint and a finish show
 1/2 then 2/2; a circuit's last sector is the run back to the line. While
 running, the footer's middle shows the split or sector being driven ("Split
@@ -1128,6 +1133,9 @@ wrapping to fit:
   **Start** sets the car down behind the start line (section 4.3). Setting
   it down can upset some cars, so it can be turned off; the car is then held
   where it stopped. **Teleport** still places the car either way.
+- Driving: **Hide Sector Times when Hot Lapping**, with "Lap times only in
+  the timing list" below in smaller grey (on): `hideSectorTimes`. A
+  circuit's timing list shows lap rows only (section 4.1, the timing list).
 - Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
   restart" below in smaller grey, on one line (on): `freeCameraAtFinish`.
   At a sprint's finish the app switches to the game's free camera, as the

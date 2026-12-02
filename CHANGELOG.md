@@ -11,6 +11,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 - **Use Debug Cylinders (Simple Only)** setting: the old columns, under a new Checkpoints section.
 - **Use Arrows** setting (experimental): the which-way sign in a run, for gates too.
 - **Reset Car Position at Start** setting: on by default; turn off to start where you stopped.
+- **Hide Sector Times when Hot Lapping** setting: on by default; a circuit's times show laps only.
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.

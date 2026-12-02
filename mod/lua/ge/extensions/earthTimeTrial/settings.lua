@@ -20,6 +20,7 @@ M.DEFAULTS = {
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
+  hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
   freeCameraAtFinish = true,    -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
 }
 

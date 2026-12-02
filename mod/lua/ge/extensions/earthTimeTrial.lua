@@ -245,6 +245,7 @@ end
 
 local function buildState()
   local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, dev = DEV, tab = currentTab(),
+                hideSectors = settings.get('hideSectorTimes'),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
   -- collapsed from the home panel: only while it's what would show
   s.collapsed = (st.collapsed and s.tab == 'home') or nil
