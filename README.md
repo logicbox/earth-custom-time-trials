@@ -1,4 +1,4 @@
-# Time Trials for BeamNG.Earth
+# Custom Time Trials for BeamNG.Earth
 
 Create time trials on any real-world road. Always wondered how fast you could 
 really drive to your mate's house? Make it a timed sprint! How quick can you actually get around the block? Well turn it into a circuit for hot lapping! 
@@ -74,6 +74,8 @@ your layout.
 - Press + in the Time Trial app.
 - Point your vehicle in your desired direction and press 'Add from car' this
   adds the start of your route.
+- Select whether you want to use Simple or Gate (direction is important) style 
+  checkpoints
 - Drive your route (recommended) and continue to add points or use the map to 
   select a location then press 'Add from GPS'
 - On a sprint (point-to-point) the last point you place is the finish.
@@ -85,7 +87,7 @@ your layout.
 - In order to generated height and map information, your first run will need be a
   mapping run of the route. Drive Carefully, a reset will abort.
 - Then go for it! You can export the route via the edit page to share with 
-  your friends or on Discord.
+  your friends.
 
 ## Credits
 

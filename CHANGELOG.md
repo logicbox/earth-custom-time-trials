@@ -10,10 +10,10 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 ## [1.2.0] - 2026-12-02
 
 ### Added
-- **Checkpoint settings**: Use Debug Cylinders (Simple Only), and Use Arrows (experimental).
 - **Reset Car Position at Start**: turn off to start where you stopped.
 - **Hide Sector Times when Hot Lapping**: a circuit's times show laps only.
 - **Delete**: delete a route from Edit Route.
+- **Checkpoint settings**: Use Debug Cylinders (Simple Only), and Use Arrows (experimental).
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.
