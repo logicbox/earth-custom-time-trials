@@ -15,11 +15,23 @@ M.DEFAULTS = {
   gpsToNextCheckpoint = true,   -- point the GPS at the next checkpoint during a run
   placeCarAtStart = true,       -- Start sets the car down behind the start line (earthTimeTrial.lua)
   roadSnapGps = false,          -- move GPS checkpoints onto the nearest road's centre line (roadSnap.lua)
+  -- dev builds only (DEV_KEYS): shown and read only in a dev build
+  devRampWhenEditing = false,   -- the finish ramp (finishRamp.lua) on a sprint's finish while making a route
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   freeCameraAtFinish = true,    -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
 }
+
+-- Settings for dev builds only: the settings panel shows them, and
+-- devGet reads them, only when isDevVersion says the build is one.
+M.DEV_KEYS = { devRampWhenEditing = true }
+
+-- Is this a dev build? Any version but a plain X.Y.Z (a release's): a build
+-- past a tag (1.1.1-6-gabc1234, -dirty), or 0.0.0-dev unzipped from the repo.
+function M.isDevVersion(v)
+  return type(v) ~= 'string' or not v:match('^%d+%.%d+%.%d+$')
+end
 
 -- What the app was last left showing, kept in the same file so it lasts
 -- between play sessions. Not settings: not in all(), so not in the settings
@@ -78,6 +90,12 @@ function M.all()
   local out = {}
   for k in pairs(M.DEFAULTS) do out[k] = M.get(k) end
   return out
+end
+
+-- A dev setting's value: false (or nil) unless dev, a dev build.
+function M.devGet(key, dev)
+  if not dev or not M.DEV_KEYS[key] then return nil end
+  return M.get(key)
 end
 
 -- Is value a valid value for a known setting?

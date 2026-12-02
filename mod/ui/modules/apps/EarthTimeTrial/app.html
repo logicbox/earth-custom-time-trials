@@ -673,6 +673,13 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
                     ng-change="settingChanged('roadSnapGps')"> Use Road Graph <span class="exp">Experimental</span>
         <span class="hint">Moves GPS checkpoints onto the nearest road's centre</span></label>
+      <!-- dev builds only (any version but a release's X.Y.Z) -->
+      <div ng-if="s.dev">
+        <div class="setting-sep"></div>
+        <div class="setting-group">Dev</div>
+        <label class="setting"><input type="checkbox" ng-model="settingsForm.devRampWhenEditing"
+                      ng-change="settingChanged('devRampWhenEditing')"> Place Ramp at Finish when Editing</label>
+      </div>
       </div>
     </div>
     <div class="ett-foot">

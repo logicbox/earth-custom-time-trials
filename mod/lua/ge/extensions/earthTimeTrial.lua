@@ -27,6 +27,8 @@ local raceMarkers = require('earthTimeTrial/raceMarkers')
 local finishRamp = require('earthTimeTrial/finishRamp')
 local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
+-- a dev build (any version but a release's X.Y.Z): the dev settings show and apply
+local DEV = settings.isDevVersion(version.mod)
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
@@ -242,7 +244,7 @@ local function savedForm()
 end
 
 local function buildState()
-  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, tab = currentTab(),
+  local s = { mode = st.mode, reason = st.reason, message = st.message, version = version.mod, dev = DEV, tab = currentTab(),
               runExpanded = st.runExpanded, routeSort = st.routeSort }
   -- collapsed from the home panel: only while it's what would show
   s.collapsed = (st.collapsed and s.tab == 'home') or nil
@@ -1473,6 +1475,32 @@ local function finishAndDir()
   return finish, arrivalDir(st.route.checkpoints[n], finish, s:checkpointFrame(n - 1))
 end
 
+-- Dev: the finish ramp on a sprint's finish while making a route (the
+-- devRampWhenEditing setting), placed as in a run. Made again whenever the
+-- finish (or the checkpoint before it, its direction) changes; removed once
+-- it's off, not a sprint or no longer making a route (clearEditRamp).
+local function clearEditRamp()
+  if not st.editRampKey then return end
+  st.editRampKey = nil
+  finishRamp.clear()
+end
+
+local function editRamp(cps, last, circuit, carPos)
+  if not settings.devGet('devRampWhenEditing', DEV) or circuit or #cps < 2 or not last
+      or not last.dir or last.needsAlt then
+    clearEditRamp()
+    return
+  end
+  local a, b = cps[#cps - 1], cps[#cps]
+  local key = table.concat({ #cps, a.lat, a.lon, b.lat, b.lon, b.alt or '', b.heading or '',
+    tostring(last.gate ~= nil) }, ',')
+  if key ~= st.editRampKey then
+    finishRamp.clear()
+    st.editRampKey = key
+  end
+  finishRamp.update(last.pos, last.dir, carPos)
+end
+
 -- Spawned as the car nears the finish in a run, facing the way the route
 -- arrives; after the finish, the free camera waits until more than half the
 -- car is past the ramp's far end (freeCameraAtFinish's own switch, at once
@@ -1645,6 +1673,7 @@ function M.onUpdate(dtReal, dtSim, dtRaw)
 end
 
 update = function(dtReal, dtSim, _dtRaw)
+  if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -1685,6 +1714,7 @@ update = function(dtReal, dtSim, _dtRaw)
       if not circuit and #frames >= 2 and #frames == #cps then
         last.dir = arrivalDir(cps[#cps], last, frames[#frames - 1])
       end
+      editRamp(cps, last, circuit, carState(veh))
       local carPos = carState(veh)
       local okDir, dir = pcall(function() return veh:getDirectionVector() end)
       -- a checkpoint's draft moved from the car, in the dialog: where it would go
