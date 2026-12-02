@@ -1162,9 +1162,9 @@ Planned:
 ## 8. Project layout
 
 ```
-time-trials-for-beamng-earth/
+earth-custom-time-trials/
   docs/DESIGN.md
-  mod/                                  # zipped into time-trials-bnge.zip
+  mod/                                  # zipped into earth-custom-time-trials.zip
     lua/ge/extensions/earthTimeTrial.lua
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
@@ -1202,7 +1202,7 @@ test.
 
 The build is a Python script (`tools/build.py`, standard library only) so it
 runs the same on Windows and Linux. It zips `mod/` into
-`dist/time-trials-bnge.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
+`dist/earth-custom-time-trials.zip` with the game folders (`lua/`, `ui/`, `scripts/`) at
 the top of the zip, as the BeamNG.Earth Add-ons page requires, and
 `README.md`, `CHANGELOG.md` and `LICENSE` from the repo's root beside them
 (loose files at a mod zip's top are harmless: the game only looks in its
@@ -1215,7 +1215,7 @@ game's `mods` folder for quick testing.
 
 Releases are made by pushing a `vX.Y.Z` tag: the release workflow runs the
 same checks as CI, builds the zip with the tag's version and publishes a
-GitHub release with it attached (always `time-trials-bnge.zip`, so an update
+GitHub release with it attached (always `earth-custom-time-trials.zip`, so an update
 replaces the old zip in `mods/`), its notes the version's section of
 `CHANGELOG.md` with the README's Install section under them in a block
 that opens on a click (`<details>`), so every release says how to install

@@ -481,7 +481,7 @@ end
 -- (the game's setClipboard, as its editor's copy buttons use).
 M.LINKS = {
   discord = 'https://discord.com/channels/926212597513093202/1576445255107088584',
-  github = 'https://github.com/logicbox/time-trials-for-beamng-earth',
+  github = 'https://github.com/logicbox/earth-custom-time-trials',
 }
 
 function M.copyLink(name)

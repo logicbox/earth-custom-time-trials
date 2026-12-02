@@ -50,13 +50,13 @@ Have feedback or need help see our thread on the [BeamNG.Earth Discord](https://
 1. Load BeamNG.Earth and open the **BeamNG.Earth** tab > **Add-ons** >
    **Add from GitHub**.
 2. Paste this repository's address:
-   `https://github.com/logicbox/time-trials-for-beamng-earth`
+   `https://github.com/logicbox/earth-custom-time-trials`
 3. Install it and turn it on.
 
 ### Manually
 
-1. Download `time-trials-bnge.zip` from the
-   [latest release](https://github.com/logicbox/time-trials-for-beamng-earth/releases/latest).
+1. Download `earth-custom-time-trials.zip` from the
+   [latest release](https://github.com/logicbox/earth-custom-time-trials/releases/latest).
 2. Put the zip, as it is (don't unzip it), in the game's `mods` folder:
    - Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`
    - Linux: `~/.local/share/BeamNG/BeamNG.drive/current/mods`
@@ -120,7 +120,7 @@ python tools/build.py
 python tools/build.py --install
 ```
 
-The first builds `dist/time-trials-bnge.zip`; the second also copies it into
+The first builds `dist/earth-custom-time-trials.zip`; the second also copies it into
 the game's `mods` folder. `--install` finds the game's user folder on its
 own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't.
 
