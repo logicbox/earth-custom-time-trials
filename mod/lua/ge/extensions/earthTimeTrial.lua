@@ -236,6 +236,17 @@ end
 -- Editing a saved route: its name and type as saved, and whether its
 -- checkpoints differ from the saved ones ({ name, circuit, cpsChanged }),
 -- else nil. The app compares the name and type with its form itself.
+-- While making a route: how far the car is from the last checkpoint in the
+-- list, along the ground, to the metre (Create / Edit Route shows it, for
+-- even sectors). nil without a checkpoint or a car.
+local function lastCheckpointDistance()
+  local cps = st.recorder and st.recorder.checkpoints
+  local last = cps and cps[#cps]
+  local pose = last and geo.pose()
+  if not pose or not pose.lat or pose.camera then return nil end
+  return math.floor(geo.distance(pose.lat, pose.lon, last.lat, last.lon) + 0.5)
+end
+
 local function savedForm()
   local ed = st.recorder and st.recorder.editing
   local o = ed and ed.original
@@ -259,6 +270,7 @@ local function buildState()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
+                   lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
@@ -1750,13 +1762,16 @@ update = function(dtReal, dtSim, _dtRaw)
         st.recorder.form and st.recorder.form.circuit or false, preview, settings.get('debugCylinders'))
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
-    -- one is set, changed or cleared on the world map
+    -- one is set, changed or cleared on the world map; and how far the car is
+    -- from the last checkpoint, as it changes (to the metre)
     st.uiTimer = st.uiTimer + dtReal
     if st.uiTimer >= UI_INTERVAL then
       st.uiTimer = 0
       local set = gpsKey()
-      if set ~= st.gpsSetShown then
+      local dist = lastCheckpointDistance()
+      if set ~= st.gpsSetShown or dist ~= st.lastCpDistance then
         st.gpsSetShown = set
+        st.lastCpDistance = dist
         pushState()
       end
     end

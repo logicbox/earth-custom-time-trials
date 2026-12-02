@@ -9,6 +9,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ### Added
 - **Default Checkpoint Width** setting: the width new checkpoints get.
+- **Last Checkpoint distance**: while making a route, how far you are from the last checkpoint.
 
 ### Fixed
 - **Minimised**: the app stays minimised next time the game loads.

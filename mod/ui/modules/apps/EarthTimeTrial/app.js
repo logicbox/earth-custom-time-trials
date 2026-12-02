@@ -1006,6 +1006,8 @@ angular.module('beamng.apps')
       // Unit system -> Length setting via the game's global UiUnits, the way
       // the stock apps do: m/km for metric, ft/mi for imperial. Whole metres
       // or feet; km/mi to 1 decimal, or 2 under 1 (300 m is 0.19 mi).
+      // the same, the number and its unit together (437m)
+      scope.fmtDistTight = function (m) { return scope.fmtDist(m).replace(/\s+/g, '') }
       scope.fmtDist = function (m) {
         if (m === undefined || m === null) return ''
         var units = window.UiUnits

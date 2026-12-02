@@ -268,6 +268,11 @@ for the checkpoint after it (section 6.5).
      direction) or **Gates** (lines across the road, drawn with the game's
      race markers: sections 6.3 and 6.5). It's `cpType` in the file. While
      making a route of gates its checkpoints are drawn as gates already.
+     Right of the tabs, in small grey, "Last Checkpoint **437m**": how far
+     the car is from the last checkpoint in the list, along the ground, in
+     the game's units, kept up to date as it drives (to the metre), so the
+     next one can be placed an even distance on for even sectors or splits;
+     nothing before the first checkpoint.
      Changing it on an edit changes the course, so Save clears the times and
      the map as for any course change. So changing it asks first (**Change
      checkpoints**, "Change to Gates?", **Change** / **Cancel**): on a saved
