@@ -38,11 +38,14 @@ describe('crossing', function()
     assert.near((10 - 5) / 20, gd.crossing(checkpoint, p(0, -10), p(0, 10)), 1e-9)
   end)
 
-  it('checks the height tolerance', function()
-    assert.is_nil(gd.crossing(checkpoint, p(0, -9, 6), p(0, -1, 6)))
-    assert.truthy(gd.crossing(checkpoint, p(0, -9, 4), p(0, -1, 4)))
+  it('checks the height: the tolerance below, its own height above', function()
+    local below, above = gd.HEIGHT_TOL, gd.HEIGHT_ABOVE
+    assert.is_nil(gd.crossing(checkpoint, p(0, -9, -below - 1), p(0, -1, -below - 1)))
+    assert.truthy(gd.crossing(checkpoint, p(0, -9, -below + 1), p(0, -1, -below + 1)))
+    assert.truthy(gd.crossing(checkpoint, p(0, -9, above - 1), p(0, -1, above - 1)))   -- a jump through it
+    assert.is_nil(gd.crossing(checkpoint, p(0, -9, above + 1), p(0, -1, above + 1)))   -- a bridge over it
     local loose = { pos = checkpoint.pos, width = 10, heightTol = math.huge }
-    assert.truthy(gd.crossing(loose, p(0, -9, 60), p(0, -1, 60)))
+    assert.truthy(gd.crossing(loose, p(0, -9, -above * 2), p(0, -1, -above * 2)))
   end)
 
   it('works for a cylinder away from the origin', function()
@@ -106,7 +109,8 @@ describe('crossing with the car footprint', function()
   end)
 
   it('still checks the height', function()
-    assert.is_nil(gd.crossing(checkpoint, p(0, -20, 6), p(0, 0, 6), north))
+    local z = gd.HEIGHT_ABOVE + 1
+    assert.is_nil(gd.crossing(checkpoint, p(0, -20, z), p(0, 0, z), north))
   end)
 end)
 
@@ -191,8 +195,11 @@ describe('gates', function()
     assert.is_nil(gd.crossing(gate, p(5 + 1, -4), p(5 + 1, 4), shape))
   end)
 
-  it('keeps the height tolerance', function()
-    assert.is_nil(gd.crossing(gate, p(0, -1, gd.HEIGHT_TOL + 1), p(0, 1, gd.HEIGHT_TOL + 1)))
+  it('keeps the height limits', function()
+    local over, under = gd.HEIGHT_ABOVE + 1, -gd.HEIGHT_TOL - 1
+    assert.is_nil(gd.crossing(gate, p(0, -1, over), p(0, 1, over)))
+    assert.is_nil(gd.crossing(gate, p(0, -1, under), p(0, 1, under)))
+    assert.truthy(gd.crossing(gate, p(0, -1, gd.HEIGHT_ABOVE - 1), p(0, 1, gd.HEIGHT_ABOVE - 1)))
   end)
 
   it('has its start zone behind and just past the line, within its width', function()

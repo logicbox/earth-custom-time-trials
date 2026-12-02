@@ -783,10 +783,12 @@ count the checkpoint as passed when:
 
 1. any part of the footprint gets at least 10 cm inside the cylinder's circle
    in the horizontal plane (or already was), from any direction, and
-2. the car's height at that moment is within ±5 m of the checkpoint's
-   altitude. Roads on lidar terrain aren't always where you expect, but
-   driving over the checkpoint on a bridge shouldn't count. A checkpoint still
-   waiting for its altitude accepts any height.
+2. the car's height at that moment is no more than 5 m below the
+   checkpoint's altitude (`HEIGHT_TOL`; roads on lidar terrain aren't always
+   where you expect) and no more than 100 m above it (`HEIGHT_ABOVE`, the
+   checkpoint's own height), so a jump through it counts but a road high
+   over it doesn't. A checkpoint still waiting for its altitude accepts any
+   height. Being in the start, to press **Start**, keeps ±5 m.
 
 The time is the moment within the frame when the footprint first got 10 cm
 in. (The game's bounding box is a little bigger than the car itself; 10 cm
@@ -804,8 +806,8 @@ checkpoint.
 Only the next expected checkpoint is tested.
 
 **Gates** (a route with `cpType` 2) are lines instead of circles: through
-the checkpoint's point, square to its `heading`, `width` long, with the same
-±5 m height tolerance (`checkpointDetector`, a frame's `gate` direction).
+the checkpoint's point, square to its `heading`, `width` long, with the same height
+limits (`checkpointDetector`, a frame's `gate` direction).
 A gate counts when any part of the footprint gets 10 cm over the line within
 the gate's width (overlapping its ends by 10 cm), from either side; driving
 along beside the line, however close, doesn't. Across, the footprint's

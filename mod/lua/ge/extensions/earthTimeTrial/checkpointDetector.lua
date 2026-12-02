@@ -5,7 +5,8 @@
 --
 -- Passing one (crossing): any part of the car's footprint, a rectangle the
 -- car's length and width, gets at least PENETRATION (10 cm) inside the circle,
--- from any direction, with the car's height within the tolerance of the base.
+-- from any direction, with the car no more than the tolerance below the base
+-- and no more than HEIGHT_ABOVE above it (in the air over it counts).
 -- Clipping a checkpoint counts. Being at the start (inside): the car's own
 -- position must be inside the circle, as before.
 --
@@ -28,6 +29,9 @@ M.PENETRATION = 0.10
 -- m above or below the base that still counts: roads on lidar terrain aren't
 -- always where you expect, but a bridge over the checkpoint shouldn't count.
 M.HEIGHT_TOL = 5
+-- m above the base that still counts as passing a checkpoint (not being at
+-- the start): the checkpoint's own height, so a jump through it counts.
+M.HEIGHT_ABOVE = 100
 
 function M.horizontalDistance(a, b)
   local dx, dy = a.x - b.x, a.y - b.y
@@ -41,6 +45,13 @@ end
 
 local function heightOk(checkpoint, z)
   return math.abs(z - checkpoint.pos.z) <= (checkpoint.heightTol or M.HEIGHT_TOL)
+end
+
+-- Passing: up to the tolerance below the base, up to HEIGHT_ABOVE above it.
+local function passHeightOk(checkpoint, z)
+  local tol = checkpoint.heightTol or M.HEIGHT_TOL
+  local dz = z - checkpoint.pos.z
+  return dz >= -tol and dz <= math.max(tol, M.HEIGHT_ABOVE)
 end
 
 M.START_BEHIND = 10   -- m behind a gate start's line that still counts as in it
@@ -106,7 +117,7 @@ local function gateCrossing(checkpoint, p0, p1, shape)
   if not tb1 then return nil end
   local t1, t2 = math.max(ta1, tb1), math.min(ta2, tb2)
   if t1 > t2 then return nil end
-  if not heightOk(checkpoint, p0.z + (p1.z - p0.z) * t1) then return nil end
+  if not passHeightOk(checkpoint, p0.z + (p1.z - p0.z) * t1) then return nil end
   return t1
 end
 
@@ -180,7 +191,7 @@ function M.crossing(checkpoint, p0, p1, shape)
     for _, sy in ipairs({ -1, 1 }) do take(circleEntry(u, v, du, dv, sx * hl, sy * hw, r)) end
   end
   if not best then return nil end
-  if not heightOk(checkpoint, p0.z + (p1.z - p0.z) * best) then return nil end
+  if not passHeightOk(checkpoint, p0.z + (p1.z - p0.z) * best) then return nil end
   return best
 end
 
