@@ -222,12 +222,14 @@ end
 
 -- The flag's frame: its centre at sign height in the middle of the finish,
 -- across the line of sight from the car (right on top of it, square to the
--- car's own direction). nil without a direction.
-function M.flagFrame(finish, carPos, carDir)
+-- car's own direction). nil without a direction. lift: m higher (the finish
+-- ramp's height, over it).
+function M.flagFrame(finish, carPos, carDir, lift)
   local p = finish.pos
+  lift = lift or 0
   -- a gate's flag hangs along the gate, between its columns
   if finish.gate then
-    local z = ((finish.needsAlt and carPos) and carPos.z or p.z) + M.SIGN_HEIGHT
+    local z = ((finish.needsAlt and carPos) and carPos.z or p.z) + M.SIGN_HEIGHT + lift
     return { x = p.x, y = p.y, z = z, rx = finish.gate.y, ry = -finish.gate.x }
   end
   local fx, fy = p.x - carPos.x, p.y - carPos.y
@@ -235,14 +237,14 @@ function M.flagFrame(finish, carPos, carDir)
   if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
   if l < 1e-6 then return nil end
   fx, fy = fx / l, fy / l
-  return { x = p.x, y = p.y, z = p.z + M.SIGN_HEIGHT, rx = fy, ry = -fx }   -- across: the driver's right
+  return { x = p.x, y = p.y, z = p.z + M.SIGN_HEIGHT + lift, rx = fy, ry = -fx }   -- across: the driver's right
 end
 
-function M.drawFinishFlag(finish, carPos, carDir, faint)
+function M.drawFinishFlag(finish, carPos, carDir, faint, lift)
   local dd = rawget(_G, 'debugDrawer')
   if not dd or not finish or not carPos then return end
   if checkpointDetector.horizontalDistance(finish.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
-  local f = M.flagFrame(finish, carPos, carDir)
+  local f = M.flagFrame(finish, carPos, carDir, lift)
   if not f then return end
   local k = faint and M.FLAG_FAINT or 1
   local half = M.FLAG_CELL / 2
@@ -266,7 +268,7 @@ end
 -- opts (all optional): noLabels, draw the checkpoints without their labels
 -- (the showLabels setting); debug, simple checkpoints as debugDrawer columns
 -- (the debugCylinders setting); arrows, the which-way sign (the useArrows
--- setting).
+-- setting); flagLift, m to raise a sprint's finish flag by (the finish ramp).
 function M.drawSession(session, carPos, showAfter, carDir, opts)
   opts = opts or {}
   local noLabels, debug = opts.noLabels, opts.debug
@@ -343,7 +345,7 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
       end
       if isFinish then
         -- a sprint's finish: a chequered flag in it
-        M.drawFinishFlag(frame, carPos, carDir, k ~= 1)
+        M.drawFinishFlag(frame, carPos, carDir, k ~= 1, opts.flagLift)
       end
     end
   end

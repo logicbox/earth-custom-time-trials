@@ -1252,6 +1252,7 @@ end
 -- Back to the car's camera, if the app made it free and it still is (the
 -- player may have toggled it back already).
 local function restoreCamera()
+  st.freeCameraPending = nil
   if not st.freeCameraLeft then return end
   st.freeCameraLeft = nil
   local c = gameCommands()
@@ -1436,24 +1437,51 @@ local function altitudeFromCar(i)
 end
 
 -- Experimental: the Metal Ramp on a sprint's finish line (finishRamp.lua),
--- with the free camera at the finish to watch the jump. Spawned as the car
--- nears the finish in a run, facing the way the route arrives: along a
--- gate's heading, or from the checkpoint before.
-local function updateFinishRamp(carPos)
+-- with the free camera at the finish to watch the jump: for sprints with the
+-- freeCameraAtFinish setting.
+local function rampOn()
+  return st.route and st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish')
+end
+
+-- The finish's frame and the way the route arrives at it: along a gate's
+-- heading, or from the checkpoint before. nil, nil without them.
+local function finishAndDir()
   local s = st.session
-  if s.state ~= 'running' or st.route.type == 'circuit' or not settings.get('freeCameraAtFinish') then return end
   local n = #st.route.checkpoints
-  if n < 2 or s:nextCheckpointIndex() ~= n then return end
+  if n < 2 then return nil end
   local finish, before = s:checkpointFrame(n), s:checkpointFrame(n - 1)
-  if not finish then return end
+  if not finish then return nil end
   local dir = finish.gate
   if not dir and before then
     local dx, dy = finish.pos.x - before.pos.x, finish.pos.y - before.pos.y
     local l = math.sqrt(dx * dx + dy * dy)
     if l > 1e-6 then dir = { x = dx / l, y = dy / l } end
   end
-  if finish.needsAlt then return end   -- (its height isn't known yet: the ramp would be lost)
-  finishRamp.update(finish.pos, dir, carPos)
+  return finish, dir
+end
+
+-- Spawned as the car nears the finish in a run, facing the way the route
+-- arrives; after the finish, the free camera waits until more than half the
+-- car is past the ramp's far end (freeCameraAtFinish's own switch, at once
+-- without a ramp).
+local function updateFinishRamp(veh, carPos)
+  local s = st.session
+  if not rampOn() then return end
+  if s.state == 'running' then
+    if s:nextCheckpointIndex() ~= #st.route.checkpoints then return end
+    local finish, dir = finishAndDir()
+    -- (not while its height isn't known: the ramp would be lost)
+    if finish and not finish.needsAlt then finishRamp.update(finish.pos, dir, carPos) end
+  elseif s.state == 'finished' and st.freeCameraPending then
+    local finish, dir = finishAndDir()
+    local shape = carShape(veh, carPos)
+    local centre = shape and { x = carPos.x + shape.dx, y = carPos.y + shape.dy } or carPos
+    local passed = finish and finishRamp.passedEnd(finish.pos, dir, centre)
+    if passed or passed == nil then   -- (nil: no ramp after all)
+      st.freeCameraPending = nil
+      freeCameraOn()
+    end
+  end
 end
 
 local function handleEvents()
@@ -1465,7 +1493,10 @@ local function handleEvents()
       if st.route.type ~= 'circuit' then finishTrace() else st.trace = nil end
       onFinished()
       clearRunGps()
-      if st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish') then freeCameraOn() end
+      if rampOn() then
+        -- with a ramp, once the car's past it (updateFinishRamp)
+        if finishRamp.id() then st.freeCameraPending = true else freeCameraOn() end
+      end
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
       altitudeFromCar(e.checkpoint)
@@ -1688,8 +1719,8 @@ update = function(dtReal, dtSim, _dtRaw)
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
     renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil,
       { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
-        arrows = settings.get('useArrows') })
-    updateFinishRamp(pos)
+        arrows = settings.get('useArrows'), flagLift = rampOn() and finishRamp.height() or nil })
+    updateFinishRamp(veh, pos)
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0

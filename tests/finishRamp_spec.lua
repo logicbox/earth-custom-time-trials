@@ -4,10 +4,10 @@ local ramp = require('earthTimeTrial/finishRamp')
 local spawned, removed
 local function fakeBackend(fail)
   return {
-    spawn = function(pos, dir)
+    spawn = function(pos, dir, face)
       if fail then error('no such vehicle') end
-      spawned[#spawned + 1] = { pos = pos, dir = dir }
-      return 100 + #spawned
+      spawned[#spawned + 1] = { pos = pos, dir = dir, face = face }
+      return { id = 100 + #spawned, length = 6, height = 1.5 }
     end,
     remove = function(id) removed[#removed + 1] = id end,
   }
@@ -35,7 +35,8 @@ describe('finishRamp', function()
     local s = spawned[1]
     assert.near(10, s.pos.x, 1e-9); assert.near(20 + ramp.PAST_LINE, s.pos.y, 1e-9); assert.equal(5, s.pos.z)
     assert.equal(0, s.dir.x); assert.equal(1, s.dir.y)
-    assert.equal(101, ramp.id())
+    assert.equal(0, s.face.x); assert.equal(1, s.face.y)
+    assert.equal(101, ramp.id()); assert.equal(1.5, ramp.height())
   end)
 
   it('removes it on clear, and spawns again for the next run', function()
@@ -73,5 +74,34 @@ describe('finishRamp', function()
     }
     local r = ramp.refFor(box, p(10, 20, 5), 0, 0, 100)
     assert.near(1, r.x, 1e-9); assert.near(-3, r.y, 1e-9); assert.near(100, r.z, 1e-9)
+  end)
+
+  it('measures its length along the route and its height from its box', function()
+    local axes = { [0] = { x = 1, y = 0, z = 0 }, { x = 0, y = 1, z = 0 }, { x = 0, y = 0, z = 1 } }
+    local box = {
+      getHalfExtents = function() return { x = 2, y = 3, z = 1 } end,
+      getAxis = function(_, i) return axes[i] end,
+    }
+    local size = ramp.sizeOf(box, north)
+    assert.near(6, size.length, 1e-9); assert.near(2, size.height, 1e-9)
+    size = ramp.sizeOf(box, { x = 1, y = 0 })   -- across it
+    assert.near(4, size.length, 1e-9)
+  end)
+
+  it('tells when more than half the car is past its far end, wherever the finish is now', function()
+    assert.is_nil(ramp.passedEnd(p(0, 0), north, p(0, 0)))   -- no ramp
+    ramp.update(p(0, 0), north, p(0, -10))
+    -- 6 m long, brought back by its length: centre at PAST_LINE - 6, far end at PAST_LINE - 3
+    local far = ramp.PAST_LINE - 3
+    assert.is_false(ramp.passedEnd(p(0, 0), north, p(0, far - 0.1)))
+    assert.is_true(ramp.passedEnd(p(0, 0), north, p(0, far + 0.1)))
+    assert.is_true(ramp.passedEnd(p(50, 50), north, p(50, 50 + far + 0.1)))   -- moved by a rebase
+  end)
+
+  it('keeps the last height for the flag once it\'s removed', function()
+    assert.is_nil(ramp.height())
+    ramp.update(p(0, 0), north, p(0, -10))
+    ramp.clear()
+    assert.equal(1.5, ramp.height())
   end)
 end)

@@ -67,6 +67,8 @@ describe('finish flag', function()
     assert.near(0, e.rx, 1e-9); assert.near(1, e.ry, 1e-9)   -- turned: right is north
     local top = renderer.flagFrame(finish, p(0.1, 0), { x = 0, y = 1 })   -- right on top: the car's direction
     assert.near(1, top.rx, 1e-9)
+    local lifted = renderer.flagFrame(finish, p(0, -100), nil, 2)   -- over the finish ramp
+    assert.near(renderer.SIGN_HEIGHT + 2, lifted.z, 1e-9)
   end)
 
   it('draws one box per cell, across the line of sight', function()
