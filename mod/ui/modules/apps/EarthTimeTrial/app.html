@@ -122,6 +122,10 @@
                                   font-size: 12px; line-height: 14px; white-space: nowrap; }
     .ett .title-act button.pill:hover { background: #2d3440; }
     .ett .title-act button.pill svg { margin-right: 4px; vertical-align: -1px; }
+    .ett .title-act button.pill + button.pill { margin-left: 6px; }
+    .ett .title-act button.pill.danger { width: 20px; padding: 0; background: #b3261e; border-color: #e0483f; }   /* round: just its X; red as a dialog's OK */
+    .ett .title-act button.pill.danger svg { margin: 0; vertical-align: -2px; }
+    .ett .title-act button.pill.danger:hover { background: #c9352c; }
     .ett .sort ul.sort-list { position: absolute; top: 22px; right: 0; margin: 0; padding: 3px 0; min-width: 100%;
                               box-sizing: border-box; background: #1b1e23; border: 1px solid #8a96a6;
                               border-radius: 10px; }
@@ -704,6 +708,9 @@
           <button class="pill" ng-if="s.recorder.editing" ng-click="exportRoute()" title="Export this route">
             <!-- an arrow up out of a tray -->
             <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#fff" d="M11 16V6.8L7.7 10.1 6.3 8.7 12 3l5.7 5.7-1.4 1.4L13 6.8V16zM4 15h2v4h12v-4h2v6H4z"/></svg>Export</button>
+          <!-- Delete (the route being edited): red, a white X (Material Icons "close", Apache-2.0) -->
+          <button class="pill danger" ng-if="s.recorder.editing" ng-click="deleteEdited()" title="Delete" aria-label="Delete">
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#fff" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
         </div>
       </div>
       <!-- only the checkpoint list scrolls: the buttons above and the name below stay put -->

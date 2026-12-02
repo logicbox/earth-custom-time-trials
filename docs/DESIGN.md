@@ -188,9 +188,8 @@ extension sorts the list (`routeStore.sortList`) and keeps the order while
 the game runs (Nearest again on a new start). Each route shows its type,
 its name, its length and checkpoint count ("14.6km · 3 checkpoints", or
 "9.1km · 4 sectors" for a circuit; "–" without `estimatedDistance`) and how
-far away its start is. Clicking it opens its page (section 4.3). (Deleting
-a route isn't in the app for now; its confirmation dialog is kept for when
-it comes back.)
+far away its start is. Clicking it opens its page (section 4.3). A route is
+deleted from Edit Route (section 4.2).
 
 In-world: the next checkpoint drawn as a race marker, plus a darker one
 for the checkpoint after it (section 6.5).
@@ -280,7 +279,11 @@ for the checkpoint after it (section 6.5).
      saved kind, or with no checkpoints yet, it changes at once.
 
 **Import and Export.** Create Route has an **Import** pill top right, Edit
-Route an **Export** pill.
+Route an **Export** pill, and beside it a round red **Delete** button (a
+white X, no text):
+it asks first ("Delete *name*?": its best times, splits, run history and
+route map go too, which can't be undone), then deletes the route's file and
+its times, drops the edit and shows the route list.
 - **Import Route**: paste a route's JSON, or pick a file from the import
   folder (section 5.3) to fill the box, then **Import**. The app parses the
   JSON ("Not valid JSON: …") and the extension checks the route strictly
@@ -1243,7 +1246,7 @@ changes are added to the changelog's Unreleased section as they're made.
 - route creation in the app's panel with **Add from car** and **Add from GPS**, removing checkpoints,
   and **Save** with **Circuit** (per-checkpoint width is stored but
   not adjustable in the UI for now)
-- route list sorted by its sort menu (nearest first by default), with Drive, Edit and Delete
+- route list sorted by its sort menu (nearest first by default), with Drive and Edit; Delete on Edit Route
 - **Navigate to start** and **Teleport to start**
 - running sprints, and hot lapping circuits until **Stop**: start checkpoint
   and **Start** button, countdown, checkpoints drawn, checkpoint detection,

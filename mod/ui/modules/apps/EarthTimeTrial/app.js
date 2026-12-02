@@ -237,6 +237,12 @@ angular.module('beamng.apps')
           ok: function () { call('deleteRoute', r.id) }
         })
       }
+      // Delete on Edit Route: the route being edited, by the name it's saved as
+      scope.deleteEdited = function () {
+        var rec = scope.s.recorder
+        if (!rec || !rec.editingId) return
+        scope.askDelete({ id: rec.editingId, name: (rec.saved && rec.saved.name) || 'this route' })
+      }
       // a checkpoint's name in the list: warp there?
       scope.askWarp = function (i) {
         var g = scope.s.recorder && scope.s.recorder.checkpoints[i]

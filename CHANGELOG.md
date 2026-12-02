@@ -12,6 +12,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 - **Use Arrows** setting (experimental): the which-way sign in a run, for gates too.
 - **Reset Car Position at Start** setting: on by default; turn off to start where you stopped.
 - **Hide Sector Times when Hot Lapping** setting: on by default; a circuit's times show laps only.
+- **Delete**: delete a route from Edit Route.
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.

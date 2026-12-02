@@ -258,6 +258,7 @@ local function buildState()
     local gps = geo.gps()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
+                   editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
@@ -993,10 +994,23 @@ function M.renameRoute(id, name)
   pushRoutes()
 end
 
+-- Delete a route: its file (and its map with it) and its times. From Edit
+-- Route (its Delete): the edit is dropped and the route list shown.
 function M.deleteRoute(id)
   if not guard() then return end
-  if st.route and st.route.id == id then M.closeRoute() end
+  local ed = st.mode == 'recording' and st.recorder and st.recorder.editing
+  if ed and ed.id == id then
+    st.recorder = nil
+    st.mode = 'idle'
+    st.message = nil
+    st.routesOpen = true
+  end
+  if st.route and st.route.id == id then
+    dropRoute()
+    st.routesOpen = true   -- back to the list it was loaded from
+  end
   routeStore.deleteRoute(id)
+  pushState()
   pushRoutes()
 end
 
