@@ -874,9 +874,12 @@ the rest red, all labelled, and a checkpoint being moved from the car shows
 where it would go as a marker of its own (red, the start's green). Every
 checkpoint, whatever its type and the **Use Arrows** setting, has an arrow
 lying flat inside it, pointing straight at the checkpoint after it in the
-route (a circuit's last back to the start; a sprint's last, the finish,
-none), whatever the car's doing (`renderer.drawPointer`): the same arrow as
-the which-way sign below, at the same height, its axis level.
+route (a circuit's last back to the start), whatever the car's doing
+(`renderer.drawPointer`): the same arrow as the which-way sign below, at
+the same height, its axis level. A sprint's finish points the way it faces,
+as a gate does: a gate's heading, else its own saved heading (the car's,
+placed from the car), or with none (placed from the GPS) along the line from
+the checkpoint before.
 
 **Debug cylinders.** With the **Use Debug Cylinders (Simple Only)** setting (section 7), a
 Simple route's checkpoints are drawn with the GE `debugDrawer` as

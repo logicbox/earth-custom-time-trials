@@ -14,7 +14,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.
-- **Arrows**: off by default in a run; while making a route they point at the next checkpoint.
+- **Arrows**: off by default in a run; while making a route they point at the next checkpoint, and the finish's the way it faces.
 
 ### Fixed
 - **Checkpoints**: count when passed in the air, up to 100 m above.

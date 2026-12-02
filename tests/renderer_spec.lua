@@ -253,7 +253,7 @@ describe('making a route', function()
     local drawPointer = renderer.drawPointer
     renderer.drawPointer = function(frame, to)
       local dx, dy = to.x - frame.pos.x, to.y - frame.pos.y
-      ways[#ways + 1] = (dy > 1 and 'N' or dy < -1 and 'S' or '') .. (dx > 1 and 'E' or dx < -1 and 'W' or '')
+      ways[#ways + 1] = (dy > 0.5 and 'N' or dy < -0.5 and 'S' or '') .. (dx > 0.5 and 'E' or dx < -0.5 and 'W' or '')
       drawPointer(frame, to, p(0, -50))
     end
     fakeDrawer()
@@ -296,6 +296,14 @@ describe('making a route', function()
     assert.near(1, draft.a.x, 1e-9)
     assert.near(renderer.NEAR_MIN_ALPHA, placed.colour.a, 1e-9)   -- faded right up close
     assert.truthy(draft.colour.a > placed.colour.a)                -- the draft isn't
+  end)
+
+  it('points a sprint\'s finish the way it faces, given its direction', function()
+    local finish = frames[3]
+    finish.dir = { x = 0, y = -1 }   -- facing south
+    local ways = pointersFor(false)
+    finish.dir = nil
+    assert.equal('N E S', ways)
   end)
 
   it('points a circuit\'s last checkpoint back to the start', function()

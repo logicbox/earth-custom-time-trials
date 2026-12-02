@@ -1443,29 +1443,34 @@ local function rampOn()
   return st.route and st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish')
 end
 
--- The finish's frame and the way the route arrives at it, as a gate faces:
--- a gate's heading; a simple finish's own saved heading (the car's, placed
--- from the car); or, with none (0: placed from the GPS), from the checkpoint
--- before. nil, nil without them.
+-- The way the route arrives at a checkpoint (cp, its game frame, and the
+-- frame of the checkpoint before), as a gate faces: a gate's heading; else
+-- the checkpoint's own saved heading (the car's, placed from the car); or,
+-- with none (0: placed from the GPS), from the checkpoint before. nil
+-- without any.
+local function arrivalDir(cp, frame, before)
+  if frame.gate then return frame.gate end
+  local h = routeStore.normalHeading(cp.heading)
+  if h and h ~= 0 then
+    local d = geo.headingToGame(cp.lat, cp.lon, cp.alt or 0, h)
+    if d then return { x = d.x, y = d.y } end
+  end
+  if before then
+    local dx, dy = frame.pos.x - before.pos.x, frame.pos.y - before.pos.y
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l > 1e-6 then return { x = dx / l, y = dy / l } end
+  end
+end
+
+-- The finish's frame and the way the route arrives at it (arrivalDir).
+-- nil, nil without them.
 local function finishAndDir()
   local s = st.session
   local n = #st.route.checkpoints
   if n < 2 then return nil end
-  local finish, before = s:checkpointFrame(n), s:checkpointFrame(n - 1)
+  local finish = s:checkpointFrame(n)
   if not finish then return nil end
-  local dir = finish.gate
-  local c = st.route.checkpoints[n]
-  local h = routeStore.normalHeading(c.heading)
-  if not dir and h and h ~= 0 then
-    local d = geo.headingToGame(c.lat, c.lon, c.alt or 0, h)
-    if d then dir = { x = d.x, y = d.y } end
-  end
-  if not dir and before then
-    local dx, dy = finish.pos.x - before.pos.x, finish.pos.y - before.pos.y
-    local l = math.sqrt(dx * dx + dy * dy)
-    if l > 1e-6 then dir = { x = dx / l, y = dy / l } end
-  end
-  return finish, dir
+  return finish, arrivalDir(st.route.checkpoints[n], finish, s:checkpointFrame(n - 1))
 end
 
 -- Spawned as the car nears the finish in a run, facing the way the route
@@ -1673,6 +1678,12 @@ update = function(dtReal, dtSim, _dtRaw)
           if gates then f.gate = gateDir(g.lat, g.lon, g.alt, headings[i]) end
           frames[#frames + 1] = f
         end
+      end
+      -- a sprint's finish: its arrow points the way it faces (arrivalDir)
+      local cps, last = st.recorder.checkpoints, frames[#frames]
+      local circuit = st.recorder.form and st.recorder.form.circuit
+      if not circuit and #frames >= 2 and #frames == #cps then
+        last.dir = arrivalDir(cps[#cps], last, frames[#frames - 1])
       end
       local carPos = carState(veh)
       local okDir, dir = pcall(function() return veh:getDirectionVector() end)

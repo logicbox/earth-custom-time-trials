@@ -353,8 +353,9 @@ end
 
 -- Checkpoints placed so far while making a route. frames: list of game-space frames.
 -- Each has an arrow pointing straight at the checkpoint after it (a
--- circuit's last: back to the start; a sprint's last, the finish, has none),
--- whatever the useArrows setting. carDir: the car's forward direction;
+-- circuit's last: back to the start; a sprint's last, the finish, the way it
+-- faces, its frame's dir {x, y}, if it has one), whatever the useArrows
+-- setting. carDir: the car's forward direction;
 -- circuit: the route is ticked as a circuit. preview: a frame (start: it's
 -- the start) for where a checkpoint being edited would move to, drawn as a
 -- temporary one, unlabelled (a column at full opacity however close).
@@ -381,8 +382,11 @@ function M.drawRecorder(frames, carPos, carDir, circuit, preview, debug)
       minimapMarks.add(f, ({ start = 'start', final = 'final' })[mode] or 'next')
     end
     local after = frames[i + 1] or (circuit and frames[1]) or nil
-    if after and after ~= f and carPos and checkpointDetector.horizontalDistance(f.pos, carPos) <= M.MAX_DRAW_DISTANCE then
-      M.drawPointer(f, after.pos, carPos)
+    -- (a sprint's finish: the way it faces, f.dir)
+    local to = (after and after ~= f) and after.pos
+      or (f.dir and { x = f.pos.x + f.dir.x, y = f.pos.y + f.dir.y }) or nil
+    if to and carPos and checkpointDetector.horizontalDistance(f.pos, carPos) <= M.MAX_DRAW_DISTANCE then
+      M.drawPointer(f, to, carPos)
     end
   end
 end
