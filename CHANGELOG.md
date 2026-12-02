@@ -7,19 +7,20 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Added
-- **Use Debug Cylinders (Simple Only)** setting: the old columns, under a new Checkpoints section.
-- **Use Arrows** setting (experimental): the which-way sign in a run, for gates too.
-- **Reset Car Position at Start** setting: on by default; turn off to start where you stopped.
-- **Hide Sector Times when Hot Lapping** setting: on by default; a circuit's times show laps only.
+- **Checkpoint settings**: Use Debug Cylinders (Simple Only), and Use Arrows (experimental).
+- **Reset Car Position at Start**: turn off to start where you stopped.
+- **Hide Sector Times when Hot Lapping**: a circuit's times show laps only.
 - **Delete**: delete a route from Edit Route.
 
 ### Changed
 - **Checkpoints**: Simple routes use the game's own cylinder markers.
-- **Arrows**: off by default in a run; while making a route they point at the next checkpoint, and the finish's the way it faces.
+- **Arrows**: off by default in a run; while making a route they point to the next checkpoint.
 
 ### Fixed
-- **Checkpoints**: count when passed in the air, up to 100 m above.
+- **Checkpoints**: count when passed in the air.
 
 ## [1.1.1] - 2026-12-01
 
