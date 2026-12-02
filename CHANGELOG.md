@@ -7,6 +7,9 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Added
+- **Default Checkpoint Width** setting: the width new checkpoints get.
+
 ### Fixed
 - **Minimised**: the app stays minimised next time the game loads.
 

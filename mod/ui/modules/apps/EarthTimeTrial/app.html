@@ -90,6 +90,12 @@
     .ett label.setting { display: block; margin-top: 6px; white-space: nowrap; }
     .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
     .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; white-space: normal; }
+    /* a number setting: no box, its name and field where a box's label starts */
+    .ett label.setting.num-setting { padding-left: 23px; }
+    .ett label.setting.num-setting .field { display: block; margin-top: 3px; color: #9aa; }
+    .ett label.setting.num-setting input.num { width: 48px; font-variant-numeric: tabular-nums; }
+    .ett label.setting.num-setting input.num.bad { border-color: #e0483f; }
+    .ett label.setting.num-setting .hint-inline { margin-left: 6px; color: #ff5a4f; font-size: 11px; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .where.time { font-variant-numeric: tabular-nums; }
     .ett .ett-foot .where.ahead { color: #4cd964; }
@@ -675,6 +681,11 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.useArrows"
                     ng-change="settingChanged('useArrows')"> Use Arrows <span class="exp">Experimental</span>
         <span class="hint">Which way to turn after the next checkpoint</span></label>
+      <!-- a number, not a box: its name and field lined up with the boxes' labels -->
+      <label class="setting num-setting"><span class="name">Default Checkpoint Width</span>
+        <span class="field"><input type="text" class="num" ng-model="settingsWidth.text" ng-change="settingWidthChanged()"
+               ng-class="{ bad: settingsWidth.bad }" aria-label="Default checkpoint width"> {{ heightUnit() }}
+          <span class="hint-inline" ng-if="settingsWidth.bad">{{ widthRange() }}</span></span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"

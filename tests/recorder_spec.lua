@@ -321,4 +321,15 @@ describe('making a circuit\'s checkpoint the start', function()
     assert.is_nil(r:makeStart(1)); assert.is_nil(r:makeStart(9))
     assert.equal(before, order(r))
   end)
+
+  it('gives new checkpoints the default width it was made with, keeping a route\'s own', function()
+    local w = recorder.DEFAULT_WIDTH + 4
+    local r = recorder.new({ defaultWidth = w })
+    assert.equal(w, r:addFromCar({ lat = 1, lon = 2, alt = 0 }).width)
+    local route = { name = 'x', type = 'sprint', checkpoints = { { lat = 1, lon = 2, alt = 0, width = 10 }, { lat = 1, lon = 3, alt = 0 } } }
+    local e = recorder.fromRoute(route, { defaultWidth = w })
+    assert.equal(10, e.checkpoints[1].width)
+    assert.equal(recorder.DEFAULT_WIDTH, e.checkpoints[2].width)   -- (none saved: the app's default)
+    assert.equal(w, e:addFromCar({ lat = 1, lon = 4, alt = 0 }).width)
+  end)
 end)

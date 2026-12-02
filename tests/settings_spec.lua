@@ -82,4 +82,16 @@ describe('settings', function()
     assert.falsy(settings.devGet('devRampWhenEditing', false))
     assert.falsy(settings.devGet('showLabels', true))   -- not a dev setting
   end)
+
+  it('keeps the default checkpoint width within its range', function()
+    local r = settings.RANGES.checkpointWidth
+    local _, b = memory({ checkpointWidth = r[2] + 1 })
+    settings.setBackend(b)
+    assert.equal(settings.DEFAULTS.checkpointWidth, settings.get('checkpointWidth'))   -- out of range: the default
+    assert.is_true(settings.valid('checkpointWidth', r[1]))
+    assert.is_false(settings.valid('checkpointWidth', r[1] - 0.1))
+    assert.is_false(settings.set('checkpointWidth', r[2] + 1))
+    assert.is_true(settings.set('checkpointWidth', r[2]))
+    assert.equal(r[2], settings.get('checkpointWidth'))
+  end)
 end)

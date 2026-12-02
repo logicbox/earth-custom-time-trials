@@ -7,7 +7,7 @@ local geo = require('earthTimeTrial/geo')
 local M = {}
 
 M.DEFAULT_WIDTH = checkpointDetector.DEFAULT_WIDTH  -- cylinder diameter, m
-M.MIN_WIDTH, M.MAX_WIDTH = 3, 60
+M.MIN_WIDTH, M.MAX_WIDTH = checkpointDetector.MIN_WIDTH, checkpointDetector.MAX_WIDTH
 M.CIRCUIT_MIN = 3   -- checkpoints, the start included, before a route can be a circuit
 
 local Recorder = {}
@@ -29,7 +29,7 @@ function M.fromRoute(route, opts)
   local r = M.new(opts)
   for i, c in ipairs(route.checkpoints or {}) do
     r.checkpoints[i] = { lat = c.lat, lon = c.lon, alt = c.alt, heading = c.heading or 0,
-                         width = c.width or r.defaultWidth, needsAlt = c.needsAlt or nil,
+                         width = c.width or M.DEFAULT_WIDTH, needsAlt = c.needsAlt or nil,
                          fromGps = c.needsAlt or nil }
   end
   r.form = { name = route.name or '', circuit = route.type == 'circuit', cpType = route.cpType or 1 }

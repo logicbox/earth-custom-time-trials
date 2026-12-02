@@ -252,7 +252,7 @@ local function buildState()
   -- the settings dialog (route list only): the unsaved values are kept here,
   -- not only in the app, which the game can recreate (menus, the map)
   if st.settingsDraft and st.mode == 'idle' then
-    s.settings = { open = true, draft = st.settingsDraft, saved = settings.all() }
+    s.settings = { open = true, draft = st.settingsDraft, saved = settings.all(), ranges = settings.RANGES }
   end
   if st.mode == 'recording' and st.recorder then
     local gps = geo.gps()
@@ -558,7 +558,7 @@ function M.newRoute()
   st.settingsDraft = nil
   st.routesOpen = false
   st.session, st.route = nil, nil
-  st.recorder = recorderMod.new()
+  st.recorder = recorderMod.new({ defaultWidth = settings.get('checkpointWidth') })
   -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
   st.recorder.form = { name = '', circuit = false, cpType = routeStore.DEFAULT_CP_TYPE }
@@ -616,7 +616,7 @@ function M.editRoute(id)
   end
   st.settingsDraft = nil
   st.routesOpen = false
-  st.recorder = recorderMod.fromRoute(route)
+  st.recorder = recorderMod.fromRoute(route, { defaultWidth = settings.get('checkpointWidth') })
   local trace = routeStore.routeTrace(route)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
                           original = route, traceLength = trace and trace.length }

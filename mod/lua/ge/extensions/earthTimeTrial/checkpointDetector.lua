@@ -22,6 +22,7 @@ local M = {}
 
 -- Diameter, m: a little over two 12 ft US lanes.
 M.DEFAULT_WIDTH = 8
+M.MIN_WIDTH, M.MAX_WIDTH = 3, 60   -- the widths a checkpoint can be given
 -- m of the car that must be inside a checkpoint for it to count. The game's
 -- bounding box is a little bigger than the car itself, so this is generous
 -- enough that the car visibly clips the checkpoint.

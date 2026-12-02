@@ -71,6 +71,7 @@ angular.module('beamng.apps')
             scope.settingsSynced = false
           } else if (!scope.settingsSynced) {
             scope.settingsForm = angular.copy(scope.s.settings.draft || {})
+            scope.settingsWidth = { text: widthText(scope.settingsForm.checkpointWidth), bad: false }
             scope.settingsSynced = true
           }
         })
@@ -779,6 +780,34 @@ angular.module('beamng.apps')
         call('openSettings')
       }
       scope.settingChanged = function (key) { call('setSettingDraft', key, scope.settingsForm[key]) }
+      // Default Checkpoint Width: typed in the player's units (m or ft), kept in m
+      // its range in m, from the extension (settings.RANGES)
+      function widthRange () {
+        var r = scope.s.settings && scope.s.settings.ranges && scope.s.settings.ranges.checkpointWidth
+        return r || [1, 1000]
+      }
+      scope.settingsWidth = { text: '', bad: false }
+      function widthText (m) {
+        if (typeof m !== 'number') return ''
+        return String(Math.round((imperial() ? m / FT : m) * 10) / 10)
+      }
+      scope.widthRange = function () {
+        var r = widthRange()
+        return imperial() ? Math.ceil(r[0] / FT) + ' to ' + Math.floor(r[1] / FT) + ' ft'
+                          : r[0] + ' to ' + r[1] + ' m'
+      }
+      scope.settingWidthChanged = function () {
+        var t = (scope.settingsWidth.text || '').trim()
+        var v = t === '' ? NaN : Number(t)
+        if (!isNaN(v) && imperial()) v = v * FT
+        v = Math.round(v * 10) / 10
+        var r = widthRange()
+        var ok = !isNaN(v) && v >= r[0] && v <= r[1]
+        scope.settingsWidth.bad = !ok
+        if (!ok) return
+        scope.settingsForm.checkpointWidth = v
+        scope.settingChanged('checkpointWidth')
+      }
       scope.saveSettings = function () { call('saveSettings') }
       scope.closeSettings = function () { call('closeSettings') }
       scope.settingsDirty = function () {

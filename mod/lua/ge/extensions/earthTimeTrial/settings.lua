@@ -7,6 +7,8 @@
 -- through a small backend (BeamNG's jsonReadFile / jsonWriteFile by default)
 -- so tests can swap in an in-memory one. (A settings page will come later.)
 
+local checkpointDetector = require('earthTimeTrial/checkpointDetector')
+
 local M = {}
 
 M.PATH = 'settings/earthTimeTrial/settings.json'
@@ -19,6 +21,7 @@ M.DEFAULTS = {
   devRampWhenEditing = false,   -- the finish ramp (finishRamp.lua) on a sprint's finish while making a route
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
+  checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
   freeCameraAtFinish = true,    -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
@@ -72,8 +75,9 @@ local function load()
   if ok and type(data) == 'table' then
     for _, defaults in ipairs({ M.DEFAULTS, M.UI_DEFAULTS }) do
       for k, d in pairs(defaults) do
-        -- only keep a saved value of the default's type
-        if type(data[k]) == type(d) then cache[k] = data[k] end
+        -- only keep a saved value of the default's type (and in range)
+        local v, r = data[k], M.RANGES[k]
+        if type(v) == type(d) and (not r or (v >= r[1] and v <= r[2])) then cache[k] = v end
       end
     end
   end
@@ -100,16 +104,22 @@ function M.devGet(key, dev)
   return M.get(key)
 end
 
+-- Number settings' ranges: { min, max }.
+M.RANGES = { checkpointWidth = { checkpointDetector.MIN_WIDTH, checkpointDetector.MAX_WIDTH } }
+
 -- Is value a valid value for a known setting?
 function M.valid(key, value)
   local default = M.DEFAULTS[key]
-  return default ~= nil and type(value) == type(default)
+  if default == nil or type(value) ~= type(default) then return false end
+  local r = M.RANGES[key]
+  return not r or (value == value and value >= r[1] and value <= r[2])
 end
 
 -- Change a known setting (or kept UI state) and save. Returns ok.
 function M.set(key, value)
   local d = default(key)
   if d == nil or type(value) ~= type(d) then return false end
+  if M.DEFAULTS[key] ~= nil and not M.valid(key, value) then return false end
   load()[key] = value
   return pcall(io_().write, M.PATH, cache) and true or false
 end

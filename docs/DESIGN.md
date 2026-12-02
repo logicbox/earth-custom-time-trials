@@ -1161,6 +1161,13 @@ wrapping to fit:
   `useArrows`. The which-way sign in the next checkpoint during a run, for
   both types of checkpoint (section 6.5). While making a route the arrows
   always show, pointing at the next checkpoint.
+- Checkpoints, last: **Default Checkpoint Width**, a number field rather
+  than a box, its name and field lined up with the boxes' labels, in the
+  game's units (m or ft; 8 m): `checkpointWidth`, kept in m, 3 to 60 m
+  (`settings.RANGES`; out of range the field turns red with the range beside
+  it and isn't taken). Checkpoints added from then on (Add from car, Add
+  from GPS, on Create or Edit Route) get this width; ones already placed
+  keep theirs.
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)
