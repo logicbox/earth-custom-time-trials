@@ -7,6 +7,9 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Fixed
+- **Minimised**: the app stays minimised next time the game loads.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

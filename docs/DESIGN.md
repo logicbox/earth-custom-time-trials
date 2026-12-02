@@ -420,7 +420,8 @@ to the side of the screen the app is on. With the app on the left the row
 is reversed, so the collapse button is always on that side. Collapsing
 hides the panel, leaving only the nav bar at the app's screen-edge side,
 rounded all round with no tab lit; any of its buttons opens the panel
-again at that tab (Home included). Under it hangs a small black tab with
+again at that tab (Home included). It stays collapsed between play
+sessions (`collapsed` in the settings file). Under it hangs a small black tab with
 the app's mark (TT in white over an orange line), flush with the bar's
 screen-edge side (the bar square on that bottom corner); clicking it opens
 Home. It has no hover.
@@ -1118,7 +1119,8 @@ straight line (`trace.fromCheckpoints`).
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
 fall back to the defaults). The same file keeps what the app was last left
 showing, so it lasts between play sessions: `timesOpen` (the timing list
-opened with its button) and `mapOpen` (the compass tab's map), both false
+opened with its button), `mapOpen` (the compass tab's map) and `collapsed`
+(the app minimised to its nav bar), all false
 at first. Those aren't settings and aren't in the dialog
 (`settings.UI_DEFAULTS`). The gear button in the app's nav bar opens a
 settings dialog in the app's panel, like the one for making a route:

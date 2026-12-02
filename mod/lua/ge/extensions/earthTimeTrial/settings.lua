@@ -40,6 +40,7 @@ end
 M.UI_DEFAULTS = {
   timesOpen = false,   -- a loaded route's timing list opened (its fold button)
   mapOpen = false,     -- the compass tab's course map opened
+  collapsed = false,   -- the app minimised to its nav bar (Home's collapse button)
 }
 
 local function default(key)

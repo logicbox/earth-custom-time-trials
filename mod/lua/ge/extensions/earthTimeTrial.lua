@@ -436,7 +436,10 @@ end
 function M.toggleTab(tab)
   if not guard() then return end
   -- collapsed: any tab opens the panel again, at that tab (home included)
-  st.collapsed = false
+  if st.collapsed then
+    st.collapsed = false
+    settings.set('collapsed', false)
+  end
   -- Home from the help page: back to Home
   if tab == 'home' and st.helpOpen then
     st.helpOpen = false
@@ -500,6 +503,7 @@ end
 function M.collapse()
   if st.mode ~= 'idle' or currentTab() ~= 'home' then return end
   st.collapsed = true
+  settings.set('collapsed', true)   -- (kept between play sessions)
   pushState()
 end
 
@@ -1654,6 +1658,7 @@ function M.onExtensionLoaded()
   -- the times and the map as they were left last play session
   st.runExpanded = settings.get('timesOpen')
   st.mapOpen = settings.get('mapOpen')
+  st.collapsed = settings.get('collapsed')   -- minimised, if it was left so
   -- no user folder yet (the first run, or it was deleted): the default routes
   local okD, errD = pcall(importDefaults)
   if not okD then logm('W', 'Importing the default routes failed: ' .. tostring(errD)) end
