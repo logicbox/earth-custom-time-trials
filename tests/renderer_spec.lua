@@ -354,7 +354,7 @@ describe('drawing gates', function()
     assert.is_true(#d.prisms >= #renderer.flagLayout())   -- the finish's flag stays
   end)
 
-  it('marks the gate to go for on the minimap with an edge arrow, the one after paler', function()
+  it('marks the gate to go for on the minimap with an edge arrow, the one after grey without one', function()
     local mm = require('earthTimeTrial/minimapMarks')
     local s, fake = running()
     s:start()
@@ -365,7 +365,8 @@ describe('drawing gates', function()
     assert.equal(2, #items)
     assert.is_true(items[1].pointer); assert.falsy(items[1].faint); assert.truthy(items[1].a)   -- a line
     assert.equal(mm.COLOURS.next, items[1].colour)
-    assert.falsy(items[2].pointer); assert.is_true(items[2].faint)
+    assert.falsy(items[2].pointer); assert.falsy(items[2].faint)
+    assert.equal(mm.COLOURS.after, items[2].colour)
   end)
 
   it('in a run: the gate to go for red, the one after it dark, no which-way sign by default', function()

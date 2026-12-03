@@ -13,6 +13,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ### Fixed
 - **Minimised**: the app stays minimised next time the game loads.
+- **Minimap**: the checkpoint after next shows clearly, in grey.
 
 ## [1.2.0] - 2026-12-02
 
