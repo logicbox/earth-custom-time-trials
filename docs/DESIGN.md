@@ -108,7 +108,9 @@ route list items, the route map and the forms.
 320 px panel and a 36 px nav bar. Every panel is at least 139 px tall (a
 folded running route), grows with what it shows up to 600 px or the app's
 box, and beyond that its middle scrolls while the footer stays put. With a
-dialog open the panel is at least 350 px tall. Dialogs are 260 px wide.
+dialog open the panel is at least 350 px tall. Dialogs are 260 px wide,
+set off by an even dark glow; while one is open what's behind it, the
+panel and the nav bar, is dimmed (the nav bar can't be pressed then).
 Panel titles are in italic Open Sans Extrabold after two slanted orange
 stripes.
 

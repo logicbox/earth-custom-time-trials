@@ -1,4 +1,4 @@
-<div class="ett" ng-class="['tab-' + tabSide, { collapsed: s.collapsed, 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
+<div class="ett" ng-class="['tab-' + tabSide, { collapsed: s.collapsed, 'has-modal': !!modal(), 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
   <style>
     /* The app is a panel with a tab bar beside it: on the side facing the
        middle of the screen (left when the app is on the right, right when it's
@@ -358,11 +358,17 @@
     /* A dialog over the panel (editing a checkpoint, and later confirmations):
        a heavy backdrop over the whole panel, the box as small as it can be in
        its middle. Generic: a title, a body by kind, an OK and a Cancel. */
+    /* a dialog: what's behind it dimmed (the panel's own contents, a
+       checkpoint list breaking out of it included, and the nav bar, which
+       can't be pressed meanwhile); the shade layer itself clear, but still
+       there to catch clicks; the dialog set off by an even dark glow */
     .ett .ett-modal-back { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center;
-                           justify-content: center; padding: 10px; background: rgba(8, 9, 11, 0.82); }
+                           justify-content: center; padding: 10px; background: transparent; }
+    .ett .ett-panel.has-modal > .ett-mode, .ett.has-modal .ett-navcol { filter: brightness(0.35); }
+    .ett.has-modal .ett-navcol { pointer-events: none; }
     .ett .ett-modal { box-sizing: border-box; width: 260px; max-width: 100%; max-height: 100%; overflow: auto; padding: 10px 12px;
                       background: #22262d; border: 1px solid #455; border-radius: 6px;
-                      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }
+                      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 24px 8px rgba(0, 0, 0, 0.8); }
     .ett .ett-modal .ett-foot { margin-top: 8px; }
     .ett .ett-modal .coordrow { display: flex; align-items: center; gap: 4px; }
     .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
