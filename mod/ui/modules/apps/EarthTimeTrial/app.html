@@ -62,24 +62,24 @@
                       padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
-    /* overrides to allow the recoding panel to break out GPS list */
+    /* overrides to allow the recording panel to break out the checkpoint list */
     .ett .ett-panel.ett-panel-recording { 
       background: none; padding: 0; 
       overflow: visible;
     }
-    .ett .ett-panel.ett-panel-recording .ett-title { 
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-title { 
       padding: 8px 10px 0; 
       background: rgba(20, 22, 26, 0.85);
       border-radius: 4px 4px 0 0; 
     }
-    .ett .ett-panel.ett-panel-recording .ett-foot {
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-foot {
       padding-left: 10px; padding-right: 10px; padding-bottom: 8px;
       background: rgba(20, 22, 26, 0.85);
       border-radius: 0 0 4px 4px;
       height: auto;
       margin-top: 0;
     }
-    .ett .ett-panel.ett-panel-recording .ett-body {
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-body {
       padding-right: 0;
     }
     .ett .ett-panel.ett-panel-recording .ett-body.ett-col {
@@ -95,7 +95,11 @@
       margin-left: -36px;
       border-radius: 8px 0 0 8px;
       overflow: auto;
-      max-height: 284px;
+      flex: 0 1 auto; min-height: 0;
+      border-right: 4px solid transparent;   /* room right of the scrollbar */
+    }
+    .ett.tab-right .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
+      margin-left: 0; margin-right: -36px; border-radius: 0 8px 8px 0;
     }
     .ett .ett-mode { flex: 1; min-height: 123px; display: flex; flex-direction: column; }
     /* with a dialog open, room for the tallest (Import, Export's text) even
