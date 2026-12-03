@@ -7,6 +7,8 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-03
+
 ### Added
 - **Default Checkpoint Width** setting: the width new checkpoints get.
 - **Last Checkpoint distance**: while making a route, how far you are from the last checkpoint.
