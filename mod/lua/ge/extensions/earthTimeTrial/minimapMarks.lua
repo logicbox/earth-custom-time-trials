@@ -62,8 +62,10 @@ end
 -- What's marked this frame (tests).
 function M.items() return items end
 
--- Draw the marks: from the onDrawOnMinimap hook. utils and colourFn: the
--- minimap's helpers and the game's color(), or nil for the game's own.
+-- Draw the marks: from the onDrawOnMinimap hook, the last added first, so
+-- the first (the one to go for) is drawn over the rest, its edge arrow over
+-- the one after's. utils and colourFn: the minimap's helpers and the game's
+-- color(), or nil for the game's own.
 function M.draw(utils, colourFn)
   utils = utils or rawget(_G, 'ui_apps_minimap_utils')
   colourFn = colourFn or rawget(_G, 'color')
@@ -71,7 +73,8 @@ function M.draw(utils, colourFn)
   if not utils or not colourFn or not vec or #items == 0 then return end
   local ok, err = pcall(function()
     local outline = colourFn(M.OUTLINE[1], M.OUTLINE[2], M.OUTLINE[3], M.ALPHA)
-    for _, it in ipairs(items) do
+    for i = #items, 1, -1 do
+      local it = items[i]
       local c = it.colour
       local a = it.faint and M.FAINT_ALPHA or M.ALPHA
       local fill = colourFn(c[1], c[2], c[3], a)
