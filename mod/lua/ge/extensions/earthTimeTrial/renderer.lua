@@ -329,7 +329,7 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
         -- columns: the one to go for green, the one after faint white
         local style = (k == 1) and ((ci == 1 and session.state ~= 'running') and 'start' or 'next') or 'after'
         M.drawCheckpoint(frame, style, label, carPos, nil, isFinish)
-        minimapMarks.add(frame, k == 1 and 'column' or 'after', false, k == 1)
+        minimapMarks.add(frame, k == 1 and 'column' or 'after', false, true)
       else
         -- markers: the one to go for red (a sprint's finish blue, a circuit's
         -- line green), the one after it dark
@@ -339,9 +339,10 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
         else mode = (k == 1) and 'default' or 'next' end
         M.drawMarker(frame, 'cp' .. ci, mode, label, carPos)
         -- on the minimap: the one to go for in its colour, with an edge
-        -- arrow while off the map; the one after grey, as clear, no arrow
+        -- arrow while off the map; the one after grey, with its own arrow (it's
+        -- often off the map: without one it wouldn't show at all)
         local colour = ({ default = 'next', final = 'final', lap = 'start', start = 'start' })[mode] or 'after'
-        minimapMarks.add(frame, colour, false, k == 1)
+        minimapMarks.add(frame, colour, false, true)
       end
       if isFinish then
         -- a sprint's finish: a chequered flag in it

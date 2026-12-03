@@ -14,7 +14,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 ### Fixed
 - **Teleport to start**: the car is held still until you drive, so it can't roll away on a slope.
 - **Minimised**: the app stays minimised next time the game loads.
-- **Minimap**: the checkpoint after next shows clearly, in grey.
+- **Minimap**: the checkpoint after next shows in grey, with an edge arrow when off the map.
 
 ## [1.2.0] - 2026-12-02
 

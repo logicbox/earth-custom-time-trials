@@ -960,7 +960,7 @@ columns, a cylinder as a dot. In a run the one to go for is marked in its
 colour (a gate's red, blue for a sprint's finish, green for a circuit's
 line), with an arrow on the minimap's edge pointing at
 it while it's off the map; the one after is grey, as its marker, full size
-and as clear, with no arrow. On the route's page the start is marked with
+and as clear, with its own (grey) edge arrow, since it's often off the map. On the route's page the start is marked with
 its arrow and the rest paler (grey); while making a route every checkpoint is marked (markers in
 their colours; debug cylinders the start green and the rest blue), with no
 arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
