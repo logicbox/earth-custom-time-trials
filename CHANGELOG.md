@@ -7,6 +7,9 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Changed
+- **Create and Edit Route**: the checkpoint list has more room.
+
 ## [1.2.1] - 2026-12-03
 
 ### Added

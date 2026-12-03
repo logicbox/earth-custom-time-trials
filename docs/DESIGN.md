@@ -212,7 +212,11 @@ for the checkpoint after it (section 6.5).
    its altitude, an edit button, and a remove button (after a confirmation;
    later ones are renumbered; the start only once it's the only one). On a
    circuit the list ends with a faded **Lap** row back to the start. Only
-   the list scrolls; it shows a new checkpoint as it's added. Once a GPS
+   the list scrolls, in whatever height is left; it shows a new checkpoint
+   as it's added. For more room the list breaks out of the panel over the
+   tab bar's column (below its buttons), on whichever side the tab bar is,
+   in the panel's own see-through colour, with room right of its
+   scrollbar. Once a GPS
    checkpoint is added, a warning says GPS routes need a test drive for
    their terrain height.
 
