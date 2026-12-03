@@ -55,6 +55,8 @@ local st = {
   warpHeading = nil,
   gpsSetShown = nil,   -- making a route: whether the app was last told Add from GPS can be pressed
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
+  parkHold = false,    -- the car held still where Teleport to start set it down, until it's driven (holdInput)
+  holdBase = nil,      -- the car's controls when that hold began: { inputs..., gear }
   gpsSetByRun = false, -- the GPS points at a checkpoint because of the run (clear it after)
   settingsDraft = nil, -- the settings dialog is open: the values as the player has them (unsaved)
   message = nil,
@@ -1055,10 +1057,14 @@ local function vehicleById(id)
   return ok and veh or nil
 end
 
+-- The car is held still (the game's countdown freeze) for the countdown, and
+-- after Teleport to start until the player touches its controls (parkHold:
+-- on a steep road it could roll away).
 -- force: freeze again even if it already is (our placement's reset clears it)
 local function syncFreeze(force)
   local veh = playerVehicle()
-  local want = st.session and st.session.state == 'staged' and veh or nil
+  local rs = st.session and st.session.state
+  local want = (rs == 'staged' or (rs == 'approach' and st.parkHold)) and veh or nil
   local id = want and want:getID() or nil
   if st.frozenVehId and st.frozenVehId ~= id then
     local old = vehicleById(st.frozenVehId)
@@ -1069,6 +1075,43 @@ local function syncFreeze(force)
     setFreeze(want, true)
     st.frozenVehId = id
   end
+end
+
+-- The hold after Teleport to start ends once the player does anything with
+-- the car: throttle, brake, steering, clutch, handbrake or a gear change. The
+-- car reports its controls every HOLD_POLL s while held (holdInput), as
+-- changes from when the hold began.
+local HOLD_POLL = 0.1
+local HOLD_TOUCH = 0.05   -- how far a control must move to count
+local HOLD_REPORT = [[local e = electrics.values
+obj:queueGameEngineLua(string.format('extensions.earthTimeTrial.holdInput(%f, %f, %f, %f, %f, %d)',
+  e.throttle_input or 0, e.brake_input or 0, e.steering_input or 0, e.clutch_input or 0,
+  e.parkingbrake_input or 0, e.gearIndex or 0))]]
+
+local function endHold()
+  st.parkHold, st.holdBase, st.holdPollLeft = false, nil, nil
+end
+
+function M.holdInput(throttle, brake, steering, clutch, handbrake, gear)
+  if not st.parkHold then return end
+  local now = { throttle, brake, steering, clutch, handbrake, gear }
+  if not st.holdBase then st.holdBase = now return end
+  for i, v in ipairs(now) do
+    local b = st.holdBase[i]
+    if (i == #now and v ~= b) or (i < #now and math.abs((v or 0) - (b or 0)) > HOLD_TOUCH) then
+      endHold()
+      syncFreeze()
+      return
+    end
+  end
+end
+
+local function pollHold(veh, dt)
+  if not st.parkHold or not st.frozenVehId or not veh then return end
+  st.holdPollLeft = (st.holdPollLeft or 0) - dt
+  if st.holdPollLeft > 0 then return end
+  st.holdPollLeft = HOLD_POLL
+  pcall(function() veh:queueLuaCommand(HOLD_REPORT) end)
 end
 
 -- s (real time) to treat a vehicle reset as the one our own placement causes
@@ -1136,6 +1179,10 @@ local function turnToStart()
     st.message = nil
     return
   end
+  -- held there until it's driven (a steep road), from the reset the
+  -- placement causes (its freeze is set again then)
+  endHold()
+  st.parkHold = true
   -- behind the start line, along its heading; without the line or the car's
   -- footprint, just turn where it stands
   if not placeAtStart() then
@@ -1306,6 +1353,7 @@ function dropRoute()
   st.session, st.route, st.lastResult = nil, nil, nil
   st.trace = nil
   st.records = nil
+  endHold()
   syncFreeze()
   st.pendingTeleport = false
   if st.mode == 'run' then st.mode = 'idle' end
@@ -1588,16 +1636,19 @@ local function handleEvents()
       -- long as a checkpoint's delta would; the next checkpoint's replaces it
       if e.penalty and e.penalty > 0 then st.deltaFlash = { penalty = e.penalty, left = DELTA_SHOW } end
     elseif e.event == 'cancelled' then
+      endHold()
       notify(CANCEL_TEXT[e.reason] or 'Run cancelled', 3)
       finishRamp.clear()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'restart' then
+      endHold()
       restoreCamera()
       finishRamp.clear()
       clearRunGps()
       st.trace = nil
     elseif e.event == 'staged' then
+      endHold()   -- (Start: the countdown's own hold from here)
       -- a new run starts as the player last left the times (opened or folded
       -- with the button, kept between play sessions), not as the finish left them
       st.runExpanded = settings.get('timesOpen')
@@ -1798,6 +1849,7 @@ update = function(dtReal, dtSim, _dtRaw)
   if st.trace and st.session.state == 'running' then st.trace:add(tracePose()) end
   handleEvents()
   syncFreeze()
+  pollHold(veh, dtReal)
 
   if geo.ready() then
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
@@ -1882,8 +1934,10 @@ function M.onVehicleResetted(vehId)
     -- cancel the countdown it comes with)
     if st.ownResetLeft then
       st.ownResetLeft = nil
+      st.holdBase = nil   -- (the controls as the reset leaves them: the hold's start)
       syncFreeze(true)   -- the reset undid the freeze
     else
+      endHold()   -- (the player's own reset: they're driving)
       st.session:onReset()   -- allowed during a run; cancels during the countdown
     end
     handleEvents()
@@ -1915,6 +1969,7 @@ function M.onExtensionUnloaded()
 end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)
+  endHold()
   if st.session then
     st.session:cancel('vehicle')
     handleEvents()

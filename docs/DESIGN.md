@@ -1040,6 +1040,16 @@ cars) lets the car go (`setFreeze(0)`), and so does unloading the mod. Our
 placement's reset clears the freeze, so it's applied again when that reset
 comes in.
 
+After **Teleport to start** (and Restart after a sprint), the car is held
+the same way where it's set down, so it can't roll away on a steep road,
+until the player does anything with it: throttle, brake, steering, clutch,
+handbrake (any of them moving more than 0.05 from where they were when the
+hold began, `HOLD_TOUCH`) or a gear change. While held, the car reports its
+controls every 0.1 s (`electrics.values`' `throttle_input`, `brake_input`,
+`steering_input`, `clutch_input`, `parkingbrake_input` and `gearIndex`).
+Pressing **Start** hands over to the countdown's hold; a cancel, a restart,
+the player's own reset, switching cars or closing the route ends it too.
+
 `safeTeleport` resets the car, which fires the game's reset hook. The reset
 that follows our own placement (within 1 s) isn't treated as the player's:
 it would cancel the countdown that pressing Start begins.

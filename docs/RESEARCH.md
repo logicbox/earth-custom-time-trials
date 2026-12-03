@@ -175,6 +175,13 @@ us, beyond the table in DESIGN.md section 3.1:
   **[guess]** a vehicle reset clears it, so it's set again after our own
   placement's reset. Not yet checked in game.
 
+- **[source]** A vehicle's controls are in its `electrics.values` as
+  `<control>_input` (`vehicle/input.lua` writes each input there):
+  `throttle_input`, `brake_input`, `steering_input`, `clutch_input`,
+  `parkingbrake_input`; the gear as `gearIndex`. The GE side reads them by
+  queueing vehicle Lua that calls back with `obj:queueGameEngineLua`.
+  `controller.setFreeze(1)` holds the car still and inputs still register.
+
 ### The camera
 
 - **[source]** The game's `commands` module (`ge/server/commands.lua`) is
