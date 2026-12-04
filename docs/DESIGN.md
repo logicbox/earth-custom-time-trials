@@ -230,7 +230,7 @@ for the checkpoint after it (section 6.5).
 
    A checkpoint's position (its coordinates) opens a dialog to **Warp** the
    car there (BeamNG.Earth's teleport, then turned to its heading). Clicking
-   anywhere else on its row (an orange pencil tab shows on hover) opens a
+   anywhere else on its row (an orange tab shows on hover) opens a
    dialog with its position (typed, or from the car or the GPS) and
    an **Advanced** section with its **Altitude** (empty: measured when the
    car comes near), **Heading** and **Width** (3 to 60 m). A value that
