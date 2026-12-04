@@ -254,12 +254,14 @@ for the checkpoint after it (section 6.5).
    gates the edit opens instead over the whole of the list's room and the
    Save / Cancel footer, at least 200 px tall (the room grows to make it so),
    in solid black with the list's rounded corners, the rest of the app dimmed
-   as round a dialog: the checkpoint's name and its warp link, an eye (in
+   as round a dialog: the checkpoint's name and its warp link, a car and how
+   far the car is from the checkpoint in grey, an eye (in
    the link blue, crossed out until used) that looks at it with the mod's
    own camera, locked on the checkpoint (starting 10 m above it and 15 m
    back towards the car; the mouse and turn keys circle it, W/S and the
    zoom move closer or further; the free camera, aimed once, if the game
-   hasn't loaded that camera); pressed again, or
+   hasn't loaded that camera; disabled with the checkpoint further from the
+   car than checkpoints are drawn, 2 km); pressed again, or
    the edit closing, it goes back to the camera the player had (its mode,
    or the free camera where it was), then **Update** and **Cancel** (its fields still to come).
 

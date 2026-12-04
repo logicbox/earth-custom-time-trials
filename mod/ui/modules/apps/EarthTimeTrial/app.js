@@ -246,7 +246,13 @@ angular.module('beamng.apps')
         return (e && (scope.form.cpType || 1) === 2) ? e : null
       }
       scope.applyGateEdit = function () { call('applyEdit') }
-      scope.lookAt = function (i) { call('lookAtCheckpoint', i) }   // (i from 1, as the edit's index)
+      scope.lookAt = function (i) { if (!scope.lookFar()) call('lookAtCheckpoint', i) }   // (i from 1, as the edit's index)
+      // the checkpoint's further from the car than checkpoints are drawn: nothing
+      // to look at (the eye disabled; back to the camera still works)
+      scope.lookFar = function () {
+        var r = scope.s.recorder
+        return !!(r && !r.looking && r.editDistance != null && r.editDistance > r.drawDistance)
+      }
       scope.cancelGateEdit = function () { call('cancelEdit') }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit

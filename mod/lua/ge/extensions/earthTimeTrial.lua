@@ -250,6 +250,16 @@ local function lastCheckpointDistance()
   return math.floor(geo.distance(pose.lat, pose.lon, last.lat, last.lon) + 0.5)
 end
 
+-- A checkpoint's edit: how far the car is from it, along the ground, to the
+-- metre (a gate's edit shows it). nil without an edit or a car.
+local function editDistance()
+  local e = st.recorder and st.recorder.edit
+  local pt = e and e.point
+  local pose = pt and pt.lat and geo.pose()
+  if not pose or not pose.lat or pose.camera then return nil end
+  return math.floor(geo.distance(pose.lat, pose.lon, pt.lat, pt.lon) + 0.5)
+end
+
 -- While making a route: the leg of it the car is on (between checkpoints i
 -- and i + 1; recorder insertionLeg), where the list offers to insert a
 -- checkpoint at the car. nil off the route, without a car, or in the free camera.
@@ -285,7 +295,9 @@ local function buildState()
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
-                   looking = st.lookCamera and true or nil,   -- a gate's edit: its eye's free camera on
+                   looking = st.lookCamera and true or nil,   -- a gate's edit: its eye's camera on
+                   editDistance = editDistance(),   -- m from the car to the checkpoint being edited
+                   drawDistance = renderer.MAX_DRAW_DISTANCE,   -- (further: the eye is disabled)
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
@@ -301,6 +313,7 @@ local function buildState()
                    edit = st.recorder.edit }
     st.gpsSetShown = gpsKey()
     st.insertLegShown = s.recorder.insertAfter
+    st.editDistShown = s.recorder.editDistance
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
@@ -1393,7 +1406,9 @@ end
 -- game hasn't loaded that camera, the free camera, set to the same view.
 -- Pressed again (or the edit closing), back to the camera the player had: its
 -- mode by name (orbit, driver, ...), or, if it was the free camera, where
--- that was. (A checkpoint far from the car may not be streamed in yet.)
+-- that was. Not past the checkpoints' draw distance (renderer
+-- MAX_DRAW_DISTANCE; the app disables the eye then). (A checkpoint far from
+-- the car may not be streamed in yet.)
 -- st.lookCamera: { cam, prev, pos, rot } while looking (cam: the one used).
 local LOOK_HEIGHT, LOOK_BACK = 10, 15
 local LOOK_CAM = 'earthTimeTrialLook'
@@ -1421,6 +1436,7 @@ function M.lookAtCheckpoint(i)
   if g.needsAlt or not g.alt then p.z = car.z end   -- (no height yet: about the car's)
   local dx, dy = car.x - p.x, car.y - p.y
   local d = math.sqrt(dx * dx + dy * dy)
+  if d > renderer.MAX_DRAW_DISTANCE then return end   -- (not drawn that far: nothing to see)
   local back = d > 1 and { x = dx / d, y = dy / d } or { x = 0, y = -1 }
   local target = vec3(p.x, p.y, p.z)
   local look = { prev = activeCamName() }
@@ -1971,12 +1987,14 @@ update = function(dtReal, dtSim, _dtRaw)
       local set = gpsKey()
       local dist = lastCheckpointDistance()
       local leg = insertionLeg()
+      local editDist = editDistance()
       -- the eye's camera left by the player (the camera key): not looking now
       if st.lookCamera and rawget(_G, 'core_camera') and not stillLooking(st.lookCamera) then
         st.lookCamera = nil
         pushState()
       end
-      if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown then
+      if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown
+          or editDist ~= st.editDistShown then
         st.gpsSetShown = set
         st.lastCpDistance = dist
         st.insertLegShown = leg
