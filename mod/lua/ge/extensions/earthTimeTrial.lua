@@ -1942,7 +1942,8 @@ update = function(dtReal, dtSim, _dtRaw)
       -- the eye's free camera left by the player (the camera key): not looking now
       if st.lookCamera then
         local c = gameCommands()
-        local ok, free = c and pcall(c.isFreeCamera)
+        local ok, free = false, nil
+        if c then ok, free = pcall(c.isFreeCamera) end   -- (not `c and pcall(...)`: that keeps only pcall's first value)
         if ok and not free then
           st.lookCamera = nil
           pushState()
