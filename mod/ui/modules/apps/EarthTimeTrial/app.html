@@ -271,14 +271,30 @@
       margin: 2px 0;
     }
     .ett ul.cps li:first-child { border-radius: 8px 8px 0 0}
-    .ett ul.cps li { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
+    .ett ul.cps li { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
                      border: none; background: rgba(255, 255, 255, 0.09);
                      font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .ett ul.cps li:last-child { border-radius: 0 0 8px 8px; }
     .ett ul.cps .name { flex: none; width: 42px; }
     .ett ul.cps .leg { flex: none; width: 48px; color: #9aa; text-align: right; }
     .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .ett ul.cps button.edit { flex: none; margin: 0 0 0 auto; padding: 2px 3px; }
+    /* a checkpoint's row opens its edit dialog: lighter and square-cornered on
+       hover, with an orange tab holding the pencil, the row's height, in the
+       list's padding just outside the row on the panel's outer side (the right
+       with the app on the screen's left); placed absolutely, so the row's
+       padding and size don't change */
+    .ett ul.cps li.editable { cursor: pointer; }
+    .ett ul.cps li.editable:hover { background: rgba(255, 255, 255, 0.16); border-radius: 0; }
+    .ett ul.cps .edit { position: absolute; top: 0; bottom: 0; right: 100%; width: 8px;
+                        display: none; align-items: center; justify-content: center;
+                        background: #c77d10; line-height: 0; }
+    .ett ul.cps .edit svg { flex: none; }
+    .ett ul.cps li.editable:hover .edit { display: flex; }
+    .ett ul.cps li:first-child .edit { border-top-left-radius: 8px; }
+    .ett ul.cps li:last-child .edit { border-bottom-left-radius: 8px; }
+    .ett.tab-right ul.cps .edit { right: auto; left: 100%; }
+    .ett.tab-right ul.cps li:first-child .edit { border-top-left-radius: 0; border-top-right-radius: 8px; }
+    .ett.tab-right ul.cps li:last-child .edit { border-bottom-left-radius: 0; border-bottom-right-radius: 8px; }
     .ett ul.cps button.remove { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.startmark { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
@@ -818,9 +834,15 @@
       <div class="ett-body-recording-cp-list" ng-if="s.recorder.checkpoints.length">
         <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
         <ul class="cps">
-          <li ng-repeat="g in s.recorder.checkpoints track by $index">
+          <li ng-repeat="g in s.recorder.checkpoints track by $index" class="editable"
+              ng-click="editCheckpoint($index)" title="Edit">
+            <!-- shown on hover: the row opens the edit dialog -->
+            <span class="edit" aria-hidden="true">
+              <!-- a pencil (Material Icons "edit", Apache-2.0) -->
+              <svg viewBox="0 0 24 24" width="8" height="8"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            </span>
             <span class="name">{{ checkpointLabel($index) }}</span>
-            <span class="pos"><a href="" class="link" ng-click="askWarp($index)"
+            <span class="pos"><a href="" class="link" ng-click="askWarp($index); $event.stopPropagation()"
                   title="Warp to it">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</a></span>
             <!-- roughly how far along the route from the start (straight lines) -->
             <span class="leg" title="Distance from the start (straight lines between checkpoints)">
@@ -835,13 +857,9 @@
             </span></span>
             <!-- Width adjustment hidden for now; every checkpoint uses the default.
                 setWidth / setCheckpointWidth still work, so this can come back. -->
-            <button class="icon edit" ng-click="editCheckpoint($index)" title="Edit" aria-label="Edit">
-              <!-- a pencil (Material Icons "edit", Apache-2.0) -->
-              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
-            </button>
             <!-- editing a circuit: the map's green start circle, to make this checkpoint
                 the start (the start's row keeps the room, so the columns line up) -->
-            <button class="icon startmark" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index)"
+            <button class="icon startmark" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index); $event.stopPropagation()"
                     title="Make this checkpoint the start" aria-label="Make this checkpoint the start">
               <!-- (the box kept at 12 px, so the button is the size of the others) -->
               <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -849,7 +867,7 @@
               </svg>
             </button>
             <span class="noremove" ng-if="canMoveStart() && $index === 0"></span>
-            <button class="icon remove" ng-click="askRemove($index)"
+            <button class="icon remove" ng-click="askRemove($index); $event.stopPropagation()"
                     ng-disabled="$index === 0 && s.recorder.checkpoints.length > 1"
                     title="Remove" aria-label="Remove">
               <!-- a cross (Material Icons "close", Apache-2.0) -->
