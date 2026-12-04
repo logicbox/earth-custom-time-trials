@@ -255,9 +255,10 @@ for the checkpoint after it (section 6.5).
    Save / Cancel footer, at least 200 px tall (the room grows to make it so),
    in solid black with the list's rounded corners, the rest of the app dimmed
    as round a dialog: the checkpoint's name and its warp link, an eye (in
-   the link blue) that looks at it with the free camera (10 m above it and
-   15 m back towards the car, until the edit closes, when the car's camera
-   comes back), then **Update** and **Cancel** (its fields still to come).
+   the link blue, crossed out until used) that looks at it with the free
+   camera (10 m above it and 15 m back towards the car); pressed again, or
+   the edit closing, it goes back to the camera the player had (its mode,
+   or the free camera where it was), then **Update** and **Cancel** (its fields still to come).
 
    Editing a circuit, each checkpoint but the start also has a small
    button with a green circle (the map's start) after its edit button. It asks to **Make this checkpoint the start** ("Will

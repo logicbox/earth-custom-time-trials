@@ -285,6 +285,7 @@ local function buildState()
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
+                   looking = st.lookCamera and true or nil,   -- a gate's edit: its eye's free camera on
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
@@ -1387,10 +1388,16 @@ end
 
 -- The eye on a gate's edit: look at checkpoint i with the free camera, from
 -- LOOK_HEIGHT m above it and LOOK_BACK m towards the car (straight down
--- with the car on it), until the edit closes. (A checkpoint far from the car
--- may not be streamed in yet.)
+-- with the car on it); pressed again (or the edit closing), back to the
+-- camera the player had: its mode by name (orbit, driver, ...), or, if it
+-- was the free camera already, where that was. (A checkpoint far from the car
+-- may not be streamed in yet.) st.lookCamera: { prev, pos, rot } while looking.
 local LOOK_HEIGHT, LOOK_BACK = 10, 15
 function M.lookAtCheckpoint(i)
+  if st.lookCamera then
+    lookCameraBack()
+    return pushState()
+  end
   local g = st.mode == 'recording' and st.recorder.checkpoints[i]
   local c, veh = gameCommands(), playerVehicle()
   local cam = rawget(_G, 'core_camera')
@@ -1404,21 +1411,38 @@ function M.lookAtCheckpoint(i)
   local back = d > 1 and { x = dx / d * LOOK_BACK, y = dy / d * LOOK_BACK } or { x = 0, y = -LOOK_BACK }
   local eye = vec3(p.x + back.x, p.y + back.y, p.z + LOOK_HEIGHT)
   local rot = quatFromDir(vec3(p.x, p.y, p.z) - eye, vec3(0, 0, 1))
-  local okF, free = pcall(c.isFreeCamera)
-  if okF and not free then
+  local okN, prev = pcall(cam.getActiveCamName, 0)
+  local look = { prev = okN and prev or nil }
+  if look.prev == 'free' then
+    -- the player's own free camera: put back where it was
+    local okP, pos = pcall(cam.getPosition)
+    local okR, q = pcall(cam.getQuat)
+    if okP and okR then look.pos, look.rot = pos, q end
+  else
     if not pcall(c.setFreeCamera) then return end
     extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
-    st.lookCamera = true
   end
+  st.lookCamera = look
   pcall(cam.setPosRot, 0, eye.x, eye.y, eye.z, rot.x, rot.y, rot.z, rot.w)
+  pushState()
 end
 
 lookCameraBack = function()
-  if not st.lookCamera then return end
+  local look = st.lookCamera
+  if not look then return end
   st.lookCamera = nil
-  local c = gameCommands()
-  local ok, free = c and pcall(c.isFreeCamera)
-  if ok and free and pcall(c.setGameCamera) then
+  local c, cam = gameCommands(), rawget(_G, 'core_camera')
+  if not (c and cam) then return end
+  local ok, free = pcall(c.isFreeCamera)
+  if not (ok and free) then return end   -- (the player has left it already)
+  if look.prev == 'free' then
+    if look.pos then
+      pcall(cam.setPosRot, 0, look.pos.x, look.pos.y, look.pos.z, look.rot.x, look.rot.y, look.rot.z, look.rot.w)
+    end
+    return
+  end
+  if pcall(c.setGameCamera) then
+    if look.prev then pcall(cam.setByName, 0, look.prev) end
     extensions.hook('onCameraToggled', { cameraType = 'GameCam' })
   end
 end
@@ -1915,6 +1939,15 @@ update = function(dtReal, dtSim, _dtRaw)
       local set = gpsKey()
       local dist = lastCheckpointDistance()
       local leg = insertionLeg()
+      -- the eye's free camera left by the player (the camera key): not looking now
+      if st.lookCamera then
+        local c = gameCommands()
+        local ok, free = c and pcall(c.isFreeCamera)
+        if ok and not free then
+          st.lookCamera = nil
+          pushState()
+        end
+      end
       if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown then
         st.gpsSetShown = set
         st.lastCpDistance = dist
