@@ -1016,6 +1016,33 @@ function M.importRoute(data, file)
   M.loadRoute(route.id)
 end
 
+-- Edit Route's Clone: a copy of the route as saved (not any unsaved
+-- changes), with its route map but not its times (a new id), under a name no
+-- route has ("Name (2)"), as Export then Import would make it; then Edit
+-- Route opens on the copy.
+function M.cloneRoute()
+  local ed = st.mode == 'recording' and st.recorder and st.recorder.editing
+  local saved = ed and routeStore.loadRoute(ed.id)
+  if not saved then
+    st.message = 'The route could not be loaded'
+    pushState()
+    return
+  end
+  local data = transfer.toExport(saved, true)
+  data.createdAt = nil   -- made now
+  local route, err = importData(data, 'a clone of ' .. ed.id)
+  if not route then
+    st.message = err
+    pushState()
+    return
+  end
+  notify('Route cloned: ' .. route.name)
+  st.recorder = nil
+  st.mode = 'idle'
+  pushRoutes()
+  M.editRoute(route.id)
+end
+
 -- The files in the import folder (routeStore.IMPORT_DIR), for Import's list.
 function M.listImportFiles()
   local files = routeStore.listImports()

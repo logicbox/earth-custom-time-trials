@@ -29,9 +29,13 @@ angular.module('beamng.apps')
           // The route creation form is kept in the extension too: the game can
           // recreate this app mid-route, which would otherwise lose what was
           // typed. Take it from there once per route, then keep typing locally.
-          if (scope.s.mode !== 'recording') {
+          // (another route, without leaving: Clone goes straight on to edit the copy)
+          var formFor = scope.s.mode === 'recording' && scope.s.recorder ? (scope.s.recorder.editingId || 'new') : null
+          if (scope.s.mode !== 'recording' || formFor !== scope.formFor) {
             scope.formSynced = false
-          } else if (!scope.formSynced) {
+          }
+          scope.formFor = formFor
+          if (scope.s.mode === 'recording' && !scope.formSynced) {
             var f = scope.s.recorder && scope.s.recorder.form
             if (f) scope.form = { name: f.name || '', circuit: !!f.circuit, cpType: f.cpType || 1 }
             scope.formSynced = true
@@ -250,12 +254,13 @@ angular.module('beamng.apps')
         return scope.confirmBox
       }
       // A plain question in the dialog, kept here (nothing to lose if the
-      // game recreates the app). opts: { title, text, detail, okLabel,
-      // cancelLabel, danger (a red OK, for one that loses something), ok }
+      // game recreates the app). opts: { title, warn (a first line in yellow),
+      // text, detail, okLabel, cancelLabel, danger (a red OK, for one that
+      // loses something), ok }
       scope.confirmBox = null
       scope.confirm = function (opts) {
         scope.confirmBox = {
-          kind: 'confirm', title: opts.title, text: opts.text, detail: opts.detail,
+          kind: 'confirm', title: opts.title, warn: opts.warn, text: opts.text, detail: opts.detail,
           okLabel: opts.okLabel || 'OK', cancelLabel: opts.cancelLabel, danger: !!opts.danger,
           ok: function () { scope.confirmBox = null; opts.ok() },
           cancel: function () { scope.confirmBox = null }
@@ -276,6 +281,24 @@ angular.module('beamng.apps')
         var rec = scope.s.recorder
         if (!rec || !rec.editingId) return
         scope.askDelete({ id: rec.editingId, name: (rec.saved && rec.saved.name) || 'this route' })
+      }
+      // Edit Route with unsaved changes: Clone and Export work on the route as
+      // saved, so their dialogs say so first
+      function unsavedWarning (what) {
+        return scope.canSave() ? 'You have unsaved changes: ' + what : null
+      }
+      // Clone on Edit Route: a copy of the route as saved, then edit the copy
+      scope.askClone = function () {
+        var rec = scope.s.recorder
+        if (!rec || !rec.editingId) return
+        scope.confirm({
+          title: 'Clone Route',
+          warn: unsavedWarning("they won't be in the clone, and will be lost."),
+          text: 'Clone ' + ((rec.saved && rec.saved.name) || 'this route') + '?',
+          detail: 'A copy of the route as saved, with its route map but not its times, opens in Edit Route.',
+          okLabel: 'Clone',
+          ok: function () { call('cloneRoute') }
+        })
       }
       // a checkpoint's name in the list: warp there?
       scope.askWarp = function (i) {
@@ -380,6 +403,7 @@ angular.module('beamng.apps')
                            saved: null, saving: false }
         scope.confirmBox = {
           kind: 'export', title: 'Export Route', okLabel: 'Export',
+          warn: unsavedWarning("they won't be in the export."),
           ok: function () {
             var box = scope.confirmBox
             if (!scope.transfer.done) {

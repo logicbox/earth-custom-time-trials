@@ -300,11 +300,16 @@ for the checkpoint after it (section 6.5).
      saved kind, or with no checkpoints yet, it changes at once.
 
 **Import and Export.** Create Route has an **Import** pill top right, Edit
-Route an **Export** pill, and beside it a round red **Delete** button (a
-white X, no text):
-it asks first ("Delete *name*?": its best times, splits, run history and
-route map go too, which can't be undone), then deletes the route's file and
-its times, drops the edit and shows the route list.
+Route three round buttons, icons only (their names kept as hidden labels):
+**Clone** (two sheets), **Export** (an arrow out of a tray) and a red
+**Delete** (a white X). Clone asks first, then copies the route as saved
+(with its route map, not its times) under a name no route has ("Name (2)",
+as Import names it) and opens Edit Route on the copy. Clone's and Export's
+dialogs start with a warning in yellow when there are unsaved changes,
+which they don't include. Delete asks first ("Delete *name*?": its best
+times, splits, run history and route map go too, which can't be undone),
+then deletes the route's file and its times, drops the edit and shows the
+route list.
 - **Import Route**: paste a route's JSON, or pick a file from the import
   folder (section 5.3) to fill the box, then **Import**. The app parses the
   JSON ("Not valid JSON: …") and the extension checks the route strictly
