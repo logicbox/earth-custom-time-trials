@@ -1,4 +1,4 @@
-<div class="ett" ng-class="['tab-' + tabSide, { collapsed: s.collapsed, 'has-modal': !!modal(), 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
+<div class="ett" ng-class="['tab-' + tabSide, { collapsed: s.collapsed, 'has-modal': !!modal(), 'gate-editing': !!gateEdit(), 'map-open': s.mode === 'run' && s.mapOpen && (s.run.state === 'staged' || s.run.state === 'running') }]">
   <style>
     /* The app is a panel with a tab bar beside it: on the side facing the
        middle of the screen (left when the app is on the right, right when it's
@@ -273,6 +273,20 @@
     .ett.tab-right .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
       margin-left: 0; margin-right: -30px; border-radius: 0 8px 8px 0;
     }
+    /* the list's room (the list itself shrinks to its checkpoints) */
+    .ett .ett-body.create > .ett-body-recording-cp-area { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* editing a gate: solid black, broken out as the list is, over the list's
+       room and Save / Cancel below it (the footer: 37 px), at least 200 px tall
+       for its controls (the room grows to make it so); the rest dimmed, as
+       round a dialog */
+    .ett .ett-panel.gate-editing .ett-body.create > .ett-body-recording-cp-area { min-height: 163px; }
+    .ett .ett-body-recording-cp-area .cp-edit { position: absolute; top: 0; bottom: -37px; left: -30px; right: 0; z-index: 6;
+      box-sizing: border-box; display: flex; flex-direction: column; padding: 4px 8px 8px;
+      background: #000; border-radius: 8px 0 0 8px; }
+    .ett.tab-right .ett-body-recording-cp-area .cp-edit { left: 0; right: -30px; border-radius: 0 8px 8px 0; }
+    .ett .cp-edit ul.cps li { border-radius: 8px; }
+    .ett .cp-edit p.btns { display: flex; justify-content: space-between; margin: auto 0 0; }
+    .ett .cp-edit p.btns button { margin: 0; }
     /* the checkpoints placed so far: each a light lozenge, one line, a red X */
     .ett ul.cps {
       margin: 2px 0;
@@ -397,6 +411,11 @@
                            justify-content: center; padding: 10px; background: transparent; }
     .ett .ett-panel.has-modal > .ett-mode, .ett.has-modal .ett-navcol { filter: brightness(0.35); }
     .ett.has-modal .ett-navcol { pointer-events: none; }
+    .ett.gate-editing .ett-navcol,
+    .ett.gate-editing .ett-panel-recording .ett-title,
+    .ett.gate-editing .ett-panel-recording .ett-body-recording,
+    .ett.gate-editing .ett-panel-recording .ett-body-recording-cp-list,
+    .ett.gate-editing .ett-panel-recording .ett-foot { filter: brightness(0.35); pointer-events: none; }
     .ett .ett-modal { box-sizing: border-box; width: 260px; max-width: 100%; max-height: 100%; overflow: auto; padding: 10px 12px;
                       background: #22262d; border: 1px solid #455; border-radius: 6px;
                       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 24px 8px rgba(0, 0, 0, 0.8); }
@@ -582,7 +601,7 @@
   <!-- the panel, and under it during a run the compass tab -->
   <div class="ett-stack">
   <div class="ett-panel"
-       ng-class="[{ runopen: s.mode === 'run' && s.runExpanded, 'has-modal': !!modal()}, 'ett-panel-' + s.mode ]">
+       ng-class="[{ runopen: s.mode === 'run' && s.runExpanded, 'has-modal': !!modal(), 'gate-editing': !!gateEdit() }, 'ett-panel-' + s.mode ]">
   <!-- BeamNG.Earth missing or too old -->
   <!-- (as tall as every panel, Home's height, so the panel doesn't jump when Home loads) -->
   <div class="ett-mode" ng-if="s.mode === 'unavailable'">
@@ -845,65 +864,93 @@
                   ng-disabled="!s.recorder.canCircuit"> Circuit</label>
           </div>
       </div>  
-      <div class="ett-body-recording-cp-list" ng-if="s.recorder.checkpoints.length">
-        <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
-        <ul class="cps">
-          <li ng-repeat-start="g in s.recorder.checkpoints track by $index" class="editable" ng-class="{ flash: flashRow === $index }"
-              ng-click="editCheckpoint($index)" title="Edit">
-            <!-- shown on hover: the row opens the edit dialog -->
-            <span class="edit" aria-hidden="true"></span>
-            <span class="name">{{ checkpointLabel($index) }}</span>
-            <span class="pos"><a href="" class="link" ng-click="askWarp($index); $event.stopPropagation()"
-                  title="Warp to it">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</a></span>
-            <!-- roughly how far along the route from the start (straight lines) -->
-            <span class="leg" title="Distance from the start (straight lines between checkpoints)">
-              <span ng-if="$index > 0">~{{ fmtLong(routeDistance($index)) }}</span>
-            </span>
-            <!-- no height yet (a GPS point, measured when the car comes near): height over unknown ground -->
-            <span class="noheight"><span ng-if="g.needsAlt" title="No height yet" aria-label="No height yet" role="img">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <path fill="#9aa" d="M12 2 7.5 7h3v8h-3l4.5 5 4.5-5h-3V7h3z"/>
-                <path d="M2 22h20" stroke="#9aa" stroke-width="2" stroke-dasharray="3 2.4" stroke-linecap="round"/>
-              </svg>
-            </span></span>
-            <!-- Width adjustment hidden for now; every checkpoint uses the default.
-                setWidth / setCheckpointWidth still work, so this can come back. -->
-            <!-- editing a circuit: the map's green start circle, to make this checkpoint
-                the start (the start's row keeps the room, so the columns line up) -->
-            <button class="icon startmark" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index); $event.stopPropagation()"
-                    title="Make this checkpoint the start" aria-label="Make this checkpoint the start">
-              <!-- (the box kept at 12 px, so the button is the size of the others) -->
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                <circle cx="6" cy="6" r="4" fill="#4cd964" stroke="#11141a" stroke-width="1"/>
-              </svg>
-            </button>
-            <span class="noremove" ng-if="canMoveStart() && $index === 0"></span>
-            <button class="icon remove" ng-click="askRemove($index); $event.stopPropagation()"
-                    ng-disabled="$index === 0 && s.recorder.checkpoints.length > 1"
-                    title="Remove" aria-label="Remove">
-              <!-- a cross (Material Icons "close", Apache-2.0) -->
-              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#ff5a4f" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-          </li>
-          <!-- the leg the car is on: a checkpoint at the car can go in between -->
-          <li ng-repeat-end ng-if="s.recorder.insertAfter === $index + 1" class="insert"
-              ng-click="insertFromCar($index + 1)" title="Insert a checkpoint at the car, between these two">
-            <!-- chevrons pointing in (Material Icons "chevron_right" / "chevron_left", Apache-2.0) -->
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            <span>Insert Checkpoint</span>
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-          </li>
-          <!-- a circuit: back to the start to finish the lap (not a checkpoint of its own) -->
-          <li ng-if="form.circuit && s.recorder.canCircuit" class="lap">
-            <span class="name">Lap</span>
-            <span class="pos">{{ s.recorder.checkpoints[0].lat.toFixed(5) }}, {{ s.recorder.checkpoints[0].lon.toFixed(5) }}</span>
-            <span class="leg" title="Distance from the start (straight lines between checkpoints)">~{{ fmtLong(lapDistance()) }}</span>
-            <span class="noheight"></span>
-            <span class="noremove"></span>
-            <span class="noremove"></span>
-            <span class="noremove" ng-if="canMoveStart()"></span>
-          </li>
-        </ul>
+      <!-- the list's room: all the space left, which the list fills as it grows -->
+      <div class="ett-body-recording-cp-area">
+        <div class="ett-body-recording-cp-list" ng-if="s.recorder.checkpoints.length">
+          <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
+          <ul class="cps">
+            <li ng-repeat-start="g in s.recorder.checkpoints track by $index" class="editable" ng-class="{ flash: flashRow === $index }"
+                ng-click="editCheckpoint($index)" title="Edit">
+              <!-- shown on hover: the row opens the edit dialog -->
+              <span class="edit" aria-hidden="true"></span>
+              <span class="name">{{ checkpointLabel($index) }}</span>
+              <span class="pos"><a href="" class="link" ng-click="askWarp($index); $event.stopPropagation()"
+                    title="Warp to it">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</a></span>
+              <!-- roughly how far along the route from the start (straight lines) -->
+              <span class="leg" title="Distance from the start (straight lines between checkpoints)">
+                <span ng-if="$index > 0">~{{ fmtLong(routeDistance($index)) }}</span>
+              </span>
+              <!-- no height yet (a GPS point, measured when the car comes near): height over unknown ground -->
+              <span class="noheight"><span ng-if="g.needsAlt" title="No height yet" aria-label="No height yet" role="img">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path fill="#9aa" d="M12 2 7.5 7h3v8h-3l4.5 5 4.5-5h-3V7h3z"/>
+                  <path d="M2 22h20" stroke="#9aa" stroke-width="2" stroke-dasharray="3 2.4" stroke-linecap="round"/>
+                </svg>
+              </span></span>
+              <!-- Width adjustment hidden for now; every checkpoint uses the default.
+                  setWidth / setCheckpointWidth still work, so this can come back. -->
+              <!-- editing a circuit: the map's green start circle, to make this checkpoint
+                  the start (the start's row keeps the room, so the columns line up) -->
+              <button class="icon startmark" ng-if="canMoveStart() && $index > 0" ng-click="askMakeStart($index); $event.stopPropagation()"
+                      title="Make this checkpoint the start" aria-label="Make this checkpoint the start">
+                <!-- (the box kept at 12 px, so the button is the size of the others) -->
+                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                  <circle cx="6" cy="6" r="4" fill="#4cd964" stroke="#11141a" stroke-width="1"/>
+                </svg>
+              </button>
+              <span class="noremove" ng-if="canMoveStart() && $index === 0"></span>
+              <button class="icon remove" ng-click="askRemove($index); $event.stopPropagation()"
+                      ng-disabled="$index === 0 && s.recorder.checkpoints.length > 1"
+                      title="Remove" aria-label="Remove">
+                <!-- a cross (Material Icons "close", Apache-2.0) -->
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#ff5a4f" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+              </button>
+            </li>
+            <!-- the leg the car is on: a checkpoint at the car can go in between -->
+            <li ng-repeat-end ng-if="s.recorder.insertAfter === $index + 1" class="insert"
+                ng-click="insertFromCar($index + 1)" title="Insert a checkpoint at the car, between these two">
+              <!-- chevrons pointing in (Material Icons "chevron_right" / "chevron_left", Apache-2.0) -->
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+              <span>Insert Checkpoint</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </li>
+            <!-- a circuit: back to the start to finish the lap (not a checkpoint of its own) -->
+            <li ng-if="form.circuit && s.recorder.canCircuit" class="lap">
+              <span class="name">Lap</span>
+              <span class="pos">{{ s.recorder.checkpoints[0].lat.toFixed(5) }}, {{ s.recorder.checkpoints[0].lon.toFixed(5) }}</span>
+              <span class="leg" title="Distance from the start (straight lines between checkpoints)">~{{ fmtLong(lapDistance()) }}</span>
+              <span class="noheight"></span>
+              <span class="noremove"></span>
+              <span class="noremove"></span>
+              <span class="noremove" ng-if="canMoveStart()"></span>
+            </li>
+          </ul>
+        </div>
+        <!-- editing a gate (a route of gates): over the whole of the list's room, in
+             place of the dialog. Its row as in the list (no buttons, but its warp
+             link), then Update and Cancel -->
+        <div class="cp-edit" ng-if="gateEdit()">
+          <ul class="cps">
+            <li>
+              <span class="name">{{ checkpointLabel(gateEdit().index - 1) }}</span>
+              <span class="pos"><a href="" class="link" ng-click="askWarp(gateEdit().index - 1)"
+                    title="Warp to it">{{ s.recorder.checkpoints[gateEdit().index - 1].lat.toFixed(5) }}, {{ s.recorder.checkpoints[gateEdit().index - 1].lon.toFixed(5) }}</a></span>
+              <span class="leg" title="Distance from the start (straight lines between checkpoints)">
+                <span ng-if="gateEdit().index > 1">~{{ fmtLong(routeDistance(gateEdit().index - 1)) }}</span>
+              </span>
+              <span class="noheight"><span ng-if="s.recorder.checkpoints[gateEdit().index - 1].needsAlt" title="No height yet" aria-label="No height yet" role="img">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path fill="#9aa" d="M12 2 7.5 7h3v8h-3l4.5 5 4.5-5h-3V7h3z"/>
+                  <path d="M2 22h20" stroke="#9aa" stroke-width="2" stroke-dasharray="3 2.4" stroke-linecap="round"/>
+                </svg>
+              </span></span>
+            </li>
+          </ul>
+          <p class="btns">
+            <button class="primary" ng-click="applyGateEdit()" ng-disabled="gateEdit().error || gateEdit().fieldError">Update</button>
+            <button ng-click="cancelGateEdit()">Cancel</button>
+          </p>
+        </div>
       </div>
       </div>
       <div class="ett-foot">

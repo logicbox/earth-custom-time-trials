@@ -250,7 +250,13 @@ for the checkpoint after it (section 6.5).
    from the car, the draft shows in the world as a temporary column there,
    unlabelled and not faded close up, until **Update** moves the checkpoint
    (or Cancel, or another move, drops it). The dialog's draft is kept in the
-   extension, so it survives the game recreating the app.
+   extension, so it survives the game recreating the app. On a route of
+   gates the edit opens instead over the whole of the list's room and the
+   Save / Cancel footer, at least 200 px tall (the room grows to make it so),
+   in solid black with the list's rounded corners, the rest of the app dimmed
+   as round a dialog: the checkpoint's row as in the list (no buttons, but
+   its warp link), then **Update** and **Cancel** (its fields still to
+   come).
 
    Editing a circuit, each checkpoint but the start also has a small
    button with a green circle (the map's start) after its edit button. It asks to **Make this checkpoint the start** ("Will

@@ -240,9 +240,16 @@ angular.module('beamng.apps')
         ok: function () { call('applyEdit') },
         cancel: function () { call('cancelEdit') }
       }
+      // A gate's edit (a route of gates) shows over the checkpoint list instead
+      scope.gateEdit = function () {
+        var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
+        return (e && (scope.form.cpType || 1) === 2) ? e : null
+      }
+      scope.applyGateEdit = function () { call('applyEdit') }
+      scope.cancelGateEdit = function () { call('cancelEdit') }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
-        if (e) {
+        if (e && !scope.gateEdit()) {
           editModal.title = 'Edit ' + scope.checkpointLabel(e.index - 1)
           editModal.okDisabled = !!(e.error || e.fieldError)
           return editModal
