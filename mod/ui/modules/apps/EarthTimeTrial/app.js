@@ -55,13 +55,37 @@ angular.module('beamng.apps')
             scope.cpCount = count
           }
           if (scope.s.mode !== 'recording') scope.cpSeen = false
-          if (count > (scope.cpCount || 0)) {
+          // (only one added at the end: one inserted part way keeps its place in view below)
+          var cps = count ? scope.s.recorder.checkpoints : null
+          var lastKey = cps ? cps[count - 1].lat + ',' + cps[count - 1].lon : null
+          if (count > (scope.cpCount || 0) && lastKey !== scope.cpLastKey) {
             setTimeout(function () {
-              var list = element[0].querySelector('.ett-mode ul.cps')
+              var list = element[0].querySelector('.ett-body-recording-cp-list')
               if (list) list.scrollTop = list.scrollHeight
             }, 0)
           }
           scope.cpCount = count
+          scope.cpLastKey = lastKey
+          // driving along the route: when the leg the car is on changes (a
+          // checkpoint passed), scroll the list so the checkpoint it's past, the
+          // Insert Checkpoint row and the one after show
+          var leg = count ? scope.s.recorder.insertAfter : null
+          if (leg && leg !== scope.legShown) {
+            setTimeout(function () {
+              var list = element[0].querySelector('.ett-body-recording-cp-list')
+              var row = list && list.querySelector('li.insert')
+              if (!row) return
+              var prev = row.previousElementSibling, next = row.nextElementSibling || row
+              var box = list.getBoundingClientRect()
+              var top = (prev || row).getBoundingClientRect().top - box.top + list.scrollTop
+              var bottom = next.getBoundingClientRect().bottom - box.top + list.scrollTop
+              var pad = 4   // the list's own padding, top and bottom
+              // (the one after wins, should the list be too short for all three)
+              if (top - pad < list.scrollTop) list.scrollTop = Math.max(0, top - pad)
+              if (bottom + pad > list.scrollTop + list.clientHeight) list.scrollTop = bottom + pad - list.clientHeight
+            }, 0)
+          }
+          scope.legShown = leg || null
           // too few checkpoints for a circuit (one was removed): back to a sprint
           if (scope.s.mode === 'recording' && scope.s.recorder && !scope.s.recorder.canCircuit) {
             scope.form.circuit = false
