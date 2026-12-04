@@ -124,7 +124,9 @@ python tools/build.py --install
 
 The first builds `dist/earth-custom-time-trials.zip`; the second also copies it into
 the game's `mods` folder. `--install` finds the game's user folder on its
-own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't.
+own; pass `--mods-dir` or set `BEAMNG_USERFOLDER` if it can't. Add
+`--unpack` to unzip it into `mods/unpacked/earth-custom-time-trials/`
+instead (replacing what's there) and remove the zip.
 
 The version stamped into the zip comes from git: the latest `vX.Y.Z` tag,
 and how far past it the build is (`0.2.0-4-gabc1234`), or `0.0.0-dev` with

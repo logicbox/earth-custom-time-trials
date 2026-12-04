@@ -13,6 +13,7 @@ latest vX.Y.Z tag (0.2.0-4-gabc1234: 4 commits after v0.2.0), else
     python tools/build.py --version 0.2.0 # with that version
     python tools/build.py --install       # build, then copy into the game's mods folder
     python tools/build.py --install --mods-dir "D:/BeamNG/current/mods"
+    python tools/build.py --install --unpack   # unzipped into mods/unpacked/earth-custom-time-trials/
 
 Standard library only, so it runs the same on Windows and Linux.
 """
@@ -160,14 +161,27 @@ def default_mods_dir() -> Path | None:
     return None
 
 
-def install(zip_path: Path, mods_dir: Path | None) -> None:
+def install(zip_path: Path, mods_dir: Path | None, unpack: bool = False) -> None:
     mods_dir = mods_dir or default_mods_dir()
     if not mods_dir:
         sys.exit("error: couldn't find the BeamNG user folder; pass --mods-dir or set BEAMNG_USERFOLDER")
     mods_dir.mkdir(parents=True, exist_ok=True)
     target = mods_dir / zip_path.name
     shutil.copy2(zip_path, target)
-    print(f"Installed {target}")
+    if not unpack:
+        print(f"Installed {target}")
+        return
+    # unpacked: into mods/unpacked/<the zip's name>, replacing what was there
+    # (no stale files left behind), then the zip removed, so the game doesn't
+    # load the mod twice
+    unpacked = mods_dir / "unpacked" / zip_path.stem
+    if unpacked.exists():
+        shutil.rmtree(unpacked)
+    unpacked.mkdir(parents=True)
+    with zipfile.ZipFile(target) as zf:
+        zf.extractall(unpacked)
+    target.unlink()
+    print(f"Installed unpacked into {unpacked}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -176,11 +190,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", help="the version to stamp (default: from git describe)")
     parser.add_argument("--install", action="store_true", help="copy the zip into the game's mods folder")
     parser.add_argument("--mods-dir", type=Path, help="the mods folder to install into")
+    parser.add_argument("--unpack", action="store_true",
+                        help="with --install: unzip it into mods/unpacked/<zip name>/ and remove the zip")
     args = parser.parse_args(argv)
+    if args.unpack and not args.install:
+        parser.error("--unpack only works with --install")
 
     zip_path = build(args.out, args.version)
     if args.install:
-        install(zip_path, args.mods_dir)
+        install(zip_path, args.mods_dir, args.unpack)
     return 0
 
 
