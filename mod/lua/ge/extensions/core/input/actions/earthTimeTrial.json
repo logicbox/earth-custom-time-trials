@@ -10,5 +10,11 @@
     "onDown": "extensions.earthTimeTrial.restart()",
     "title": "Time Trial: restart",
     "desc": "Go back to the start of the loaded route"
+  },
+  "earthTimeTrial_addCheckpointFromCar": {
+    "cat": "gameplay", "order": 3, "ctx": "tlua",
+    "onDown": "extensions.earthTimeTrial.addCheckpointFromCar()",
+    "title": "Time Trial: add checkpoint from vehicle",
+    "desc": "While creating or editing a route, add a checkpoint at the vehicle"
   }
 }

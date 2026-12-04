@@ -8,6 +8,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 ## [Unreleased]
 
 ### Added
+- **Add Checkpoint from Vehicle binding**: bind a key or button to Add from car in the game's Controls (Gameplay).
 - **Insert Checkpoint**: while making a route, insert a checkpoint at the car between the two you're driving between.
 
 ### Changed

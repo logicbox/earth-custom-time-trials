@@ -31,6 +31,7 @@ is added, renamed or removed.
   - [Fonts](#fonts)
   - [Sounds](#sounds)
   - [UI apps (AngularJS)](#ui-apps-angularjs)
+  - [Input actions (key bindings)](#input-actions-key-bindings)
   - [Points of interest: the big map and nearby activities (not implemented)](#points-of-interest-the-big-map-and-nearby-activities-not-implemented)
   - [Files](#files)
   - [Reloading during development](#reloading-during-development)
@@ -354,6 +355,35 @@ us, beyond the table in DESIGN.md section 3.1:
   empty: the game's UI doesn't draw the list. Use a list of our own (Import's
   file list does).
 
+### Input actions (key bindings)
+
+- **[source]** The game reads every `*.json` in
+  `lua/ge/extensions/core/input/actions/` (`core/input/actions.lua`,
+  `readFromActionsFile`), so a mod adds bindable actions with its own file
+  there, beside the game's (`gameplay.json`, `rallyMode.json`, ...). Each
+  entry: `"name": { "cat", "ctx", "order", "title", "desc", "onDown" }`
+  (also `onUp`, `onChange`). `ctx: "tlua"` runs `onDown` in GE Lua;
+  `"vlua"` in the player's vehicle. `title` and `desc` can be plain text
+  (the game's own use translation keys). Prefix the name so other mods
+  don't clash.
+- **[source]** `cat` picks the section in Options > Controls > Bindings;
+  the list is fixed in `core/input/categories.lua` (`vehicle`, `general`,
+  `gameplay`, `camera`, `menu`, `slowmotion`, `replay`, `editor`, `debug`,
+  ...), so a mod can't add its own. The rally mode's actions use `gameplay`
+  and a "Rally: ..." title prefix.
+- **[source]** An action is unbound until the player binds it. Default
+  bindings come from `settings/inputmaps/<device>*.json` (`keyboard*.json`
+  and so on; `core/input/bindings.lua`, `getInputmapPaths`, which finds
+  every file with that prefix), with the player's changes saved as `.diff`
+  files over them, so a mod could ship a `keyboard_<mod>.json` with a
+  default key (not done: the key might clash with the game's or another
+  mod's).
+- **[source]** Loaded extensions are globals (`common/extensions.lua`), so
+  `onDown` can call `if earthTimeTrial then earthTimeTrial.f() end`, safe
+  while the mod isn't loaded (the mod's own actions call
+  `extensions.earthTimeTrial.f()`, in
+  `lua/ge/extensions/core/input/actions/earthTimeTrial.json`).
+
 ### Points of interest: the big map and nearby activities (not implemented)
 
 Looked into listing our routes among the game's own points of interest (the
@@ -448,7 +478,9 @@ planned for now; notes kept for later.
   `ge/extensions/flowgraph/nodes/gameplay/countdown.lua`,
   `ge/extensions/gameplay/crashTest/crashTestCountdown.lua`,
   `ge/extensions/gameplay/race/race.lua`, `ge/extensions/core/hotlapping.lua`,
-  `ge/extensions/scenario/waypoints.lua`, `ge/server/commands.lua`)
+  `ge/extensions/scenario/waypoints.lua`, `ge/server/commands.lua`,
+  `ge/extensions/core/input/actions.lua`, `bindings.lua`, `categories.lua`
+  and `actions/*.json`, `common/extensions.lua`)
 - BeamNG 0.40.5 Lua stubs and docs:
   <https://github.com/Tim0219800/beamng-lua-atlas> (`map.lua`, `vehicle.lua`,
   `core/vehicles.md`)

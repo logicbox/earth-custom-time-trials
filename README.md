@@ -40,7 +40,8 @@ Have feedback or need help see our thread on the [BeamNG.Earth Discord](https://
 - Includes a few default routes to get you started (deletable).
 - Docks to the left or right of the screen and can minimise when not needed.
 - Distances in metric or imperial, following the game's own units setting.
-- Optionally bind keys to Time Trial: abort run and Time Trial: restart under 
+- Optionally bind keys to Time Trial: abort run, Time Trial: restart and
+  Time Trial: add checkpoint from vehicle under 
   Options › Controls › Bindings › Gameplay.
 
 ## Install

@@ -206,7 +206,9 @@ for the checkpoint after it (section 6.5).
    checkpoints can be placed without driving there; greyed out until a new
    destination is set). The start can only be added from the car, because
    its heading is the way the car faces after **Teleport**. Later
-   checkpoints store a heading too, unused (0 for GPS ones).
+   checkpoints store a heading too, unused (0 for GPS ones). Add from car
+   can also be bound to a key or button: **Time Trial: add checkpoint from
+   vehicle** in the game's Controls bindings (Gameplay), unbound by default.
 
    The checkpoints are listed with their name (**Start**, **CP n**), their
    position, roughly how far along the route they are (straight lines,
