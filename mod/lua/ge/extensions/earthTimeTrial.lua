@@ -181,6 +181,7 @@ end
 -- Which of the header's tabs is open: 'new' (making a route), 'settings',
 -- 'routes' (the list), or nil (just the header). None with a route loaded.
 local dropRoute   -- closes the loaded route (defined with closeRoute)
+local lookCameraBack   -- the car's camera back after looking at a checkpoint (defined with lookAtCheckpoint)
 
 local function currentTab()
   if st.mode == 'recording' then return (st.recorder and st.recorder.editing) and 'edit' or 'new' end
@@ -613,6 +614,7 @@ function M.cancelRecording()
   if st.mode ~= 'recording' then return end
   -- editing a saved route: back to its page, where Edit was pressed
   local ed = st.recorder and st.recorder.editing
+  lookCameraBack()
   st.routesOpen = false
   st.recorder = nil
   st.mode = 'idle'
@@ -830,12 +832,14 @@ function M.applyEdit()
     logm('I', string.format('Start heading set to %.1f degrees', g.heading))
   end
   st.recorder.edit = nil
+  lookCameraBack()
   pushState()
 end
 
 function M.cancelEdit()
   if st.mode ~= 'recording' or not st.recorder then return end
   st.recorder.edit = nil
+  lookCameraBack()
   pushState()
 end
 
@@ -914,6 +918,7 @@ function M.saveRoute(name, circuit, cpType)
   else
     notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name)
   end
+  lookCameraBack()
   st.recorder = nil
   st.mode = 'idle'
   pushRoutes()
@@ -1377,6 +1382,44 @@ local function freeCameraOn()
   if pcall(c.setFreeCamera) then
     extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
     st.freeCameraLeft = FREE_CAMERA_SHOW
+  end
+end
+
+-- The eye on a gate's edit: look at checkpoint i with the free camera, from
+-- LOOK_HEIGHT m above it and LOOK_BACK m towards the car (straight down
+-- with the car on it), until the edit closes. (A checkpoint far from the car
+-- may not be streamed in yet.)
+local LOOK_HEIGHT, LOOK_BACK = 10, 15
+function M.lookAtCheckpoint(i)
+  local g = st.mode == 'recording' and st.recorder.checkpoints[i]
+  local c, veh = gameCommands(), playerVehicle()
+  local cam = rawget(_G, 'core_camera')
+  if not (g and c and veh and cam and rawget(_G, 'quatFromDir') and rawget(_G, 'vec3')) then return end
+  local car = carState(veh)
+  local p = geo.toGame(g.lat, g.lon, g.alt or 0)
+  if not p then return end
+  if g.needsAlt or not g.alt then p.z = car.z end   -- (no height yet: about the car's)
+  local dx, dy = car.x - p.x, car.y - p.y
+  local d = math.sqrt(dx * dx + dy * dy)
+  local back = d > 1 and { x = dx / d * LOOK_BACK, y = dy / d * LOOK_BACK } or { x = 0, y = -LOOK_BACK }
+  local eye = vec3(p.x + back.x, p.y + back.y, p.z + LOOK_HEIGHT)
+  local rot = quatFromDir(vec3(p.x, p.y, p.z) - eye, vec3(0, 0, 1))
+  local okF, free = pcall(c.isFreeCamera)
+  if okF and not free then
+    if not pcall(c.setFreeCamera) then return end
+    extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
+    st.lookCamera = true
+  end
+  pcall(cam.setPosRot, 0, eye.x, eye.y, eye.z, rot.x, rot.y, rot.z, rot.w)
+end
+
+lookCameraBack = function()
+  if not st.lookCamera then return end
+  st.lookCamera = nil
+  local c = gameCommands()
+  local ok, free = c and pcall(c.isFreeCamera)
+  if ok and free and pcall(c.setGameCamera) then
+    extensions.hook('onCameraToggled', { cameraType = 'GameCam' })
   end
 end
 

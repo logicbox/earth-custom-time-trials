@@ -285,6 +285,8 @@
       background: #000; border-radius: 8px 0 0 8px; }
     .ett.tab-right .ett-body-recording-cp-area .cp-edit { left: 0; right: -30px; border-radius: 0 8px 8px 0; }
     .ett .cp-edit ul.cps li { border-radius: 8px; }
+    .ett .cp-edit a.look { flex: none; color: #8cc8ff; line-height: 0; cursor: pointer; }   /* the link colour */
+    .ett .cp-edit a.look:hover { color: #b5dcff; }
     .ett .cp-edit p.btns { display: flex; justify-content: space-between; margin: auto 0 0; }
     .ett .cp-edit p.btns button { margin: 0; }
     /* the checkpoints placed so far: each a light lozenge, one line, a red X */
@@ -935,15 +937,9 @@
               <span class="name">{{ checkpointLabel(gateEdit().index - 1) }}</span>
               <span class="pos"><a href="" class="link" ng-click="askWarp(gateEdit().index - 1)"
                     title="Warp to it">{{ s.recorder.checkpoints[gateEdit().index - 1].lat.toFixed(5) }}, {{ s.recorder.checkpoints[gateEdit().index - 1].lon.toFixed(5) }}</a></span>
-              <span class="leg" title="Distance from the start (straight lines between checkpoints)">
-                <span ng-if="gateEdit().index > 1">~{{ fmtLong(routeDistance(gateEdit().index - 1)) }}</span>
-              </span>
-              <span class="noheight"><span ng-if="s.recorder.checkpoints[gateEdit().index - 1].needsAlt" title="No height yet" aria-label="No height yet" role="img">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <path fill="#9aa" d="M12 2 7.5 7h3v8h-3l4.5 5 4.5-5h-3V7h3z"/>
-                  <path d="M2 22h20" stroke="#9aa" stroke-width="2" stroke-dasharray="3 2.4" stroke-linecap="round"/>
-                </svg>
-              </span></span>
+              <!-- look at it: the free camera, above it (an eye: Material Icons "visibility", Apache-2.0) -->
+              <a href="" class="look" ng-click="lookAt(gateEdit().index)" title="Look at it" aria-label="Look at it">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg></a>
             </li>
           </ul>
           <p class="btns">

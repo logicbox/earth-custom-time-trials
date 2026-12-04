@@ -246,6 +246,7 @@ angular.module('beamng.apps')
         return (e && (scope.form.cpType || 1) === 2) ? e : null
       }
       scope.applyGateEdit = function () { call('applyEdit') }
+      scope.lookAt = function (i) { call('lookAtCheckpoint', i) }   // (i from 1, as the edit's index)
       scope.cancelGateEdit = function () { call('cancelEdit') }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit

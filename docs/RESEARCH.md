@@ -192,6 +192,10 @@ us, beyond the table in DESIGN.md section 3.1:
   `commands.toggleCamera()` does the same plus a "free camera" message and
   the `onCameraToggled` hook (`{cameraType = 'FreeCam' | 'GameCam'}`), which
   the mod fires itself when it switches.
+- **[source]** To put the free camera somewhere: `commands.setFreeCamera()`,
+  then `core_camera.setPosRot(0, x, y, z, rx, ry, rz, rw)` (the big map's
+  exit does the same), with the rotation from `quatFromDir(dir, up)`, `dir`
+  from the camera to what it should look at.
 - **[source]** With a car, BeamNG.Earth's `pose()` stays the car's while
   the free camera is on (`camera` is false), and its world keeps following
   the car; `camera` is true only with no car (or in a map view frame).
