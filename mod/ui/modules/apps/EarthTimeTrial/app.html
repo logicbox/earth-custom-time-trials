@@ -290,11 +290,7 @@
                         background: #c77d10; line-height: 0; }
     .ett ul.cps .edit svg { flex: none; }
     .ett ul.cps li.editable:hover .edit { display: flex; }
-    .ett ul.cps li:first-child .edit { border-top-left-radius: 8px; }
-    .ett ul.cps li:last-child .edit { border-bottom-left-radius: 8px; }
     .ett.tab-right ul.cps .edit { right: auto; left: 100%; }
-    .ett.tab-right ul.cps li:first-child .edit { border-top-left-radius: 0; border-top-right-radius: 8px; }
-    .ett.tab-right ul.cps li:last-child .edit { border-bottom-left-radius: 0; border-bottom-right-radius: 8px; }
     .ett ul.cps button.remove { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.startmark { flex: none; margin: 0; padding: 2px 3px; }
     .ett ul.cps button.remove:disabled { opacity: 0.3; }
@@ -838,8 +834,6 @@
               ng-click="editCheckpoint($index)" title="Edit">
             <!-- shown on hover: the row opens the edit dialog -->
             <span class="edit" aria-hidden="true">
-              <!-- a pencil (Material Icons "edit", Apache-2.0) -->
-              <svg viewBox="0 0 24 24" width="8" height="8"><path fill="#fff" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
             </span>
             <span class="name">{{ checkpointLabel($index) }}</span>
             <span class="pos"><a href="" class="link" ng-click="askWarp($index); $event.stopPropagation()"
