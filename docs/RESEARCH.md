@@ -196,6 +196,17 @@ us, beyond the table in DESIGN.md section 3.1:
   then `core_camera.setPosRot(0, x, y, z, rx, ry, rz, rw)` (the big map's
   exit does the same), with the rotation from `quatFromDir(dir, up)`, `dir`
   from the camera to what it should look at.
+- **[source]** A mod can add a camera mode: a file in
+  `lua/ge/extensions/core/cameraModes/` returning a constructor, which
+  `core_camera` finds by listing that folder (the list is reloaded when a
+  file there is added). One with `isGlobal = true` exists once, without a
+  car, and is switched to with `core_camera.setGlobalCameraByName(name,
+  withTransition, customData)` (passing `customData` to its
+  `setCustomData`); `commands.setGameCamera()` (`setGlobalCameraByName(nil)`)
+  leaves it. Its `update(data)` reads `MoveManager` (`yawRelative`,
+  `pitchRelative`, `yawLeft`/`yawRight`, `pitchUp`/`pitchDown`, `left`/`right`,
+  `forward`/`backward`, `zoomIn`/`zoomOut`) and sets `data.res.pos`, `rot`
+  and `fov`. The rally editor's `pacenoteOrbit` orbits a fixed point this way.
 - **[source]** With a car, BeamNG.Earth's `pose()` stays the car's while
   the free camera is on (`camera` is false), and its world keeps following
   the car; `camera` is true only with no car (or in a map view frame).

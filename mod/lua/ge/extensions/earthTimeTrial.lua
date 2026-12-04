@@ -1386,13 +1386,26 @@ local function freeCameraOn()
   end
 end
 
--- The eye on a gate's edit: look at checkpoint i with the free camera, from
--- LOOK_HEIGHT m above it and LOOK_BACK m towards the car (straight down
--- with the car on it); pressed again (or the edit closing), back to the
--- camera the player had: its mode by name (orbit, driver, ...), or, if it
--- was the free camera already, where that was. (A checkpoint far from the car
--- may not be streamed in yet.) st.lookCamera: { prev, pos, rot } while looking.
+-- The eye on a gate's edit: look at checkpoint i with LOOK_CAM, the mod's
+-- own camera (core/cameraModes/earthTimeTrialLook.lua) that orbits the
+-- checkpoint and always looks at it, starting LOOK_HEIGHT m above it and
+-- LOOK_BACK m towards the car (from the south with the car on it). If the
+-- game hasn't loaded that camera, the free camera, set to the same view.
+-- Pressed again (or the edit closing), back to the camera the player had: its
+-- mode by name (orbit, driver, ...), or, if it was the free camera, where
+-- that was. (A checkpoint far from the car may not be streamed in yet.)
+-- st.lookCamera: { cam, prev, pos, rot } while looking (cam: the one used).
 local LOOK_HEIGHT, LOOK_BACK = 10, 15
+local LOOK_CAM = 'earthTimeTrialLook'
+
+-- the active camera's name, or nil
+local function activeCamName()
+  local cam = rawget(_G, 'core_camera')
+  if not cam then return end
+  local ok, name = pcall(cam.getActiveCamName, 0)
+  if ok then return name end
+end
+
 function M.lookAtCheckpoint(i)
   if st.lookCamera then
     lookCameraBack()
@@ -1408,23 +1421,43 @@ function M.lookAtCheckpoint(i)
   if g.needsAlt or not g.alt then p.z = car.z end   -- (no height yet: about the car's)
   local dx, dy = car.x - p.x, car.y - p.y
   local d = math.sqrt(dx * dx + dy * dy)
-  local back = d > 1 and { x = dx / d * LOOK_BACK, y = dy / d * LOOK_BACK } or { x = 0, y = -LOOK_BACK }
-  local eye = vec3(p.x + back.x, p.y + back.y, p.z + LOOK_HEIGHT)
-  local rot = quatFromDir(vec3(p.x, p.y, p.z) - eye, vec3(0, 0, 1))
-  local okN, prev = pcall(cam.getActiveCamName, 0)
-  local look = { prev = okN and prev or nil }
+  local back = d > 1 and { x = dx / d, y = dy / d } or { x = 0, y = -1 }
+  local target = vec3(p.x, p.y, p.z)
+  local look = { prev = activeCamName() }
   if look.prev == 'free' then
     -- the player's own free camera: put back where it was
     local okP, pos = pcall(cam.getPosition)
     local okR, q = pcall(cam.getQuat)
     if okP and okR then look.pos, look.rot = pos, q end
-  else
-    if not pcall(c.setFreeCamera) then return end
-    extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
+  end
+  local okG, globals = pcall(cam.getGlobalCameras)
+  if okG and type(globals) == 'table' and globals[LOOK_CAM] then
+    local ok = pcall(cam.setGlobalCameraByName, LOOK_CAM, false, {
+      target = target,
+      yaw = math.atan2(back.x, -back.y),
+      pitch = math.atan2(LOOK_HEIGHT, LOOK_BACK),
+      dist = math.sqrt(LOOK_HEIGHT * LOOK_HEIGHT + LOOK_BACK * LOOK_BACK),
+    })
+    if ok and activeCamName() == LOOK_CAM then look.cam = LOOK_CAM end
+  end
+  if not look.cam then
+    -- (the free camera, aimed once)
+    if look.prev ~= 'free' then
+      if not pcall(c.setFreeCamera) then return end
+      extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
+    end
+    local eye = vec3(p.x + back.x * LOOK_BACK, p.y + back.y * LOOK_BACK, p.z + LOOK_HEIGHT)
+    local rot = quatFromDir(target - eye, vec3(0, 0, 1))
+    pcall(cam.setPosRot, 0, eye.x, eye.y, eye.z, rot.x, rot.y, rot.z, rot.w)
+    look.cam = 'free'
   end
   st.lookCamera = look
-  pcall(cam.setPosRot, 0, eye.x, eye.y, eye.z, rot.x, rot.y, rot.z, rot.w)
   pushState()
+end
+
+-- still in the eye's camera (the player may have switched away with the camera key)
+local function stillLooking(look)
+  return activeCamName() == look.cam
 end
 
 lookCameraBack = function()
@@ -1432,18 +1465,17 @@ lookCameraBack = function()
   if not look then return end
   st.lookCamera = nil
   local c, cam = gameCommands(), rawget(_G, 'core_camera')
-  if not (c and cam) then return end
-  local ok, free = pcall(c.isFreeCamera)
-  if not (ok and free) then return end   -- (the player has left it already)
+  if not (c and cam) or not stillLooking(look) then return end
   if look.prev == 'free' then
+    if look.cam ~= 'free' and not pcall(c.setFreeCamera) then return end
     if look.pos then
       pcall(cam.setPosRot, 0, look.pos.x, look.pos.y, look.pos.z, look.rot.x, look.rot.y, look.rot.z, look.rot.w)
     end
     return
   end
   if pcall(c.setGameCamera) then
-    if look.prev then pcall(cam.setByName, 0, look.prev) end
-    extensions.hook('onCameraToggled', { cameraType = 'GameCam' })
+    if look.prev and look.prev ~= LOOK_CAM then pcall(cam.setByName, 0, look.prev) end
+    if look.cam == 'free' then extensions.hook('onCameraToggled', { cameraType = 'GameCam' }) end
   end
 end
 
@@ -1939,15 +1971,10 @@ update = function(dtReal, dtSim, _dtRaw)
       local set = gpsKey()
       local dist = lastCheckpointDistance()
       local leg = insertionLeg()
-      -- the eye's free camera left by the player (the camera key): not looking now
-      if st.lookCamera then
-        local c = gameCommands()
-        local ok, free = false, nil
-        if c then ok, free = pcall(c.isFreeCamera) end   -- (not `c and pcall(...)`: that keeps only pcall's first value)
-        if ok and not free then
-          st.lookCamera = nil
-          pushState()
-        end
+      -- the eye's camera left by the player (the camera key): not looking now
+      if st.lookCamera and rawget(_G, 'core_camera') and not stillLooking(st.lookCamera) then
+        st.lookCamera = nil
+        pushState()
       end
       if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown then
         st.gpsSetShown = set
