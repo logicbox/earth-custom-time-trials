@@ -62,45 +62,6 @@
                       padding: 8px 10px; overflow: hidden; position: relative;
                       display: flex; flex-direction: column;
                       background: rgba(20, 22, 26, 0.85); border-radius: 4px; }
-    /* overrides to allow the recording panel to break out the checkpoint list */
-    .ett .ett-panel.ett-panel-recording { 
-      background: none; padding: 0; 
-      overflow: visible;
-    }
-    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-title { 
-      padding: 8px 10px 0; 
-      background: rgba(20, 22, 26, 0.85);
-      border-radius: 4px 4px 0 0; 
-    }
-    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-foot {
-      padding-left: 10px; padding-right: 10px; padding-bottom: 8px;
-      background: rgba(20, 22, 26, 0.85);
-      border-radius: 0 0 4px 4px;
-      height: auto;
-      margin-top: 0;
-    }
-    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-body {
-      padding-right: 0;
-    }
-    .ett .ett-panel.ett-panel-recording .ett-body.ett-col {
-      overflow: visible;
-    }
-    .ett .ett-panel.ett-panel-recording .ett-body-recording {
-      padding: 0 10px 4px;
-      background: rgba(20, 22, 26, 0.85);
-    }
-    .ett .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
-      padding: 4px 10px;
-      background: rgba(20, 22, 26, 0.85);
-      margin-left: -36px;
-      border-radius: 8px 0 0 8px;
-      overflow: auto;
-      flex: 0 1 auto; min-height: 0;
-      border-right: 4px solid transparent;   /* room right of the scrollbar */
-    }
-    .ett.tab-right .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
-      margin-left: 0; margin-right: -36px; border-radius: 0 8px 8px 0;
-    }
     .ett .ett-mode { flex: 1; min-height: 123px; display: flex; flex-direction: column; }
     /* with a dialog open, room for the tallest (Import, Export's text) even
        on a short panel (an empty Create Route) */
@@ -265,10 +226,55 @@
     .ett .behind { color: #ff5a4f; }
     .ett table { width: 100%; border-collapse: collapse; font-family: monospace; }
     .ett td { padding: 1px 4px; }
+
+    /* overrides to allow the recording panel to break out the checkpoint list */
+    .ett .ett-panel.ett-panel-recording { 
+      background: none; padding: 0; 
+      overflow: visible;
+    }
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-title { 
+      padding: 8px 10px 0; 
+      background: rgba(20, 22, 26, 0.85);
+      border-radius: 4px 4px 0 0; 
+    }
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-foot {
+      padding-left: 10px; padding-right: 10px; padding-bottom: 8px;
+      background: rgba(20, 22, 26, 0.85);
+      border-radius: 0 0 4px 4px;
+      height: auto;
+      margin-top: 0;
+    }
+    .ett .ett-panel.ett-panel-recording > .ett-mode > .ett-mode > .ett-body {
+      padding-right: 0;
+    }
+    .ett .ett-panel.ett-panel-recording .ett-body.ett-col {
+      overflow: visible;
+    }
+    .ett .ett-panel.ett-panel-recording .ett-body-recording {
+      padding: 0 10px 4px;
+      background: rgba(20, 22, 26, 0.85);
+    }
+    .ett .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
+      padding: 4px 8px;
+      background: rgba(20, 22, 26, 0.95);
+      margin-left: -30px;
+      border-radius: 8px 0 0 8px;
+      overflow: auto;
+      flex: 0 1 auto; min-height: 0;
+      border-right: 4px solid transparent;   /* room right of the scrollbar */
+    }
+    .ett.tab-right .ett-panel.ett-panel-recording .ett-body-recording-cp-list {
+      margin-left: 0; margin-right: -30px; border-radius: 0 8px 8px 0;
+    }
     /* the checkpoints placed so far: each a light lozenge, one line, a red X */
+    .ett ul.cps {
+      margin: 2px 0;
+    }
+    .ett ul.cps li:first-child { border-radius: 8px 8px 0 0}
     .ett ul.cps li { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 8px; margin: 0 0 4px;
-                     border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.09);
+                     border: none; background: rgba(255, 255, 255, 0.09);
                      font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ett ul.cps li:last-child { border-radius: 0 0 8px 8px; }
     .ett ul.cps .name { flex: none; width: 42px; }
     .ett ul.cps .leg { flex: none; width: 48px; color: #9aa; text-align: right; }
     .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
