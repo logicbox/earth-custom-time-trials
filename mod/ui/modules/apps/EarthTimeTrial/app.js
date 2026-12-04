@@ -64,6 +64,13 @@ angular.module('beamng.apps')
               if (list) list.scrollTop = list.scrollHeight
             }, 0)
           }
+          // one inserted (Insert Checkpoint): its row lights up, then fades back
+          if (scope.insertPending && count > (scope.cpCount || 0) && lastKey === scope.cpLastKey) {
+            scope.flashRow = scope.insertPending   // (leg i: the new checkpoint is row i, from 0)
+            clearTimeout(scope.flashTimer)
+            scope.flashTimer = setTimeout(function () { scope.$evalAsync(function () { scope.flashRow = null }) }, 2000)
+          }
+          if (count !== (scope.cpCount || 0)) scope.insertPending = null
           scope.cpCount = count
           scope.cpLastKey = lastKey
           // driving along the route: when the leg the car is on changes (a
@@ -216,7 +223,7 @@ angular.module('beamng.apps')
       scope.addFromCar = function () { call('addCheckpointFromCar') }
       scope.addFromGps = function () { call('addCheckpointFromGps') }
       // Insert Checkpoint: at the car, on leg i (between checkpoints i and i + 1, from 1)
-      scope.insertFromCar = function (i) { call('insertCheckpointFromCar', i) }
+      scope.insertFromCar = function (i) { scope.insertPending = i; call('insertCheckpointFromCar', i) }
       scope.removeCheckpoint = function (i) { call('removeCheckpoint', i + 1) }
 
       // The dialog over the panel. Generic: modal() describes what's open, or

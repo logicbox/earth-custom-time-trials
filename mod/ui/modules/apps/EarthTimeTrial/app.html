@@ -289,6 +289,9 @@
                         display: none; background: #c77d10; }
     .ett ul.cps li.editable:hover .edit { display: block; }
     .ett.tab-right ul.cps .edit { right: auto; left: 100%; }
+    /* a checkpoint just inserted: lit up, fading back to the row's own colour */
+    .ett ul.cps li.flash { animation: ett-cp-flash 2s ease-out; }
+    @keyframes ett-cp-flash { from { background: rgba(255, 255, 255, 0.4); } }
     /* Insert Checkpoint, between the two checkpoints of the leg the car is on */
     .ett ul.cps li.insert { justify-content: center; padding: 3px 8px; cursor: pointer; color: #e59a2a; font-size: 11px;
                             background: rgba(199, 125, 16, 0.12); border: 1px dashed rgba(229, 154, 42, 0.6); }
@@ -833,7 +836,7 @@
       <div class="ett-body-recording-cp-list" ng-if="s.recorder.checkpoints.length">
         <!-- the checkpoints so far, each in its own lozenge with a red X to remove it -->
         <ul class="cps">
-          <li ng-repeat-start="g in s.recorder.checkpoints track by $index" class="editable"
+          <li ng-repeat-start="g in s.recorder.checkpoints track by $index" class="editable" ng-class="{ flash: flashRow === $index }"
               ng-click="editCheckpoint($index)" title="Edit">
             <!-- shown on hover: the row opens the edit dialog -->
             <span class="edit" aria-hidden="true"></span>
