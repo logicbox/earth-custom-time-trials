@@ -333,3 +333,66 @@ describe('making a circuit\'s checkpoint the start', function()
     assert.equal(w, e:addFromCar({ lat = 1, lon = 4, alt = 0 }).width)
   end)
 end)
+
+describe('inserting a checkpoint on the leg the car is on', function()
+  -- three checkpoints 1 km apart along a line north
+  local function three()
+    local r = recorder.new()
+    for k = 0, 2 do r:addFromCar({ lat = geo.destination(43, 7, 0, k * 1000), lon = 7, alt = 0, heading = 0 }) end
+    for k = 0, 2 do r.checkpoints[k + 1].lon = 7 end
+    return r
+  end
+  local function at(dist, east)
+    local lat, lon = geo.destination(43, 7, 0, dist)
+    if east then lat, lon = geo.destination(lat, lon, 90, east) end
+    return lat, lon
+  end
+
+  it('finds the leg the car is on, along it or off to the side', function()
+    local r = three()
+    assert.equal(1, r:insertionLeg(at(300)))
+    assert.equal(2, r:insertionLeg(at(1700, 100)))
+  end)
+
+  it('finds none too far off the leg, inside a checkpoint, or with one checkpoint', function()
+    local r = three()
+    assert.is_nil(r:insertionLeg(at(500, 2000)))
+    assert.is_nil(r:insertionLeg(at(1000)))
+    local one = recorder.new()
+    one:addFromCar({ lat = 43, lon = 7, alt = 0 })
+    assert.is_nil(one:insertionLeg(at(300)))
+  end)
+
+  it('takes a circuit\'s last leg, back to the start, only for a circuit', function()
+    -- start, 1 km north, then 1 km east: the closing leg runs back south-west
+    local r = recorder.new()
+    local nLat = geo.destination(43, 7, 0, 1000)
+    local eLat, eLon = geo.destination(nLat, 7, 90, 1000)
+    for _, p in ipairs({ { 43, 7 }, { nLat, 7 }, { eLat, eLon } }) do
+      r:addFromCar({ lat = p[1], lon = p[2], alt = 0 })
+    end
+    local lat, lon = geo.destination(43, 7, 45, 707)   -- the closing leg's middle
+    assert.equal(3, r:insertionLeg(lat, lon, true))
+    assert.is_true(r:insertionLeg(lat, lon, false) ~= 3)
+  end)
+
+  it('inserts at the car between the two, the later ones moving down', function()
+    local r = three()
+    local third = r.checkpoints[3]
+    local lat, lon = at(1500)
+    local g = r:insertFromCar(2, { lat = lat, lon = lon, alt = 0, heading = 0 })
+    assert.equal(4, #r.checkpoints)
+    assert.equal(g, r.checkpoints[3])
+    assert.equal(third, r.checkpoints[4])
+    assert.equal(r.defaultWidth, g.width)
+  end)
+
+  it('inserts after a circuit\'s last checkpoint only for a circuit, and not before the start', function()
+    local r = three()
+    local pose = { lat = 43, lon = 7.01, alt = 0 }
+    assert.is_nil(r:insertFromCar(3, pose, false))
+    assert.is_nil(r:insertFromCar(0, pose, true))
+    assert.truthy(r:insertFromCar(3, pose, true))
+    assert.equal(4, #r.checkpoints)
+  end)
+end)

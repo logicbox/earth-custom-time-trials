@@ -187,6 +187,48 @@ function Recorder:addFromCar(pose)
   return g
 end
 
+-- Inserting a checkpoint while driving along the route: the leg the car is
+-- on is the one it adds least to (car to each end, less the leg itself), so a
+-- road winding between far-apart checkpoints still counts. Not when that
+-- detour is more than INSERT_SLACK of the leg (and INSERT_SLACK_MIN m), or
+-- the car is inside either end's checkpoint.
+M.INSERT_SLACK = 0.5
+M.INSERT_SLACK_MIN = 50
+
+-- The leg the car at lat, lon is on: i, for between checkpoints i and i + 1
+-- (a circuit's last, #checkpoints: back to the start), or nil.
+function Recorder:insertionLeg(lat, lon, circuit)
+  local cps = self.checkpoints
+  if not lat or #cps < 2 then return nil end
+  local legs = (circuit and self:canCircuit()) and #cps or #cps - 1
+  local best, bestExcess
+  for i = 1, legs do
+    local a, b = cps[i], cps[i % #cps + 1]
+    local da, db = geo.distance(lat, lon, a.lat, a.lon), geo.distance(lat, lon, b.lat, b.lon)
+    local leg = geo.distance(a.lat, a.lon, b.lat, b.lon)
+    local excess = da + db - leg
+    if da > (a.width or M.DEFAULT_WIDTH) / 2 and db > (b.width or M.DEFAULT_WIDTH) / 2
+        and excess <= math.max(leg * M.INSERT_SLACK, M.INSERT_SLACK_MIN)
+        and (not bestExcess or excess < bestExcess) then
+      best, bestExcess = i, excess
+    end
+  end
+  return best
+end
+
+-- Insert a checkpoint at the car on leg i (see insertionLeg): it becomes
+-- checkpoint i + 1, the ones after it moving down.
+function Recorder:insertFromCar(i, pose, circuit)
+  local n = #self.checkpoints
+  local last = (circuit and self:canCircuit()) and n or n - 1
+  if type(i) ~= 'number' or i < 1 or i > last then return nil, 'Not between two checkpoints' end
+  local g, err = M.pointFromCar(pose)
+  if not g then return nil, err end
+  g.width = self.defaultWidth
+  table.insert(self.checkpoints, i + 1, g)
+  return g
+end
+
 -- Is this GPS destination already one of the checkpoints (added from the
 -- GPS)? Then Add from GPS waits for a new one.
 function Recorder:hasGpsPoint(gps)

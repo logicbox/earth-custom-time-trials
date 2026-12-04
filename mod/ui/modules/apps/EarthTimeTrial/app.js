@@ -191,6 +191,8 @@ angular.module('beamng.apps')
       }
       scope.addFromCar = function () { call('addCheckpointFromCar') }
       scope.addFromGps = function () { call('addCheckpointFromGps') }
+      // Insert Checkpoint: at the car, on leg i (between checkpoints i and i + 1, from 1)
+      scope.insertFromCar = function (i) { call('insertCheckpointFromCar', i) }
       scope.removeCheckpoint = function (i) { call('removeCheckpoint', i + 1) }
 
       // The dialog over the panel. Generic: modal() describes what's open, or

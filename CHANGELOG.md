@@ -7,7 +7,11 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+### Added
+- **Insert Checkpoint**: while making a route, insert a checkpoint at the car between the two you're driving between.
+
 ### Changed
+- **Create and Edit Route**: click a checkpoint's row to edit it.
 - **Create and Edit Route**: the checkpoint list has more room.
 
 ## [1.2.1] - 2026-12-03

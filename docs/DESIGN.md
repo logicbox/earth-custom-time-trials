@@ -211,9 +211,15 @@ for the checkpoint after it (section 6.5).
    The checkpoints are listed with their name (**Start**, **CP n**), their
    position, roughly how far along the route they are (straight lines,
    "~1.5km"), a "no height yet" icon on a GPS checkpoint still waiting for
-   its altitude, an edit button, and a remove button (after a confirmation;
-   later ones are renumbered; the start only once it's the only one). On a
-   circuit the list ends with a faded **Lap** row back to the start. Only
+   its altitude, and a remove button (after a confirmation; later ones are
+   renumbered; the start only once it's the only one). On a circuit the
+   list ends with a faded **Lap** row back to the start. Driving along the
+   route, an **Insert Checkpoint** row (chevrons pointing in) shows
+   between the two checkpoints of the leg the car is on (a circuit's last:
+   before Lap); it inserts a checkpoint at the car there. The leg is the one
+   the car adds least distance to (car to each end, less the leg), none when
+   that's more than half the leg (and 50 m) or the car is inside either
+   checkpoint. Only
    the list scrolls, in whatever height is left; it shows a new checkpoint
    as it's added. For more room the list breaks out of the panel over the
    tab bar's column (below its buttons), on whichever side the tab bar is,

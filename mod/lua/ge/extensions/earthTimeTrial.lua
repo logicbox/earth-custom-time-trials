@@ -249,6 +249,16 @@ local function lastCheckpointDistance()
   return math.floor(geo.distance(pose.lat, pose.lon, last.lat, last.lon) + 0.5)
 end
 
+-- While making a route: the leg of it the car is on (between checkpoints i
+-- and i + 1; recorder insertionLeg), where the list offers to insert a
+-- checkpoint at the car. nil off the route, without a car, or in the free camera.
+local function insertionLeg()
+  local r = st.recorder
+  local pose = r and #r.checkpoints >= 2 and geo.pose()
+  if not pose or not pose.lat or pose.camera then return nil end
+  return r:insertionLeg(pose.lat, pose.lon, r.form and r.form.circuit)
+end
+
 local function savedForm()
   local ed = st.recorder and st.recorder.editing
   local o = ed and ed.original
@@ -273,6 +283,7 @@ local function buildState()
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
+                   insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
                    savedCpType = st.recorder.editing and st.recorder.editing.original
                                  and (st.recorder.editing.original.cpType or routeStore.DEFAULT_CP_TYPE) or nil,
@@ -287,6 +298,7 @@ local function buildState()
                    gpsAny = (gps and gps.lat) and true or false,   -- editing: any destination will do
                    edit = st.recorder.edit }
     st.gpsSetShown = gpsKey()
+    st.insertLegShown = s.recorder.insertAfter
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
@@ -646,6 +658,18 @@ function M.addCheckpointFromCar()
     local n = #st.recorder.checkpoints - 1
     logm('I', string.format('%s heading set to %.1f degrees', n == 0 and 'Start' or ('Checkpoint ' .. n), g.heading))
   end
+  st.message = err
+  pushState()
+  return g
+end
+
+-- Insert Checkpoint, on the leg the car is on: a checkpoint at the car
+-- between checkpoints i and i + 1 (a circuit's last: before the lap back).
+function M.insertCheckpointFromCar(i)
+  if st.mode ~= 'recording' then return end
+  st.recorder.edit = nil
+  local g, err = st.recorder:insertFromCar(i, geo.pose(), st.recorder.form and st.recorder.form.circuit)
+  if g then logm('I', string.format('Checkpoint %d inserted, heading %.1f degrees', i, g.heading)) end
   st.message = err
   pushState()
   return g
@@ -1820,9 +1844,11 @@ update = function(dtReal, dtSim, _dtRaw)
       st.uiTimer = 0
       local set = gpsKey()
       local dist = lastCheckpointDistance()
-      if set ~= st.gpsSetShown or dist ~= st.lastCpDistance then
+      local leg = insertionLeg()
+      if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown then
         st.gpsSetShown = set
         st.lastCpDistance = dist
+        st.insertLegShown = leg
         pushState()
       end
     end
