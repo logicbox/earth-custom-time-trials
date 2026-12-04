@@ -191,15 +191,22 @@ end
 -- on is the one it adds least to (car to each end, less the leg itself), so a
 -- road winding between far-apart checkpoints still counts. Not when that
 -- detour is more than INSERT_SLACK of the leg (and INSERT_SLACK_MIN m), or
--- the car is inside either end's checkpoint.
+-- while the car is within INSERT_CLEAR m of any checkpoint (or inside a
+-- wider one): just inserted one, the legs either side of it would otherwise
+-- drop out and leave the one before them nearest.
 M.INSERT_SLACK = 0.5
 M.INSERT_SLACK_MIN = 50
+M.INSERT_CLEAR = 10
 
 -- The leg the car at lat, lon is on: i, for between checkpoints i and i + 1
 -- (a circuit's last, #checkpoints: back to the start), or nil.
 function Recorder:insertionLeg(lat, lon, circuit)
   local cps = self.checkpoints
   if not lat or #cps < 2 then return nil end
+  for _, g in ipairs(cps) do
+    local clear = math.max((g.width or M.DEFAULT_WIDTH) / 2, M.INSERT_CLEAR)
+    if geo.distance(lat, lon, g.lat, g.lon) <= clear then return nil end
+  end
   local legs = (circuit and self:canCircuit()) and #cps or #cps - 1
   local best, bestExcess
   for i = 1, legs do
@@ -207,8 +214,7 @@ function Recorder:insertionLeg(lat, lon, circuit)
     local da, db = geo.distance(lat, lon, a.lat, a.lon), geo.distance(lat, lon, b.lat, b.lon)
     local leg = geo.distance(a.lat, a.lon, b.lat, b.lon)
     local excess = da + db - leg
-    if da > (a.width or M.DEFAULT_WIDTH) / 2 and db > (b.width or M.DEFAULT_WIDTH) / 2
-        and excess <= math.max(leg * M.INSERT_SLACK, M.INSERT_SLACK_MIN)
+    if excess <= math.max(leg * M.INSERT_SLACK, M.INSERT_SLACK_MIN)
         and (not bestExcess or excess < bestExcess) then
       best, bestExcess = i, excess
     end

@@ -376,6 +376,16 @@ describe('inserting a checkpoint on the leg the car is on', function()
     assert.is_true(r:insertionLeg(lat, lon, false) ~= 3)
   end)
 
+  it('just past a checkpoint, after inserting one at the car, keeps to the legs ahead', function()
+    local r = three()
+    local lat, lon = at(1050)   -- 50 m past checkpoint 2, on leg 2
+    assert.equal(2, r:insertionLeg(lat, lon))
+    r:insertFromCar(2, { lat = lat, lon = lon, alt = 0, heading = 0 })
+    assert.is_nil(r:insertionLeg(lat, lon))          -- inside the new one, not back on leg 1
+    assert.is_nil(r:insertionLeg(at(1050 + recorder.INSERT_CLEAR - 1)))   -- still too near it
+    assert.equal(3, r:insertionLeg(at(1050 + recorder.INSERT_CLEAR + 1)))   -- on past it: the leg after it
+  end)
+
   it('inserts at the car between the two, the later ones moving down', function()
     local r = three()
     local third = r.checkpoints[3]

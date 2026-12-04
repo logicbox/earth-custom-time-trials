@@ -218,10 +218,10 @@ for the checkpoint after it (section 6.5).
    between the two checkpoints of the leg the car is on (a circuit's last:
    before Lap); it inserts a checkpoint at the car there. The leg is the one
    the car adds least distance to (car to each end, less the leg), none when
-   that's more than half the leg (and 50 m) or the car is inside either
-   checkpoint. As the car passes a checkpoint the list scrolls to show it,
-   the row and the checkpoint after. Only
-   the list scrolls, in whatever height is left; it shows a new checkpoint
+   that's more than half the leg (and 50 m) or the car is within 10 m of any
+   checkpoint (or inside a wider one). As the car passes a checkpoint the
+   list scrolls to show it, the row and the checkpoint after. Only the list
+   scrolls, in whatever height is left; it shows a new checkpoint
    as it's added. For more room the list breaks out of the panel over the
    tab bar's column (below its buttons), on whichever side the tab bar is,
    in the panel's own see-through colour, with room right of its
