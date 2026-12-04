@@ -4,9 +4,8 @@
 -- simple checkpoints are tall translucent cylinders drawn with the GE
 -- debugDrawer instead; redrawing each frame means origin shifts and
 -- streaming never leave stale objects behind. Labels, a sprint's chequered
--- flag and the arrows inside checkpoints (in a run the which-way sign, with
--- the useArrows setting; while making a route one pointing at the next
--- checkpoint) are drawn with the debugDrawer either way. The same
+-- flag and the which-way sign inside the next checkpoint in a run (the
+-- useArrows setting) are drawn with the debugDrawer either way. The same
 -- checkpoints are marked on the game's minimap (minimapMarks.lua), whatever
 -- their distance.
 
@@ -118,8 +117,7 @@ end
 -- drawSquarePrism, the call the columns and the finish barrier use; seen
 -- from the car it's a square with a triangle on it, from any angle. Its
 -- "up" and "right" are as the driver sees them (the plane facing the car).
--- It goes with its checkpoint. While making a route the same arrow lies
--- flat instead, pointing straight at the checkpoint after (drawPointer).
+-- It goes with its checkpoint.
 M.SIGN_HEIGHT = 2.3      -- m above the checkpoint's altitude, the arrow's centre
                          -- (its lowest point 0.8 m up, pointing up or down)
 M.SIGN_BODY = 1.4        -- m, the cube's side
@@ -173,16 +171,6 @@ function M.drawTurnSign(frame, turn, carPos, carDir)
   local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
   local a = math.rad(rot)
   drawArrow(frame, rx * math.sin(a), ry * math.sin(a), math.cos(a), carPos)
-end
-
--- While making a route: the arrow lying flat in frame, pointing straight at
--- the checkpoint after it (toPos), whatever the car's doing.
-function M.drawPointer(frame, toPos, carPos)
-  if not frame or not toPos or not carPos then return end
-  local dx, dy = toPos.x - frame.pos.x, toPos.y - frame.pos.y
-  local l = math.sqrt(dx * dx + dy * dy)
-  if l < 1e-6 then return end
-  drawArrow(frame, dx / l, dy / l, 0, carPos)
 end
 
 -- The finish of a sprint: its column, with a chequered flag inside it in
@@ -352,11 +340,8 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
   end
 end
 
--- Checkpoints placed so far while making a route. frames: list of game-space frames.
--- Each has an arrow pointing straight at the checkpoint after it (a
--- circuit's last: back to the start; a sprint's last, the finish, the way it
--- faces, its frame's dir {x, y}, if it has one), whatever the useArrows
--- setting. carDir: the car's forward direction;
+-- Checkpoints placed so far while making a route. frames: list of game-space
+-- frames (no arrows in them). carDir: the car's forward direction;
 -- circuit: the route is ticked as a circuit. preview: a frame (start: it's
 -- the start) for where a checkpoint being edited would move to, drawn as a
 -- temporary one, unlabelled (a column at full opacity however close).
@@ -381,13 +366,6 @@ function M.drawRecorder(frames, carPos, carDir, circuit, preview, debug)
       local mode = i == 1 and 'start' or ((not circuit and i == #frames) and 'final' or 'default')
       M.drawMarker(f, 'cp' .. i, mode, label, carPos)
       minimapMarks.add(f, ({ start = 'start', final = 'final' })[mode] or 'next')
-    end
-    local after = frames[i + 1] or (circuit and frames[1]) or nil
-    -- (a sprint's finish: the way it faces, f.dir)
-    local to = (after and after ~= f) and after.pos
-      or (f.dir and { x = f.pos.x + f.dir.x, y = f.pos.y + f.dir.y }) or nil
-    if to and carPos and checkpointDetector.horizontalDistance(f.pos, carPos) <= M.MAX_DRAW_DISTANCE then
-      M.drawPointer(f, to, carPos)
     end
   end
 end

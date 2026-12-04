@@ -247,26 +247,11 @@ describe('making a route', function()
   -- start, a checkpoint 100 m north, then one 100 m east of it: a right turn
   local frames = { { pos = p(0, 0), width = 8 }, { pos = p(0, 100), width = 8 }, { pos = p(100, 100), width = 8 } }
 
-  -- the way each checkpoint's arrow points: N, E, S, W or between (NE...)
-  local function pointersFor(circuit)
-    local ways = {}
-    local drawPointer = renderer.drawPointer
-    renderer.drawPointer = function(frame, to)
-      local dx, dy = to.x - frame.pos.x, to.y - frame.pos.y
-      ways[#ways + 1] = (dy > 0.5 and 'N' or dy < -0.5 and 'S' or '') .. (dx > 0.5 and 'E' or dx < -0.5 and 'W' or '')
-      drawPointer(frame, to, p(0, -50))
-    end
+  it('draws the start green, a sprint\'s finish blue and the rest red, as cylinder markers, no arrows', function()
     fakeDrawer()
-    renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, circuit)
-    renderer.drawPointer = drawPointer
-    return table.concat(ways, ' ')
-  end
-
-  it('points each checkpoint\'s arrow straight at the next, none on a sprint\'s finish', function()
-    assert.equal('N E', pointersFor(false))
-    assert.equal(4, #drawn.prisms)   -- two arrows of two prisms
-    for _, pr in ipairs(drawn.prisms) do assert.near(pr.a.z, pr.b.z, 1e-9) end   -- lying flat
-    assert.equal('start,default,final', modesOf(drawn.markers))   -- as cylinder markers
+    renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, false)
+    assert.equal(0, #drawn.prisms)
+    assert.equal('start,default,final', modesOf(drawn.markers))
     assert.equal(raceMarkers.CYLINDER, drawn.markers[1].kind)
     assert.equal(0, drawn.cylinders)
   end)
@@ -296,18 +281,6 @@ describe('making a route', function()
     assert.near(1, draft.a.x, 1e-9)
     assert.near(renderer.NEAR_MIN_ALPHA, placed.colour.a, 1e-9)   -- faded right up close
     assert.truthy(draft.colour.a > placed.colour.a)                -- the draft isn't
-  end)
-
-  it('points a sprint\'s finish the way it faces, given its direction', function()
-    local finish = frames[3]
-    finish.dir = { x = 0, y = -1 }   -- facing south
-    local ways = pointersFor(false)
-    finish.dir = nil
-    assert.equal('N E S', ways)
-  end)
-
-  it('points a circuit\'s last checkpoint back to the start', function()
-    assert.equal('N E SW', pointersFor(true))
   end)
 end)
 

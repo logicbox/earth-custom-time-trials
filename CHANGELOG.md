@@ -16,6 +16,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 - **Create and Edit Route**: click a checkpoint's row to edit it.
 - **Edit Route**: Export is a round icon button, beside Clone and Delete.
 - **Create and Edit Route**: the checkpoint list has more room.
+- **Create and Edit Route**: no arrows in the checkpoints.
 
 ## [1.2.1] - 2026-12-03
 

@@ -1941,7 +1941,7 @@ update = function(dtReal, dtSim, _dtRaw)
           frames[#frames + 1] = f
         end
       end
-      -- a sprint's finish: its arrow points the way it faces (arrivalDir)
+      -- a sprint's finish: the way it faces (arrivalDir), for its ramp
       local cps, last = st.recorder.checkpoints, frames[#frames]
       local circuit = st.recorder.form and st.recorder.form.circuit
       if not circuit and #frames >= 2 and #frames == #cps then

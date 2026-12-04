@@ -918,15 +918,8 @@ making or updating one is logged to `beamng.log`.
 
 **While making a route**, the start is green, a sprint's finish blue and
 the rest red, all labelled, and a checkpoint being moved from the car shows
-where it would go as a marker of its own (red, the start's green). Every
-checkpoint, whatever its type and the **Use Arrows** setting, has an arrow
-lying flat inside it, pointing straight at the checkpoint after it in the
-route (a circuit's last back to the start), whatever the car's doing
-(`renderer.drawPointer`): the same arrow as the which-way sign below, at
-the same height, its axis level. A sprint's finish points the way it faces,
-as a gate does: a gate's heading, else its own saved heading (the car's,
-placed from the car), or with none (placed from the GPS) along the line from
-the checkpoint before.
+where it would go as a marker of its own (red, the start's green). No
+arrows show in the checkpoints.
 
 **Debug cylinders.** With the **Use Debug Cylinders (Simple Only)** setting (section 7), a
 Simple route's checkpoints are drawn with the GE `debugDrawer` as
@@ -1208,8 +1201,7 @@ wrapping to fit:
 - Checkpoints: **Use Arrows**, marked *Experimental* in yellow, with "Which
   way to turn after the next checkpoint" below in smaller grey (off):
   `useArrows`. The which-way sign in the next checkpoint during a run, for
-  both types of checkpoint (section 6.5). While making a route the arrows
-  always show, pointing at the next checkpoint.
+  both types of checkpoint (section 6.5). Not while making a route.
 - Checkpoints, last: **Default Checkpoint Width**, a number field rather
   than a box, its name and field lined up with the boxes' labels, in the
   game's units (m or ft; 8 m): `checkpointWidth`, kept in m, 3 to 60 m
