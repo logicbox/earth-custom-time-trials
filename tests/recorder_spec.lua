@@ -363,6 +363,14 @@ describe('inserting a checkpoint on the leg the car is on', function()
     assert.is_nil(one:insertionLeg(at(300)))
   end)
 
+  it('finds none past a sprint\'s last checkpoint, and not the leg before just past one', function()
+    local r = three()
+    assert.is_nil(r:insertionLeg(at(2000 + recorder.INSERT_CLEAR * 2)))
+    -- the road turns at checkpoint 2: just past it, off the line, the leg ahead
+    local lat, lon = geo.destination(r.checkpoints[2].lat, 7, 60, recorder.INSERT_CLEAR * 3)
+    assert.equal(2, r:insertionLeg(lat, lon))
+  end)
+
   it('takes a circuit\'s last leg, back to the start, only for a circuit', function()
     -- start, 1 km north, then 1 km east: the closing leg runs back south-west
     local r = recorder.new()

@@ -189,7 +189,11 @@ end
 
 -- Inserting a checkpoint while driving along the route: the leg the car is
 -- on is the one it adds least to (car to each end, less the leg itself), so a
--- road winding between far-apart checkpoints still counts. Not when that
+-- road winding between far-apart checkpoints still counts. Only legs the car
+-- is alongside count (between the lines square to it through its ends): just
+-- past a checkpoint where the road turns, the leg before can add less than
+-- one would think (twice the distance past), and past the last checkpoint
+-- there's no leg ahead at all. Not when that
 -- detour is more than INSERT_SLACK of the leg (and INSERT_SLACK_MIN m), or
 -- while the car is within INSERT_CLEAR m of any checkpoint (or inside a
 -- wider one): just inserted one, the legs either side of it would otherwise
@@ -208,13 +212,19 @@ function Recorder:insertionLeg(lat, lon, circuit)
     if geo.distance(lat, lon, g.lat, g.lon) <= clear then return nil end
   end
   local legs = (circuit and self:canCircuit()) and #cps or #cps - 1
+  local flat = geo.flatFrame(lat, lon)   -- the car at 0, 0
   local best, bestExcess
   for i = 1, legs do
     local a, b = cps[i], cps[i % #cps + 1]
+    local ax, ay = flat.toGame(a.lat, a.lon)
+    local bx, by = flat.toGame(b.lat, b.lon)
+    local dx, dy = bx - ax, by - ay
+    local len2 = dx * dx + dy * dy
+    local t = len2 > 0 and -(ax * dx + ay * dy) / len2 or -1   -- how far along it the car is, 0 to 1
     local da, db = geo.distance(lat, lon, a.lat, a.lon), geo.distance(lat, lon, b.lat, b.lon)
     local leg = geo.distance(a.lat, a.lon, b.lat, b.lon)
     local excess = da + db - leg
-    if excess <= math.max(leg * M.INSERT_SLACK, M.INSERT_SLACK_MIN)
+    if t > 0 and t < 1 and excess <= math.max(leg * M.INSERT_SLACK, M.INSERT_SLACK_MIN)
         and (not bestExcess or excess < bestExcess) then
       best, bestExcess = i, excess
     end

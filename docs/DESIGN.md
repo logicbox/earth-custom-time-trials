@@ -219,7 +219,8 @@ for the checkpoint after it (section 6.5).
    route, an **Insert Checkpoint** row (chevrons pointing in) shows
    between the two checkpoints of the leg the car is on (a circuit's last:
    before Lap); it inserts a checkpoint at the car there. The leg is the one
-   the car adds least distance to (car to each end, less the leg), none when
+   the car adds least distance to (car to each end, less the leg), of those
+   it's alongside (so none past a sprint's last checkpoint); none when
    that's more than half the leg (and 50 m) or the car is within 10 m of any
    checkpoint (or inside a wider one). As the car passes a checkpoint the
    list scrolls to show it, the row and the checkpoint after. Only the list
