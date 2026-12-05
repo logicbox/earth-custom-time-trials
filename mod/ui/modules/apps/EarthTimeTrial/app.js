@@ -258,7 +258,7 @@ angular.module('beamng.apps')
       // or 0.1 degrees); held, after NUDGE_DELAY it repeats every NUDGE_TICK,
       // the step doubling every NUDGE_DOUBLE up to the field's cap (per tick)
       var NUDGE_STEP = 0.1, NUDGE_DELAY = 400, NUDGE_TICK = 80, NUDGE_DOUBLE = 600   // ms
-      var NUDGE_CAP = { heading: 5, north: 1, east: 1, width: 0.5, alt: 0.5 }   // about 60 deg/s, 12 m/s, 6 m/s
+      var NUDGE_CAP = { heading: 5, forward: 1, right: 1, width: 0.5, alt: 0.5 }   // about 60 deg/s, 12 m/s, 6 m/s
       var nudging = null
       function nudgeOnce (what, dir, held) {
         var step = Math.min(NUDGE_CAP[what], NUDGE_STEP * Math.pow(2, held / NUDGE_DOUBLE))

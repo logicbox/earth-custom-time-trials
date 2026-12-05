@@ -1522,14 +1522,14 @@ local function lookFollow(pt)
 end
 
 -- A gate's edit, its buttons: nudge the draft (recorder.nudgePoint: what =
--- 'heading', 'north', 'east', 'width' or 'alt', by amount, in degrees or
--- metres). The gate is drawn at the draft as it changes.
+-- 'heading', 'forward', 'right' (along the way the gate faces, or across),
+-- 'width' or 'alt', by amount, in degrees or metres). The gate is drawn at the draft as it changes.
 function M.nudgeEdit(what, amount)
   local e = st.mode == 'recording' and st.recorder.edit
   if not e then return end
   if not recorderMod.nudgePoint(e.point, what, amount, e.gateHeading) then return end
   e.carPreview = nil
-  if what == 'north' or what == 'east' or what == 'alt' then lookFollow(e.point) end
+  if what == 'forward' or what == 'right' or what == 'alt' then lookFollow(e.point) end
   pushState()
 end
 

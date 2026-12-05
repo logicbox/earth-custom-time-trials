@@ -180,7 +180,8 @@ end
 
 -- Nudge a point (a gate's edit, its buttons): what = 'heading' (degrees,
 -- + clockwise, from baseHeading if it has none set: the heading its gate
--- shows), 'north' / 'east' (metres, - for south / west), 'width' (metres,
+-- shows), 'forward' / 'right' (metres along the way it faces, or across it;
+-- - for back / left), 'width' (metres,
 -- kept within MIN_WIDTH..MAX_WIDTH) or 'alt' (metres; not without a height
 -- yet). Returns ok, or nil, why.
 function M.nudgePoint(p, what, amount, baseHeading)
@@ -188,11 +189,11 @@ function M.nudgePoint(p, what, amount, baseHeading)
   if not p or not p.lat or not amount or amount ~= amount or math.abs(amount) == math.huge then
     return nil, 'Not a step'
   end
+  local h = p.headingSet and p.heading or baseHeading or p.heading or 0   -- (the way its gate faces)
   if what == 'heading' then
-    local h = p.headingSet and p.heading or baseHeading or p.heading or 0
     p.heading, p.headingSet = round((h + amount) % 360, 1) % 360, true
-  elseif what == 'north' or what == 'east' then
-    local bearing = what == 'north' and (amount >= 0 and 0 or 180) or (amount >= 0 and 90 or 270)
+  elseif what == 'forward' or what == 'right' then
+    local bearing = (h + (what == 'right' and 90 or 0) + (amount < 0 and 180 or 0)) % 360
     local lat, lon = geo.destination(p.lat, p.lon, bearing, math.abs(amount))
     p.lat, p.lon = round(lat, 7), round(lon, 7)
   elseif what == 'width' then

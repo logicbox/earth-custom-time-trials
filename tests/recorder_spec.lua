@@ -164,13 +164,19 @@ describe('recorder', function()
     p.heading = 359.95
     assert.is_true(recorder.nudgePoint(p, 'heading', 0.1))
     assert.near(0.1, p.heading, 1e-9)
-    -- moved north, then west, by the metre
+    -- moved the way it faces (east, as turned), then to its right (south)
+    p.heading = 90
     local lat0, lon0 = p.lat, p.lon
-    assert.is_true(recorder.nudgePoint(p, 'north', 1))
+    assert.is_true(recorder.nudgePoint(p, 'forward', 1))
     assert.near(1, geo.distance(lat0, lon0, p.lat, p.lon), 0.02)
-    assert.truthy(p.lat > lat0); assert.equal(lon0, p.lon)
-    assert.is_true(recorder.nudgePoint(p, 'east', -1))
-    assert.truthy(p.lon < lon0)
+    assert.near(90, geo.bearing(lat0, lon0, p.lat, p.lon), 0.5)
+    local lat1, lon1 = p.lat, p.lon
+    assert.is_true(recorder.nudgePoint(p, 'right', 1))
+    assert.near(180, geo.bearing(lat1, lon1, p.lat, p.lon), 0.5)
+    -- back: the other way; with no heading of its own, from the gate's
+    local q = { lat = 43.97, lon = 7.39, heading = 0 }
+    assert.is_true(recorder.nudgePoint(q, 'forward', -1, 30))
+    assert.near(210, geo.bearing(43.97, 7.39, q.lat, q.lon), 0.5)
     -- the width kept within its limits
     p.width = recorder.MAX_WIDTH - 0.05
     assert.is_true(recorder.nudgePoint(p, 'width', 0.1))
