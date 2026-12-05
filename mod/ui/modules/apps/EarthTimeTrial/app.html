@@ -366,7 +366,11 @@
     .ett ul.cps li:last-child { border-radius: 0 0 8px 8px; }
     .ett ul.cps .name { flex: none; width: 42px; }
     .ett ul.cps .leg { flex: none; width: 48px; color: #9aa; text-align: right; }
-    .ett ul.cps .pos { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .ett ul.cps .pos { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .ett ul.cps .pos.coord { color: #8cc8ff; }   /* (the link's blue: not a link here) */
+    /* the car's distance: a column of its own, kept on every row so they line up */
+    .ett .ett-body-recording-cp-list li > span.car-dist { flex: none; width: 54px; color: #9aa; }
+    .ett .ett-body-recording-cp-list li > span.car-dist > span { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
     /* a checkpoint's row opens its edit dialog: lighter and square-cornered on
        hover, with an orange tab, the row's height, in the
        list's padding just outside the row on the panel's outer side (the right
@@ -943,8 +947,11 @@
               <!-- shown on hover: the row opens the edit dialog -->
               <span class="edit" aria-hidden="true"></span>
               <span class="name">{{ checkpointLabel($index) }}</span>
-              <span class="pos"><a href="" class="link" ng-click="askWarp($index); $event.stopPropagation()"
-                    title="Warp to it">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</a></span>
+              <!-- (blue, as the edit's warp link, but the row opens the edit: warp from there) -->
+              <span class="pos coord">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</span>
+              <!-- how far the car is from it (Material Icons "directions_car", Apache-2.0) -->
+              <span class="car-dist" title="From the car"><span ng-if="s.recorder.carDistances">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>{{ fmtDistTight(s.recorder.carDistances[$index]) }}</span></span>
               <!-- roughly how far along the route from the start (straight lines) -->
               <span class="leg" title="Distance from the start (straight lines between checkpoints)">
                 <span ng-if="$index > 0">~{{ fmtLong(routeDistance($index)) }}</span>
@@ -987,9 +994,9 @@
             <li ng-if="form.circuit && s.recorder.canCircuit" class="lap">
               <span class="name">Lap</span>
               <span class="pos">{{ s.recorder.checkpoints[0].lat.toFixed(5) }}, {{ s.recorder.checkpoints[0].lon.toFixed(5) }}</span>
+              <span class="car-dist"></span>
               <span class="leg" title="Distance from the start (straight lines between checkpoints)">~{{ fmtLong(lapDistance()) }}</span>
               <span class="noheight"></span>
-              <span class="noremove"></span>
               <span class="noremove"></span>
               <span class="noremove" ng-if="canMoveStart()"></span>
             </li>

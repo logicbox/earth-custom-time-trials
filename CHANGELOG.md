@@ -18,6 +18,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 - **Edit Route**: Export is a round icon button, beside Clone and Delete.
 - **Create and Edit Route**: the checkpoint list has more room.
 - **Create and Edit Route**: no arrows in the checkpoints.
+- **Create and Edit Route**: each checkpoint shows how far the car is from it; warp from its edit.
 
 ## [1.2.1] - 2026-12-03
 

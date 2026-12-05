@@ -260,6 +260,18 @@ local function editDistance()
   return math.floor(geo.distance(pose.lat, pose.lon, pt.lat, pt.lon) + 0.5)
 end
 
+-- While making a route: how far the car is from each checkpoint in the list,
+-- along the ground, to the metre (the list shows them), and a key for
+-- noticing a change. nil without a checkpoint or a car.
+local function checkpointDistances()
+  local cps = st.recorder and st.recorder.checkpoints
+  local pose = cps and #cps > 0 and geo.pose()
+  if not pose or not pose.lat or pose.camera then return nil end
+  local d = {}
+  for i, g in ipairs(cps) do d[i] = math.floor(geo.distance(pose.lat, pose.lon, g.lat, g.lon) + 0.5) end
+  return d, table.concat(d, ',')
+end
+
 -- While making a route: the leg of it the car is on (between checkpoints i
 -- and i + 1; recorder insertionLeg), where the list offers to insert a
 -- checkpoint at the car. nil off the route, without a car, or in the free camera.
@@ -290,11 +302,13 @@ local function buildState()
   end
   if st.mode == 'recording' and st.recorder then
     local gps = geo.gps()
+    local cpDists, cpDistKey = checkpointDistances()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
+                   carDistances = cpDists,   -- m from the car to each checkpoint
                    looking = st.lookCamera and true or nil,   -- a gate's edit: its eye's camera on
                    lookLocked = st.lookLocked ~= false,   -- its padlock: the eye's camera locked on the checkpoint
                    editDistance = editDistance(),   -- m from the car to the checkpoint being edited
@@ -318,6 +332,7 @@ local function buildState()
     st.gpsSetShown = gpsKey()
     st.insertLegShown = s.recorder.insertAfter
     st.editDistShown = s.recorder.editDistance
+    st.cpDistShown = cpDistKey
   elseif st.mode == 'run' and st.session then
     s.route = { id = st.route.id, name = st.route.name, type = st.route.type,
                 checkpoints = #st.route.checkpoints }
@@ -2101,13 +2116,14 @@ update = function(dtReal, dtSim, _dtRaw)
       local dist = lastCheckpointDistance()
       local leg = insertionLeg()
       local editDist = editDistance()
+      local _, cpDistKey = checkpointDistances()
       -- the eye's camera left by the player (the camera key): not looking now
       if st.lookCamera and rawget(_G, 'core_camera') and not stillLooking(st.lookCamera) then
         st.lookCamera = nil
         pushState()
       end
       if set ~= st.gpsSetShown or dist ~= st.lastCpDistance or leg ~= st.insertLegShown
-          or editDist ~= st.editDistShown then
+          or editDist ~= st.editDistShown or cpDistKey ~= st.cpDistShown then
         st.gpsSetShown = set
         st.lastCpDistance = dist
         st.insertLegShown = leg
