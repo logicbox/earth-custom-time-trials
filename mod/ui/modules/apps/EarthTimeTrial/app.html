@@ -276,11 +276,11 @@
     /* the list's room (the list itself shrinks to its checkpoints) */
     .ett .ett-body.create > .ett-body-recording-cp-area { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     /* editing a gate: solid black, broken out as the list is, over the list's
-       room and Save / Cancel below it (the footer: 37 px), at least 332 px tall
-       for its controls (the room grows to make it so); the rest dimmed, as
-       round a dialog */
-    .ett .ett-panel.gate-editing .ett-body.create > .ett-body-recording-cp-area { min-height: 295px; }
-    .ett .ett-body-recording-cp-area .cp-edit { position: absolute; top: 0; bottom: -25px; left: -30px; right: 0; z-index: 6;
+       room and Save / Cancel below it (the footer: 37 px), at least 297 px tall
+       for its controls (the room grows to make it so; it fits the app at its
+       default 500 px); the rest dimmed, as round a dialog */
+    .ett .ett-panel.gate-editing .ett-body.create > .ett-body-recording-cp-area { min-height: 260px; }
+    .ett .ett-body-recording-cp-area .cp-edit { position: absolute; top: 0; bottom: -37px; left: -30px; right: 0; z-index: 6;
       box-sizing: border-box; display: flex; flex-direction: column; padding: 4px 8px 8px; overflow-y: auto;
       background: #000; border-radius: 8px 0 0 8px; }
     .ett.tab-right .ett-body-recording-cp-area .cp-edit { left: 0; right: -30px; border-radius: 0 8px 8px 0; }
@@ -292,15 +292,24 @@
        ways, cells in a row as tall as the tallest; each label in a row of its
        own above, so a row's labels line up */
     .ett .cp-edit .cp-grid { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; }
-    .ett .cp-edit .cp-grid .lbl { padding: 4px 4px 2px; color: #9aa; font-size: 12px; text-align: center; }
+    .ett .cp-edit .cp-grid .lbl { padding: 0 4px 2px; color: #9aa; font-size: 12px; line-height: 14px; text-align: center; }
     .ett .cp-edit .cp-grid .cell { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 4px 4px; }
-    .ett .cp-edit .cp-grid .cell.height { flex-direction: column; }
+    .ett .cp-edit .cp-grid .cell.height { flex-direction: column; gap: 2px; }
+    /* the pointer buttons a little bigger here, in the same room: their
+       shape leaves about 3 px clear round its edges at this size, so a
+       -2 px margin keeps them as far apart as before */
+    .ett .cp-edit .cp-grid button.ptr { font-size: 30px; margin: -2px; }
     .ett .cp-edit .cp-grid input.num { width: 36px; margin: 0; text-align: center; }
     /* move: four pointers round a round reset button */
     .ett .cp-edit .cp-grid .cell.move { display: grid; grid-template: repeat(3, auto) / repeat(3, auto);
       align-content: center; justify-content: center; align-items: center; justify-items: center; gap: 0; }
     .ett .cp-edit .mv-n { grid-area: 1 / 2; } .ett .cp-edit .mv-w { grid-area: 2 / 1; } .ett .cp-edit .mv-c { grid-area: 2 / 2; }
     .ett .cp-edit .mv-e { grid-area: 2 / 3; } .ett .cp-edit .mv-s { grid-area: 3 / 2; }
+    .ett .cp-edit .cell.move > span { display: flex; }   /* (not inline: no line box to push the reset button down) */
+    /* up and down pulled in towards the middle row (their shapes' clear edges
+       left about 8 px between), about 3 px clear of the reset button */
+    .ett .cp-edit .mv-n button.ptr { margin-bottom: -3px; }
+    .ett .cp-edit .mv-s button.ptr { margin-top: -3px; }
     .ett .cp-edit button.reset { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px;
       margin: 0; padding: 0; border-radius: 50%; }
     /* a pointer button: a rounded square pointing up (as drawn), its
