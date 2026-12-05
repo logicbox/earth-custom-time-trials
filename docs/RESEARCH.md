@@ -44,12 +44,14 @@ is added, renamed or removed.
 The full reference is BeamNG.Earth's `docs/ADDONS.md`. Points that matter to
 us, beyond the table in DESIGN.md section 3.1:
 
-- **[source]** Current version 1.8. Features announced through `has(name)`:
-  `pose`, `place`, `teleport`, `gps`, `notify`, `events`, `options` (1.1),
-  `gpsRoute` (1.2), `inTunnel`, `weather` (1.3), `places`, `buildings` (1.4),
-  `speedLimit` (1.5), `routeGeometry`, `transform` (1.6), `routeSteps`,
-  `rebase` (1.7), `cachedPlaces` (1.8). Fields change only with a new major
-  version.
+- **[source]** Version 1.13 in BeamNG.Earth 1.11.0-beta (1.8 earlier).
+  Features announced through `has(name)`: `pose`, `place`, `teleport`, `gps`,
+  `notify`, `events`, `options` (1.1), `gpsRoute` (1.2), `inTunnel`,
+  `weather` (1.3), `places`, `buildings` (1.4), `speedLimit` (1.5),
+  `routeGeometry`, `transform` (1.6), `routeSteps`, `rebase` (1.7),
+  `cachedPlaces` (1.8), `contentChanged`, `loadedBuildings`, `towns`,
+  `collisionReady` (1.12), `groundHeight`, `frameChange` (1.13). Fields change
+  only with a new major version.
 - **[source]** `pose()` is `{lat, lon, alt, heading, speed, ve, vn, vu,
   camera, x, y, z, anchorLat, anchorLon}`. `heading` is degrees clockwise
   from true north (nil with no car); `camera` is true when the free camera
@@ -57,8 +59,16 @@ us, beyond the table in DESIGN.md section 3.1:
   up of the current anchor. `ve, vn, vu` are true-north velocities, which
   differ from the game frame by up to about a degree far from the origin.
 - **[source]** `gps()` is `{lat, lon, name, remaining, eta, planning,
-  waypoints, legs, off, routeVersion}`. `planning` is true while a route is
-  being worked out; `routeVersion` changes with every new plan.
+  waypoints, legs, off, routeVersion, queue}`. `planning` is true while a
+  route is being worked out; `routeVersion` changes with every new plan.
+- **[source]** Since BeamNG.Earth 1.11.0-beta (`queue`) the maps can set
+  stops: a queue of plain destinations, driven to one after another
+  (`gps.lua`'s `setQueue`). `lat, lon` is still the last stop, and the stops
+  ahead are `waypoints`. While `queue` is true, `remaining`, `eta`, `off` and
+  `gpsRoute()` are to `waypoints[1]`, the next stop, not to `lat, lon`. So our
+  road snap's fallback (the route's last point near the destination) finds
+  nothing then and leaves the checkpoint where the destination is. A route
+  set with `gpsSetRoute` has `queue` false, and `gpsSet` clears any stops.
 - **[source]** `gpsRoute()` (1.6) is `{version, points = {{lat, lon}, ...},
   dist, dur, elev, legs, steps}`. `steps` (1.7) are OSRM maneuvers: `type`
   (`depart`, `turn`, `arrive`, ...), `modifier`, `name`, `location`,
@@ -479,7 +489,8 @@ planned for now; notes kept for later.
 
 - BeamNG.Earth: <https://github.com/TecnaGamer/BeamNG.Earth> (its PR 542 on
   spawn point POIs; `docs/ADDONS.md`,
-  `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua` and `api.lua`)
+  `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua`, `api.lua` and
+  `gps.lua`, `ui/ui-vue/mods/beamngEarth/mapstops.js`)
 - A public copy of the game's UI code:
   <https://github.com/SchankIND/ui> (`ui-vue/src/bridge/libs/UIUnits.js`,
   `modules/apps/CameraDistance/app.js`, `lib/int/utilities.js`,
