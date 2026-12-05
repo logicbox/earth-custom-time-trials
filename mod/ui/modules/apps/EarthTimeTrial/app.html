@@ -276,6 +276,9 @@
     }
     /* the list's room (the list itself shrinks to its checkpoints) */
     .ett .ett-body.create > .ett-body-recording-cp-area { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* a dialog's taller panel (has-modal) grows the list's room: the panel's
+       own background there, as the recording panel has none */
+    .ett .ett-panel-recording.has-modal .ett-body.create > .ett-body-recording-cp-area { background: rgba(20, 22, 26, 0.85); }
     /* editing a gate: solid black, broken out as the list is, over the list's
        room and Save / Cancel below it (the footer: 37 px), at least 297 px tall
        for its controls (the room grows to make it so; it fits the app at its
