@@ -286,6 +286,11 @@ angular.module('beamng.apps')
       document.addEventListener('mouseup', nudgeStop)
       scope.$on('$destroy', function () { nudgeStop(); document.removeEventListener('mouseup', nudgeStop) })
       scope.resetEditPosition = function () { call('resetEditPosition') }
+      // the padlock: the eye's camera locked on the checkpoint, or free (not with the eye disabled)
+      scope.toggleLookLock = function () {
+        if (scope.lookFar()) return
+        call('setLookLocked', !scope.s.recorder.lookLocked)
+      }
       // the gate edit's Height: nothing to nudge until the checkpoint has a height
       scope.editHasAlt = function () {
         var e = scope.gateEdit()

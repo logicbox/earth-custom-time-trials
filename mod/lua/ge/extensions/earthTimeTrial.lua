@@ -296,6 +296,7 @@ local function buildState()
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
                    looking = st.lookCamera and true or nil,   -- a gate's edit: its eye's camera on
+                   lookLocked = st.lookLocked ~= false,   -- its padlock: the eye's camera locked on the checkpoint
                    editDistance = editDistance(),   -- m from the car to the checkpoint being edited
                    drawDistance = renderer.MAX_DRAW_DISTANCE,   -- (further: the eye is disabled)
                    -- editing: the kind of checkpoint as saved, for the app's warning on changing it
@@ -1457,7 +1458,8 @@ function M.lookAtCheckpoint(i)
     if okP and okR then look.pos, look.rot = pos, q end
   end
   local okG, globals = pcall(cam.getGlobalCameras)
-  if okG and type(globals) == 'table' and globals[LOOK_CAM] then
+  -- (the padlock off: the free camera, aimed once, to fly from)
+  if st.lookLocked ~= false and okG and type(globals) == 'table' and globals[LOOK_CAM] then
     local ok = pcall(cam.setGlobalCameraByName, LOOK_CAM, false, {
       target = target,
       yaw = math.atan2(back.x, -back.y),
@@ -1519,6 +1521,47 @@ local function lookFollow(pt)
     if veh then p.z = carState(veh).z end
   end
   pcall(c.setRef, c, vec3(p.x, p.y, p.z))
+end
+
+-- A gate's edit, its padlock (on to start with): the eye's camera locked on
+-- the checkpoint (LOOK_CAM, orbiting it) or, off, the free camera from where
+-- the view is, to fly about. While looking, it switches over at once: locked
+-- again, the orbit picks up from where the free camera got to.
+function M.setLookLocked(on)
+  st.lookLocked = on and true or false
+  local look, cam, c = st.lookCamera, rawget(_G, 'core_camera'), gameCommands()
+  if not (look and cam and c and rawget(_G, 'vec3')) or not stillLooking(look) then return pushState() end
+  local e = st.recorder and st.recorder.edit
+  local okP, pos = pcall(cam.getPosition)
+  local okR, q = pcall(cam.getQuat)
+  if not (okP and okR and pos) then return pushState() end
+  if not st.lookLocked and look.cam == LOOK_CAM then
+    if pcall(c.setFreeCamera) then
+      extensions.hook('onCameraToggled', { cameraType = 'FreeCam' })
+      pcall(cam.setPosRot, 0, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w)
+      look.cam = 'free'
+    end
+  elseif st.lookLocked and look.cam == 'free' and e then
+    local okG, globals = pcall(cam.getGlobalCameras)
+    local pt = e.point
+    local p = okG and type(globals) == 'table' and globals[LOOK_CAM] and geo.toGame(pt.lat, pt.lon, pt.alt or 0)
+    if p then
+      if pt.needsAlt or not pt.alt then
+        local veh = playerVehicle()
+        if veh then p.z = carState(veh).z end
+      end
+      local dx, dy, dz = pos.x - p.x, pos.y - p.y, pos.z - p.z
+      local dist = math.max(math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3)
+      local ok = pcall(cam.setGlobalCameraByName, LOOK_CAM, false, {
+        target = vec3(p.x, p.y, p.z),
+        yaw = math.atan2(dx, -dy),
+        pitch = math.asin(math.max(-1, math.min(1, dz / dist))),
+        dist = dist,
+      })
+      if ok and activeCamName() == LOOK_CAM then look.cam = LOOK_CAM end
+    end
+  end
+  pushState()
 end
 
 -- A gate's edit, its buttons: nudge the draft (recorder.nudgePoint: what =
