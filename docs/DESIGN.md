@@ -211,8 +211,10 @@ for the checkpoint after it (section 6.5).
    vehicle** in the game's Controls bindings (Gameplay), unbound by default.
 
    The checkpoints are listed with their name (**Start**, **CP n**), their
-   position, roughly how far along the route they are (straight lines,
-   "~1.5km"), a "no height yet" icon on a GPS checkpoint still waiting for
+   position (in the link blue, but not a link: the row opens its edit), how
+   far the car is from it (a grey car and the distance, kept up to date as it
+   drives; blank in the free camera), roughly how far along the route they
+   are (straight lines, "~1.5km"), a "no height yet" icon on a GPS checkpoint still waiting for
    its altitude, and a remove button (after a confirmation; later ones are
    renumbered; the start only once it's the only one). On a circuit the
    list ends with a faded **Lap** row back to the start. Driving along the
@@ -238,45 +240,45 @@ for the checkpoint after it (section 6.5).
    checkpoints and type are as saved, it shows the map's measured length
    instead, with no ~.
 
-   A checkpoint's position (its coordinates) opens a dialog to **Warp** the
-   car there (BeamNG.Earth's teleport, then turned to its heading). Clicking
-   anywhere else on its row (an orange tab shows on hover) opens a
-   dialog with its position (typed, or from the car or the GPS) and
-   an **Advanced** section with its **Altitude** (empty: measured when the
-   car comes near), **Heading** and **Width** (3 to 60 m). A value that
-   isn't valid (an empty heading or width, say) shows why in yellow and
-   disables **Update** until it's put right. A typed or GPS
+   Clicking a checkpoint's row (an orange tab shows on hover) opens a
+   dialog with its position (typed, or from the car or the GPS) and an
+   **Advanced** section with its **Altitude** (empty: measured when the car
+   comes near), **Heading** and **Width** (3 to 60 m). A value that isn't
+   valid shows why in yellow and disables **Update**. A typed or GPS
    position has no altitude yet; the start can't be moved to the GPS. Moved
-   from the car, the draft shows in the world as a temporary column there,
-   unlabelled and not faded close up, until **Update** moves the checkpoint
-   (or Cancel, or another move, drops it). The dialog's draft is kept in the
-   extension, so it survives the game recreating the app. On a route of
-   gates the edit opens instead over the whole of the list's room and the
-   Save / Cancel footer, at least 332 px tall (the room grows to make it so),
-   in solid black with the list's rounded corners, the rest of the app dimmed
-   as round a dialog: the checkpoint's name and its warp link, a car and how
-   far the car is from the checkpoint in grey; below it a **Checkpoint**
-   fieldset with, at its top right, a padlock (disabled for now) after an eye (in
-   the link blue, crossed out until used) that looks at it with the mod's
-   own camera, locked on the checkpoint (starting 10 m above it and 15 m
-   back towards the car; the mouse and turn keys circle it, W/S and the
-   zoom move closer or further; the free camera, aimed once, if the game
-   hasn't loaded that camera; disabled with the checkpoint further from the
-   car than checkpoints are drawn, 2 km); pressed again, or
-   the edit closing, it goes back to the camera the player had (its mode,
-   or the free camera where it was), then **Update** and **Cancel**. Inside the fieldset, its
-   controls laid out as a 2 x 2 table (each cell's contents centred both
-   ways, a row as tall as its tallest cell, each with its label in grey in a
-   row of its own above, so a row's labels line up; not wired up yet):
-   **Rotate** (a pointer button left, the heading, a pointer button right),
-   **Move** (pointer buttons north, east, south and west round a round reset
-   button); **Width** (a pointer button left with -, the width, one right
-   with +) and **Height** (a pointer button up with +, the height, one down
-   with -). A pointer button is a rounded square pointing its way, in a form
-   button's colours, its icon upright and centred on the shape.
+   from the car, the draft shows in the world as a temporary marker until
+   **Update** or **Cancel**. The draft is kept in the extension, so it
+   survives the game recreating the app.
+
+   **Advanced checkpoint editing** (a route of gates): the edit opens over
+   the list's room and the Save / Cancel footer instead, in solid black, the
+   rest of the app dimmed. Its top row has the checkpoint's name, its
+   position as a link (a teleport pin first) to **Warp** the car there
+   (BeamNG.Earth's teleport, then turned to its heading), and how far the
+   car is from it. Below, a **Checkpoint** fieldset:
+   - **Rotate**, **Move** (with a reset to where it was), **Width** and
+     **Height**, a 2 x 2 table of pointer buttons round a number field
+     each. A press nudges the draft 0.1 m or 0.1 degrees; held, the step
+     grows (doubling every 0.6 s, capped: 5 degrees, 1 m, 0.5 m). Moves
+     follow the gate's heading, so rotating then moving goes the new way.
+     The gate is drawn at its draft as it changes (`recorder.nudgePoint`).
+   - An **eye**, top right: looks at the gate with the mod's own orbit
+     camera (`earthTimeTrialLook`), facing the way the gate faces from 15 m
+     behind and 10 m up; the mouse and turn keys circle it, W/S and the
+     zoom move closer or further, and it follows the gate as it moves.
+     Pressed again, or the edit closing, the player's own camera comes back.
+   - A **padlock** beside it (on by default, disabled unless the eye is
+     looking): off, it frees the camera to the free camera where it is; on
+     again, it locks back on the gate.
+   - The checkpoint further from the car than checkpoints are drawn (2 km):
+     the eye and controls are disabled, with "Gate out-of-range" at the
+     fieldset's bottom left.
+
+   **Update** is disabled until the draft differs from the checkpoint
+   (`recorder.pointDiffers`); **Cancel** drops it.
 
    Editing a circuit, each checkpoint but the start also has a small
-   button with a green circle (the map's start) after its edit button. It asks to **Make this checkpoint the start** ("Will
+   button with a green circle (the map's start) before its remove button. It asks to **Make this checkpoint the start** ("Will
    reorder checkpoints, remove lap times and require a re-mapping");
    **Update** turns the loop round so that
    checkpoint comes first, the order round it unchanged (S, 1, 2, 3 with 2
@@ -1253,6 +1255,7 @@ earth-custom-time-trials/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
     lua/ge/extensions/core/input/actions/earthTimeTrial.json
+    lua/ge/extensions/core/cameraModes/earthTimeTrialLook.lua   # the gate edit's orbit camera
   tests/                                # plain Lua, run outside the game
     checkpointDetector_spec.lua
     heights_spec.lua

@@ -7,17 +7,15 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-05
+
 ### Added
+- **Advanced checkpoint editing**: For gate style routes, rotate, move, widen and raise. Look at and lock on functions (switches to external camera), allowing rotation and movement around the gate.
+- **Insert Checkpoint**: while making a route, insert a checkpoint at the car between the two you're driving between.
 - **Add Checkpoint from Vehicle binding**: bind a key or button to Add from car in the game's Controls (Gameplay).
 - **Clone Route**: a button on Edit Route copies the route, then edits the copy.
-- **Gate editing**: rotate, move, widen and raise a gate with buttons (held, faster), and look at it with the eye.
-- **Insert Checkpoint**: while making a route, insert a checkpoint at the car between the two you're driving between.
 
 ### Changed
-- **Create and Edit Route**: click a checkpoint's row to edit it.
-- **Edit Route**: Export is a round icon button, beside Clone and Delete.
-- **Create and Edit Route**: the checkpoint list has more room.
-- **Create and Edit Route**: no arrows in the checkpoints.
 - **Create and Edit Route**: each checkpoint shows how far the car is from it; warp from its edit.
 
 ## [1.2.1] - 2026-12-03
