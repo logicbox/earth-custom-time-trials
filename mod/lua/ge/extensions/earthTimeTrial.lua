@@ -740,6 +740,8 @@ end
 function M.warpToCheckpoint(i)
   if st.mode ~= 'recording' or not st.recorder.checkpoints[i] then return end
   local g = st.recorder.checkpoints[i]
+  local e = st.recorder.edit
+  if e and e.index == i then g = e.point end   -- (being edited: where its draft is)
   local name = i == 1 and 'start' or ('checkpoint ' .. (i - 1))
   local ok, why = geo.teleport(g.lat, g.lon, 'Route ' .. name)
   if not ok then
@@ -767,6 +769,12 @@ function M.editCheckpoint(i)
   local g = st.recorder.checkpoints[i]
   st.recorder.edit = { index = i, point = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading,
                        needsAlt = g.needsAlt, fromGps = g.fromGps, width = g.width }, rev = 1 }
+  -- a route of gates: the heading its gate shows (its own, or along the
+  -- route when it has none), what the gate edit shows and turns from
+  local cpType = st.recorder.form and st.recorder.form.cpType
+  if cpType == routeStore.CP_GATES then
+    st.recorder.edit.gateHeading = st.recorder:gateHeadings(cpType)[i]
+  end
   st.message = nil
   pushState()
 end
@@ -1427,6 +1435,8 @@ function M.lookAtCheckpoint(i)
     return pushState()
   end
   local g = st.mode == 'recording' and st.recorder.checkpoints[i]
+  local e = g and st.recorder.edit
+  if e and e.index == i then g = e.point end   -- (being edited: where its draft is)
   local c, veh = gameCommands(), playerVehicle()
   local cam = rawget(_G, 'core_camera')
   if not (g and c and veh and cam and rawget(_G, 'quatFromDir') and rawget(_G, 'vec3')) then return end
@@ -1493,6 +1503,47 @@ lookCameraBack = function()
     if look.prev and look.prev ~= LOOK_CAM then pcall(cam.setByName, 0, look.prev) end
     if look.cam == 'free' then extensions.hook('onCameraToggled', { cameraType = 'GameCam' }) end
   end
+end
+
+-- The eye's camera follows a gate's draft as it's moved (its new place, as
+-- lookAtCheckpoint aims at it).
+local function lookFollow(pt)
+  local look, cam = st.lookCamera, rawget(_G, 'core_camera')
+  if not (look and look.cam == LOOK_CAM and cam and rawget(_G, 'vec3')) then return end
+  local okG, globals = pcall(cam.getGlobalCameras)
+  local c = okG and type(globals) == 'table' and globals[LOOK_CAM]
+  local p = c and geo.toGame(pt.lat, pt.lon, pt.alt or 0)
+  if not p then return end
+  if pt.needsAlt or not pt.alt then
+    local veh = playerVehicle()
+    if veh then p.z = carState(veh).z end
+  end
+  pcall(c.setRef, c, vec3(p.x, p.y, p.z))
+end
+
+-- A gate's edit, its buttons: nudge the draft (recorder.nudgePoint: what =
+-- 'heading', 'north', 'east', 'width' or 'alt', by amount, in degrees or
+-- metres). The gate is drawn at the draft as it changes.
+function M.nudgeEdit(what, amount)
+  local e = st.mode == 'recording' and st.recorder.edit
+  if not e then return end
+  if not recorderMod.nudgePoint(e.point, what, amount, e.gateHeading) then return end
+  e.carPreview = nil
+  if what == 'north' or what == 'east' or what == 'alt' then lookFollow(e.point) end
+  pushState()
+end
+
+-- A gate's edit, the move buttons' reset: back where the checkpoint is (its
+-- heading and width as they are in the draft).
+function M.resetEditPosition()
+  local e = st.mode == 'recording' and st.recorder.edit
+  local g = e and st.recorder.checkpoints[e.index]
+  if not g then return end
+  local p = e.point
+  p.lat, p.lon, p.alt, p.needsAlt, p.fromGps, p.src = g.lat, g.lon, g.alt, g.needsAlt, g.fromGps, g.src
+  e.carPreview, e.error = nil, nil
+  lookFollow(p)
+  pushState()
 end
 
 -- Back to the car's camera, if the app made it free and it still is (the
@@ -1949,11 +2000,18 @@ update = function(dtReal, dtSim, _dtRaw)
       local cpType = st.recorder.form and st.recorder.form.cpType
       local gates = cpType == routeStore.CP_GATES
       local headings = gates and st.recorder:gateHeadings(cpType)
+      -- a gate being edited: drawn at its draft, as its buttons move it
+      local ed = gates and st.recorder.edit
       for i, g in ipairs(st.recorder.checkpoints) do
+        local h = headings and headings[i]
+        if ed and i == ed.index and not ed.carPreview then
+          g = ed.point
+          h = g.headingSet and g.heading or ed.gateHeading or h
+        end
         local pos = geo.toGame(g.lat, g.lon, g.alt or 0)
         if pos then
           local f = { pos = pos, width = g.width, needsAlt = g.needsAlt }
-          if gates then f.gate = gateDir(g.lat, g.lon, g.alt, headings[i]) end
+          if gates then f.gate = gateDir(g.lat, g.lon, g.alt, h) end
           frames[#frames + 1] = f
         end
       end

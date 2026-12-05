@@ -178,6 +178,34 @@ function M.setPointField(p, field, value)
   return nil, 'Unknown field'
 end
 
+-- Nudge a point (a gate's edit, its buttons): what = 'heading' (degrees,
+-- + clockwise, from baseHeading if it has none set: the heading its gate
+-- shows), 'north' / 'east' (metres, - for south / west), 'width' (metres,
+-- kept within MIN_WIDTH..MAX_WIDTH) or 'alt' (metres; not without a height
+-- yet). Returns ok, or nil, why.
+function M.nudgePoint(p, what, amount, baseHeading)
+  amount = tonumber(amount)
+  if not p or not p.lat or not amount or amount ~= amount or math.abs(amount) == math.huge then
+    return nil, 'Not a step'
+  end
+  if what == 'heading' then
+    local h = p.headingSet and p.heading or baseHeading or p.heading or 0
+    p.heading, p.headingSet = round((h + amount) % 360, 1) % 360, true
+  elseif what == 'north' or what == 'east' then
+    local bearing = what == 'north' and (amount >= 0 and 0 or 180) or (amount >= 0 and 90 or 270)
+    local lat, lon = geo.destination(p.lat, p.lon, bearing, math.abs(amount))
+    p.lat, p.lon = round(lat, 7), round(lon, 7)
+  elseif what == 'width' then
+    p.width = round(math.max(M.MIN_WIDTH, math.min(M.MAX_WIDTH, (p.width or M.MIN_WIDTH) + amount)), 1)
+  elseif what == 'alt' then
+    if p.needsAlt or type(p.alt) ~= 'number' then return nil, 'No height yet' end
+    p.alt = round(p.alt + amount, 2)
+  else
+    return nil, 'Unknown field'
+  end
+  return true
+end
+
 -- Add a checkpoint at the car. pose: beamngEarth_api.pose().
 function Recorder:addFromCar(pose)
   local g, err = M.pointFromCar(pose)

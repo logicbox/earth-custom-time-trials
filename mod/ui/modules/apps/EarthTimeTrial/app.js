@@ -48,7 +48,7 @@ angular.module('beamng.apps')
             scope.editForm.text = ed.point.lat.toFixed(6) + ', ' + ed.point.lon.toFixed(6)
             if (!scope.editKey || scope.editKey.split(':')[0] !== String(ed.index)) scope.editForm.advanced = false
           }
-          if (ed) showAdvanced(ed.point)
+          if (ed) showAdvanced(ed.point, ed)
           scope.editKey = edKey
           // a checkpoint added: scroll the checkpoint list to the end, so the new one shows
           // (not for the ones a route opens with, to edit it: then the list starts at the top)
@@ -253,7 +253,44 @@ angular.module('beamng.apps')
         var r = scope.s.recorder
         return !!(r && !r.looking && r.editDistance != null && r.editDistance > r.drawDistance)
       }
-      scope.cancelGateEdit = function () { call('cancelEdit') }
+      scope.cancelGateEdit = function () { nudgeStop(); call('cancelEdit') }
+      // A gate's edit, its buttons: a press nudges the draft one step (0.1 m,
+      // or 0.1 degrees); held, after NUDGE_DELAY it repeats every NUDGE_TICK,
+      // the step doubling every NUDGE_DOUBLE up to the field's cap (per tick)
+      var NUDGE_STEP = 0.1, NUDGE_DELAY = 400, NUDGE_TICK = 80, NUDGE_DOUBLE = 600   // ms
+      var NUDGE_CAP = { heading: 5, north: 1, east: 1, width: 0.5, alt: 0.5 }   // about 60 deg/s, 12 m/s, 6 m/s
+      var nudging = null
+      function nudgeOnce (what, dir, held) {
+        var step = Math.min(NUDGE_CAP[what], NUDGE_STEP * Math.pow(2, held / NUDGE_DOUBLE))
+        call('nudgeEdit', what, dir * Math.round(step * 10) / 10)
+      }
+      function nudgeStop () {
+        if (!nudging) return
+        clearTimeout(nudging.delay); clearInterval(nudging.tick)
+        nudging = null
+      }
+      scope.nudgeStart = function (what, dir, ev) {
+        if (ev && ev.button) return   // (the left button only)
+        nudgeStop()
+        nudgeOnce(what, dir, 0)
+        var n = nudging = {}
+        n.delay = setTimeout(function () {
+          var t0 = Date.now()
+          n.tick = setInterval(function () {
+            if (!scope.gateEdit()) return nudgeStop()
+            nudgeOnce(what, dir, Date.now() - t0)
+          }, NUDGE_TICK)
+        }, NUDGE_DELAY)
+      }
+      scope.nudgeStop = nudgeStop
+      document.addEventListener('mouseup', nudgeStop)
+      scope.$on('$destroy', function () { nudgeStop(); document.removeEventListener('mouseup', nudgeStop) })
+      scope.resetEditPosition = function () { call('resetEditPosition') }
+      // the gate edit's Height: nothing to nudge until the checkpoint has a height
+      scope.editHasAlt = function () {
+        var e = scope.gateEdit()
+        return !!(e && typeof e.point.alt === 'number' && !e.point.needsAlt)
+      }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
         if (e && !scope.gateEdit()) {
@@ -318,6 +355,8 @@ angular.module('beamng.apps')
       scope.askWarp = function (i) {
         var g = scope.s.recorder && scope.s.recorder.checkpoints[i]
         if (!g) return
+        var ed = scope.s.recorder.edit
+        if (ed && ed.index === i + 1) g = ed.point   // (being edited: where its draft is)
         var name = scope.checkpointLabel(i)
         scope.confirm({
           title: 'Warp to ' + name,
@@ -528,14 +567,16 @@ angular.module('beamng.apps')
       }
       scope.heightUnit = function () { return imperial() ? 'ft' : 'm' }
       var FT = 0.3048
-      function showAdvanced (pt) {
+      function showAdvanced (pt, ed) {
         var active = document.activeElement
-        var inputs = element[0].querySelectorAll('.ett-modal .advanced input')
+        var inputs = element[0].querySelectorAll('.ett-modal .advanced input, .cp-edit .cp-grid input')
         var typing = Array.prototype.indexOf.call(inputs, active) >= 0
         if (typing) return   // don't overwrite what's being typed
         scope.editForm.alt = (typeof pt.alt === 'number' && !pt.needsAlt)
           ? String(Math.round((imperial() ? pt.alt / FT : pt.alt) * 10) / 10) : ''
-        scope.editForm.heading = String(Math.round((pt.heading || 0) * 10) / 10)
+        // (a gate's: the heading its gate shows, until one's set)
+        var heading = (!pt.headingSet && ed && typeof ed.gateHeading === 'number') ? ed.gateHeading : (pt.heading || 0)
+        scope.editForm.heading = String(Math.round(heading * 10) / 10)
         scope.editForm.width = typeof pt.width === 'number'
           ? String(Math.round((imperial() ? pt.width / FT : pt.width) * 10) / 10) : ''
       }

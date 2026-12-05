@@ -10,6 +10,7 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 ### Added
 - **Add Checkpoint from Vehicle binding**: bind a key or button to Add from car in the game's Controls (Gameplay).
 - **Clone Route**: a button on Edit Route copies the route, then edits the copy.
+- **Gate editing**: rotate, move, widen and raise a gate with buttons (held, faster), and look at it with the eye.
 - **Insert Checkpoint**: while making a route, insert a checkpoint at the car between the two you're driving between.
 
 ### Changed

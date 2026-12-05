@@ -154,6 +154,38 @@ describe('recorder', function()
     assert.is_nil((recorder.setPointField(p, 'width', '100')))
   end)
 
+  it('nudges a gate\'s draft: turned from the gate\'s heading, moved, wider, higher', function()
+    local p = { lat = 43.97, lon = 7.39, alt = 100, heading = 0, width = 8 }
+    -- turned from the heading the gate shows until one is set, wrapping round
+    assert.is_true(recorder.nudgePoint(p, 'heading', -0.1, 90))
+    assert.equal(89.9, p.heading); assert.is_true(p.headingSet)
+    assert.is_true(recorder.nudgePoint(p, 'heading', 0.2, 10))   -- (its own now)
+    assert.equal(90.1, p.heading)
+    p.heading = 359.95
+    assert.is_true(recorder.nudgePoint(p, 'heading', 0.1))
+    assert.near(0.1, p.heading, 1e-9)
+    -- moved north, then west, by the metre
+    local lat0, lon0 = p.lat, p.lon
+    assert.is_true(recorder.nudgePoint(p, 'north', 1))
+    assert.near(1, geo.distance(lat0, lon0, p.lat, p.lon), 0.02)
+    assert.truthy(p.lat > lat0); assert.equal(lon0, p.lon)
+    assert.is_true(recorder.nudgePoint(p, 'east', -1))
+    assert.truthy(p.lon < lon0)
+    -- the width kept within its limits
+    p.width = recorder.MAX_WIDTH - 0.05
+    assert.is_true(recorder.nudgePoint(p, 'width', 0.1))
+    assert.equal(recorder.MAX_WIDTH, p.width)
+    p.width = recorder.MIN_WIDTH
+    assert.is_true(recorder.nudgePoint(p, 'width', -0.1))
+    assert.equal(recorder.MIN_WIDTH, p.width)
+    -- higher, but not without a height yet
+    assert.is_true(recorder.nudgePoint(p, 'alt', 0.1))
+    assert.equal(100.1, p.alt)
+    p.alt, p.needsAlt = nil, true
+    assert.is_nil((recorder.nudgePoint(p, 'alt', 0.1)))
+    assert.is_nil((recorder.nudgePoint(p, 'sideways', 1)))
+  end)
+
   it('loads a saved route to edit, and builds it back the same', function()
     local route = { format = 1, id = 'abcd0001', name = 'Loop', type = 'circuit', createdAt = 'x',
       checkpoints = { { lat = 1, lon = 2, alt = 10, heading = 90, width = 8 },
