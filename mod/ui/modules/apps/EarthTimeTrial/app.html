@@ -177,6 +177,7 @@
     .ett .msg { color: #ffcf6b; margin: 4px 0; }
     /* paragraphs: spaced below, none above; the last in its box none below */
     .ett p, .ett p.msg { margin: 0 0 8px; }
+    .ett p.msg.two-lines { height: 2.6em; line-height: 1.3em; overflow: hidden; }   /* (Edit Route's warning: never more than two lines) */
     .ett p:last-child { margin-bottom: 0; }
     .ett button { background: #2d3440; color: #eee; border: 1px solid #455; border-radius: 3px;
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
@@ -888,7 +889,7 @@
         <div class="ett-body-recording">
           <p class="muted" ng-if="!s.recorder.editing">The first checkpoint is the start. Add it from your vehicle, facing the desired direction of your route.</p>
           <!-- editing a saved route: changing its checkpoints clears its times -->
-          <p class="msg" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</p>
+          <p class="msg two-lines" ng-if="s.recorder.editing">Changing checkpoints clears this route's times, splits, history and route map when saved.</p>
           <!-- GPS points are placed from the map, not driven: ask for a test run -->
           <p class="msg" ng-if="hasGpsCheckpoint()">GPS routes need test driving to get terrain height</p>
           <p class="add-from">
