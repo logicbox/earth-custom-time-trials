@@ -252,10 +252,11 @@ for the checkpoint after it (section 6.5).
    (or Cancel, or another move, drops it). The dialog's draft is kept in the
    extension, so it survives the game recreating the app. On a route of
    gates the edit opens instead over the whole of the list's room and the
-   Save / Cancel footer, at least 200 px tall (the room grows to make it so),
+   Save / Cancel footer, at least 332 px tall (the room grows to make it so),
    in solid black with the list's rounded corners, the rest of the app dimmed
    as round a dialog: the checkpoint's name and its warp link, a car and how
-   far the car is from the checkpoint in grey, an eye (in
+   far the car is from the checkpoint in grey; below it a **Checkpoint**
+   fieldset with, at its top right, a padlock (disabled for now) after an eye (in
    the link blue, crossed out until used) that looks at it with the mod's
    own camera, locked on the checkpoint (starting 10 m above it and 15 m
    back towards the car; the mouse and turn keys circle it, W/S and the
@@ -263,7 +264,16 @@ for the checkpoint after it (section 6.5).
    hasn't loaded that camera; disabled with the checkpoint further from the
    car than checkpoints are drawn, 2 km); pressed again, or
    the edit closing, it goes back to the camera the player had (its mode,
-   or the free camera where it was), then **Update** and **Cancel** (its fields still to come).
+   or the free camera where it was), then **Update** and **Cancel**. Inside the fieldset, its
+   controls laid out as a 2 x 2 table (each cell's contents centred both
+   ways, a row as tall as its tallest cell, each with its label in grey in a
+   row of its own above, so a row's labels line up; not wired up yet):
+   **Rotate** (a pointer button left, the heading, a pointer button right),
+   **Move** (pointer buttons north, east, south and west round a round reset
+   button); **Width** (a pointer button left with -, the width, one right
+   with +) and **Height** (a pointer button up with +, the height, one down
+   with -). A pointer button is a rounded square pointing its way, in a form
+   button's colours, its icon upright and centred on the shape.
 
    Editing a circuit, each checkpoint but the start also has a small
    button with a green circle (the map's start) after its edit button. It asks to **Make this checkpoint the start** ("Will
