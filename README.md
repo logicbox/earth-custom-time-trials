@@ -73,12 +73,12 @@ your layout.
 
 - Drive or teleport to the location your want your route to start.
 - Press + in the Time Trial app.
+- Select whether you want to use Simple or Gate (direction is important) style 
+  checkpoints.
 - Point your vehicle in your desired direction and press 'Add from car' this
   adds the start of your route.
-- Select whether you want to use Simple or Gate (direction is important) style 
-  checkpoints
 - Drive your route (recommended) and continue to add points or use the map to 
-  select a location then press 'Add from GPS'
+  select a location then press 'Add from GPS'.
 - On a sprint (point-to-point) the last point you place is the finish.
 - If you want a circuit, the last point you place will loop back to the start. 
   This needs at least 3 points including the start.
