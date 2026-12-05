@@ -1411,7 +1411,8 @@ end
 -- The eye on a gate's edit: look at checkpoint i with LOOK_CAM, the mod's
 -- own camera (core/cameraModes/earthTimeTrialLook.lua) that orbits the
 -- checkpoint and always looks at it, starting LOOK_HEIGHT m above it and
--- LOOK_BACK m towards the car (from the south with the car on it). If the
+-- LOOK_BACK m behind it, facing the way it faces (its gate's heading;
+-- without one, from the car's side). If the
 -- game hasn't loaded that camera, the free camera, set to the same view.
 -- Pressed again (or the edit closing), back to the camera the player had: its
 -- mode by name (orbit, driver, ...), or, if it was the free camera, where
@@ -1448,7 +1449,13 @@ function M.lookAtCheckpoint(i)
   local dx, dy = car.x - p.x, car.y - p.y
   local d = math.sqrt(dx * dx + dy * dy)
   if d > renderer.MAX_DRAW_DISTANCE then return end   -- (not drawn that far: nothing to see)
+  -- behind it, facing the way it faces (as the route arrives); without a
+  -- heading, from the car's side
   local back = d > 1 and { x = dx / d, y = dy / d } or { x = 0, y = -1 }
+  local h = (e and e.index == i) and (g.headingSet and g.heading or e.gateHeading or g.heading) or g.heading
+  local fwd = h and geo.headingToGame(g.lat, g.lon, g.alt or 0, h)
+  local fl = fwd and math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
+  if fl and fl > 1e-6 then back = { x = -fwd.x / fl, y = -fwd.y / fl } end
   local target = vec3(p.x, p.y, p.z)
   local look = { prev = activeCamName() }
   if look.prev == 'free' then
