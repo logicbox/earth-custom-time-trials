@@ -312,6 +312,9 @@ local function buildState()
                    gpsSet = gpsAddable(),   -- Add from GPS needs a new destination
                    gpsAny = (gps and gps.lat) and true or false,   -- editing: any destination will do
                    edit = st.recorder.edit }
+    -- a checkpoint's edit: whether its draft differs (a gate's Update is disabled until it does)
+    local e = st.recorder.edit
+    if e then e.changed = recorderMod.pointDiffers(e.point, st.recorder.checkpoints[e.index], e.gateHeading) end
     st.gpsSetShown = gpsKey()
     st.insertLegShown = s.recorder.insertAfter
     st.editDistShown = s.recorder.editDistance
@@ -838,12 +841,14 @@ function M.setEditField(field, value)
   local e = st.mode == 'recording' and st.recorder.edit
   if not e then return end
   local ok, err = recorderMod.setPointField(e.point, field, value)
-  local had = e.fieldError
+  local had, wasChanged = e.fieldError, e.changed
   e.fieldError = (not ok and err) or nil
   -- tell the app when the warning comes or goes (a valid value typed after
-  -- an empty or bad one clears it, and Update works again); not on every
-  -- keystroke otherwise, which would fight the typing
-  if e.fieldError ~= had then pushState() end
+  -- an empty or bad one clears it, and Update works again), or the draft
+  -- comes to differ from the checkpoint or not (a gate's Update); not on
+  -- every keystroke otherwise, which would fight the typing
+  local changed = recorderMod.pointDiffers(e.point, st.recorder.checkpoints[e.index], e.gateHeading)
+  if e.fieldError ~= had or changed ~= wasChanged then pushState() end
 end
 
 function M.applyEdit()

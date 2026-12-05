@@ -333,6 +333,10 @@
     .ett button.ptr.dir-e svg.icon { transform: translate(-12.5%, 0); }
     .ett button.ptr.dir-s svg.icon { transform: translate(0, -12.5%); }
     .ett button.ptr.dir-w svg.icon { transform: translate(12.5%, 0); }
+    /* out of range: a warning inside the fieldset at its bottom left (below the
+       Width controls, centred in a row as tall as Height's) */
+    .ett .cp-edit .out-of-range { position: absolute; left: 10px; bottom: 6px; color: #ffcf6b; font-size: 12px; line-height: 14px; }
+    .ett .cp-edit .cp-grid input.num:disabled { opacity: .45; }
     .ett .cp-edit .cp-tools { position: absolute; top: -4px; right: 8px; display: flex; align-items: center; gap: 6px; }
     .ett .cp-edit a.look, .ett .cp-edit a.lock { color: #8cc8ff; line-height: 0; cursor: pointer; }   /* the link colour */
     .ett .cp-edit a.lock.disabled { cursor: default; }
@@ -1034,46 +1038,48 @@
               <span class="lbl">Rotate</span>
               <span class="lbl">Move</span>
               <div class="cell rotate">
-                <button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('heading', -1, $event)" ng-mouseleave="nudgeStop()"
+                <button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('heading', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Rotate left" title="Rotate left"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.11 8.53 5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg></button>
                 <input type="text" class="num" aria-label="Heading" title="Heading, degrees from north" placeholder="°"
-                       ng-model="editForm.heading" ng-change="editFieldChanged('heading')">
-                <button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('heading', 1, $event)" ng-mouseleave="nudgeStop()"
+                       ng-disabled="gateFar()" ng-model="editForm.heading" ng-change="editFieldChanged('heading')">
+                <button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('heading', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Rotate right" title="Rotate right"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.55 5.55 11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42 1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"/></svg></button>
               </div>
               <div class="cell move">
-                <span class="mv-n"><button type="button" class="ptr dir-n" ng-mousedown="nudgeStart('forward', 1, $event)" ng-mouseleave="nudgeStop()"
+                <span class="mv-n"><button type="button" class="ptr dir-n" ng-mousedown="nudgeStart('forward', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Move forward" title="Move forward (the way the gate faces)"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg></button></span>
-                <span class="mv-w"><button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('right', -1, $event)" ng-mouseleave="nudgeStop()"
+                <span class="mv-w"><button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('right', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Move left" title="Move left"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button></span>
-                <span class="mv-c"><button type="button" class="reset" ng-click="resetEditPosition()" aria-label="Back where it is" title="Back where it is"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button></span>
-                <span class="mv-e"><button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('right', 1, $event)" ng-mouseleave="nudgeStop()"
+                <span class="mv-c"><button type="button" class="reset" ng-click="resetEditPosition()" ng-disabled="gateFar()" aria-label="Back where it is" title="Back where it is"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button></span>
+                <span class="mv-e"><button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('right', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Move right" title="Move right"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></button></span>
-                <span class="mv-s"><button type="button" class="ptr dir-s" ng-mousedown="nudgeStart('forward', -1, $event)" ng-mouseleave="nudgeStop()"
+                <span class="mv-s"><button type="button" class="ptr dir-s" ng-mousedown="nudgeStart('forward', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Move back" title="Move back"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"/></svg></button></span>
               </div>
               <span class="lbl">Width</span>
               <span class="lbl">Height</span>
               <div class="cell width">
-                <button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('width', -1, $event)" ng-mouseleave="nudgeStop()"
+                <button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('width', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Narrower" title="Narrower"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>
                 <input type="text" class="num" aria-label="Width" title="Width, {{ heightUnit() }}" placeholder="{{ heightUnit() }}"
-                       ng-model="editForm.width" ng-change="editFieldChanged('width')">
-                <button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('width', 1, $event)" ng-mouseleave="nudgeStop()"
+                       ng-disabled="gateFar()" ng-model="editForm.width" ng-change="editFieldChanged('width')">
+                <button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('width', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                         aria-label="Wider" title="Wider"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
               </div>
               <div class="cell height">
-                <button type="button" class="ptr dir-n" ng-mousedown="nudgeStart('alt', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="!editHasAlt()"
+                <button type="button" class="ptr dir-n" ng-mousedown="nudgeStart('alt', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar() || !editHasAlt()"
                         aria-label="Higher" title="Higher"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
                 <input type="text" class="num" aria-label="Height" title="Height, {{ heightUnit() }}" placeholder="{{ heightUnit() }}"
-                       ng-model="editForm.alt" ng-change="editFieldChanged('alt')">
-                <button type="button" class="ptr dir-s" ng-mousedown="nudgeStart('alt', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="!editHasAlt()"
+                       ng-disabled="gateFar()" ng-model="editForm.alt" ng-change="editFieldChanged('alt')">
+                <button type="button" class="ptr dir-s" ng-mousedown="nudgeStart('alt', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar() || !editHasAlt()"
                         aria-label="Lower" title="Lower"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>
               </div>
             </div>
+            <!-- further from the car than checkpoints are drawn: its controls disabled -->
+            <span class="out-of-range" ng-if="gateFar()">Gate out-of-range</span>
           </fieldset>
           <p class="btns">
-            <button class="primary" ng-click="applyGateEdit()" ng-disabled="gateEdit().error || gateEdit().fieldError">Update</button>
+            <button class="primary" ng-click="applyGateEdit()" ng-disabled="gateEdit().error || gateEdit().fieldError || !gateEdit().changed">Update</button>
             <button ng-click="cancelGateEdit()">Cancel</button>
           </p>
         </div>

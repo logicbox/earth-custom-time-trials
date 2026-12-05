@@ -192,6 +192,23 @@ describe('recorder', function()
     assert.is_nil((recorder.nudgePoint(p, 'sideways', 1)))
   end)
 
+  it('tells when an edit\'s draft differs from its checkpoint', function()
+    local g = { lat = 43.97, lon = 7.39, alt = 100, heading = 0, width = 8 }
+    local p = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading, width = g.width }
+    assert.is_false(recorder.pointDiffers(p, g, 90))
+    -- turned and back: the same as the gate shows it (90 along the route)
+    assert.is_true(recorder.nudgePoint(p, 'heading', 0.1, 90))
+    assert.is_true(recorder.pointDiffers(p, g, 90))
+    assert.is_true(recorder.nudgePoint(p, 'heading', -0.1, 90))
+    assert.is_false(recorder.pointDiffers(p, g, 90))
+    -- moved, wider, higher
+    for _, step in ipairs({ { 'forward', 0.1 }, { 'width', 0.1 }, { 'alt', 0.1 } }) do
+      local q = { lat = g.lat, lon = g.lon, alt = g.alt, heading = g.heading, width = g.width }
+      assert.is_true(recorder.nudgePoint(q, step[1], step[2], 90))
+      assert.is_true(recorder.pointDiffers(q, g, 90))
+    end
+  end)
+
   it('loads a saved route to edit, and builds it back the same', function()
     local route = { format = 1, id = 'abcd0001', name = 'Loop', type = 'circuit', createdAt = 'x',
       checkpoints = { { lat = 1, lon = 2, alt = 10, heading = 90, width = 8 },

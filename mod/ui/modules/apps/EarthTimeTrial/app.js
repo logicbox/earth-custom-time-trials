@@ -253,6 +253,11 @@ angular.module('beamng.apps')
         var r = scope.s.recorder
         return !!(r && !r.looking && r.editDistance != null && r.editDistance > r.drawDistance)
       }
+      // the gate's further from the car than checkpoints are drawn: its controls disabled
+      scope.gateFar = function () {
+        var r = scope.s.recorder
+        return !!(r && r.editDistance != null && r.editDistance > r.drawDistance)
+      }
       scope.cancelGateEdit = function () { nudgeStop(); call('cancelEdit') }
       // A gate's edit, its buttons: a press nudges the draft one step (0.1 m,
       // or 0.1 degrees); held, after NUDGE_DELAY it repeats every NUDGE_TICK,
@@ -270,14 +275,14 @@ angular.module('beamng.apps')
         nudging = null
       }
       scope.nudgeStart = function (what, dir, ev) {
-        if (ev && ev.button) return   // (the left button only)
+        if ((ev && ev.button) || scope.gateFar()) return   // (the left button only)
         nudgeStop()
         nudgeOnce(what, dir, 0)
         var n = nudging = {}
         n.delay = setTimeout(function () {
           var t0 = Date.now()
           n.tick = setInterval(function () {
-            if (!scope.gateEdit()) return nudgeStop()
+            if (!scope.gateEdit() || scope.gateFar()) return nudgeStop()
             nudgeOnce(what, dir, Date.now() - t0)
           }, NUDGE_TICK)
         }, NUDGE_DELAY)

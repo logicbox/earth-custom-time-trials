@@ -207,6 +207,19 @@ function M.nudgePoint(p, what, amount, baseHeading)
   return true
 end
 
+-- Whether an edit's draft p differs from checkpoint g (a gate's edit:
+-- Update disabled until it does). Headings compare as the gate shows them:
+-- gateHeading for one with none set.
+function M.pointDiffers(p, g, gateHeading)
+  if not p or not g then return false end
+  if p.lat ~= g.lat or p.lon ~= g.lon or p.width ~= g.width then return true end
+  if (p.needsAlt and true or false) ~= (g.needsAlt and true or false) then return true end
+  if not p.needsAlt and p.alt ~= g.alt then return true end
+  local hp = p.headingSet and p.heading or gateHeading or p.heading or 0
+  local hg = g.headingSet and g.heading or gateHeading or g.heading or 0
+  return hp ~= hg
+end
+
 -- Add a checkpoint at the car. pose: beamngEarth_api.pose().
 function Recorder:addFromCar(pose)
   local g, err = M.pointFromCar(pose)
