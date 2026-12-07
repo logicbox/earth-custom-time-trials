@@ -8,7 +8,8 @@
 ## Docs
 - docs/DESIGN.md: don't update it with each change; bring it up to date
   in one go when preparing a release.
-- CHANGELOG.md: player-visible changes go under Unreleased, a bold name and
+- CHANGELOG.md: don't add to it with each change; write the release's
+  entries when preparing it. Player-visible changes only, a bold name and
   one short line each. Nothing minor or dev-only (build script options).
 - docs/RESEARCH.md: only the mod's own research; keep its Contents index up
   to date.
