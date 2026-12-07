@@ -292,6 +292,12 @@
       background: #000; border-radius: 8px 0 8px 8px; }
     .ett.tab-right .ett-body-recording-cp-area .cp-edit { left: 0; right: -30px; border-radius: 0 8px 8px 0; }
     .ett .cp-edit ul.cps li { border-radius: 8px; }
+    .ett .cp-edit p.update-from { flex: none; margin: 0 0 8px; }
+    /* (quieter than the Add buttons: see-through on the black, a thin edge) */
+    .ett .cp-edit p.update-from button { background: transparent; border-color: #3a4248; color: #ccc; }
+    .ett .cp-edit p.update-from button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .ett .cp-edit p.update-from button:disabled, .ett .cp-edit p.update-from button:disabled:hover { background: transparent; border-color: #3a4248; color: #778; }
+    .ett .cp-edit .msg { flex: none; margin: -4px 0 8px; }
     .ett .cp-edit .cp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 0 8px; padding-right: 8px; }
     .ett .cp-edit fieldset.cp { position: relative; min-height: 24px; margin: 0; padding: 2px 8px 8px;
       border: 1px solid #3a4248; border-radius: 8px; }
@@ -1023,6 +1029,18 @@
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>{{ fmtDist(s.recorder.editDistance) }}</span>
             </li>
           </ul>
+          <!-- move it to the car (facing the way the car does) or to the GPS
+               destination (facing as it did), as the Add buttons; icons Material
+               Icons ("directions_car", "gps_fixed"), Apache-2.0 -->
+          <p class="add-from update-from">
+            <button class="withicon" ng-click="editFrom('car')">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Update from car</button>
+            <button class="withicon" ng-click="editFrom('gps')"
+                    ng-disabled="gateEdit().index === 1 || !s.recorder.gpsAny"
+                    title="{{ gateEdit().index === 1 ? 'The start is placed from the car' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>Update from GPS</button>
+          </p>
+          <div class="msg" ng-if="gateEdit().error">{{ gateEdit().error }}</div>
           <!-- the fieldset scrolls, when the app is too short for it; Update and Cancel stay in view -->
           <div class="cp-scroll">
             <fieldset class="cp">

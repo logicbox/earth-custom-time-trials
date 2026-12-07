@@ -798,6 +798,8 @@ function M.editCheckpoint(i)
   pushState()
 end
 
+local lookFollow   -- (below: the eye's camera following a gate's draft)
+
 -- source: 'car' or 'gps'
 function M.setEditFrom(source)
   local e = st.mode == 'recording' and st.recorder.edit
@@ -815,8 +817,16 @@ function M.setEditFrom(source)
   end
   if p then
     p.width = e.point.width   -- the width set in Advanced stays
+    -- a gate's edit (drawn at its draft): from the car it faces the way the
+    -- car does, from the GPS the way it faced
+    local gate = e.gateHeading ~= nil
+    if gate then
+      if source == 'gps' then p.heading = e.point.headingSet and e.point.heading or e.gateHeading end
+      p.headingSet = true
+    end
     e.point, e.rev, e.error, e.fieldError = p, e.rev + 1, nil, nil
-    e.carPreview = source == 'car' or nil
+    e.carPreview = (source == 'car' and not gate) or nil
+    if gate then lookFollow(p) end
   else
     e.error = err
   end
@@ -1536,7 +1546,7 @@ end
 
 -- The eye's camera follows a gate's draft as it's moved (its new place, as
 -- lookAtCheckpoint aims at it).
-local function lookFollow(pt)
+function lookFollow(pt)
   local look, cam = st.lookCamera, rawget(_G, 'core_camera')
   if not (look and look.cam == LOOK_CAM and cam and rawget(_G, 'vec3')) then return end
   local okG, globals = pcall(cam.getGlobalCameras)
