@@ -1166,7 +1166,7 @@
     <div class="ett-body ett-col records">
       <div class="rec-head">
         <span class="rec-name" title="{{ s.route.name }}">{{ s.route.name }}</span>
-        <span class="rec-total muted">Total Attempts <b>{{ s.records.total || 0 }}</b></span>
+        <span class="rec-total muted">{{ s.route.type === 'circuit' ? 'Total Laps' : 'Total Attempts' }} <b>{{ s.records.total || 0 }}</b></span>
       </div>
       <!-- the fastest of any car: a sprint's best run, a circuit's lap record -->
       <div class="rec-best" ng-if="s.records.fastest">
