@@ -241,7 +241,10 @@ for the checkpoint after it (section 6.5).
    instead, with no ~.
 
    Clicking a checkpoint's row (an orange tab shows on hover) opens a
-   dialog with its position (typed, or from the car or the GPS) and an
+   dialog headed by the draft's position as a link (a teleport pin first)
+   to **Warp** the car there (BeamNG.Earth's teleport, then turned to its
+   heading; its question shows over the dialog, which comes back after),
+   then its position (typed, or from the car or the GPS) and an
    **Advanced** section with its **Altitude** (empty: measured when the car
    comes near), **Heading** and **Width** (3 to 60 m). A value that isn't
    valid shows why in yellow and disables **Update**. A typed or GPS
@@ -252,10 +255,14 @@ for the checkpoint after it (section 6.5).
 
    **Advanced checkpoint editing** (a route of gates): the edit opens over
    the list's room and the Save / Cancel footer instead, in solid black, the
-   rest of the app dimmed. Its top row has the checkpoint's name, its
-   position as a link (a teleport pin first) to **Warp** the car there
-   (BeamNG.Earth's teleport, then turned to its heading), and how far the
-   car is from it. Below, a **Checkpoint** fieldset:
+   rest of the app dimmed. While it's open the panel stretches to the app's
+   full height, so the edit runs from the list's top to the app's bottom at
+   any app size. Its top row has the checkpoint's name, its position as the
+   warp link and how far the car is from it; at its bottom, **Update** and
+   **Cancel**. Between them, scrolling when the app is too short for it:
+   **Update from car** (the gate facing the way the car does) and **Update
+   from GPS** (facing as it did), quiet see-through buttons, then a
+   **Checkpoint Fine-tune** fieldset:
    - **Rotate**, **Move** (with a reset to where it was), **Width** and
      **Height**, a 2 x 2 table of pointer buttons round a number field
      each. A press nudges the draft 0.1 m or 0.1 degrees; held, the step

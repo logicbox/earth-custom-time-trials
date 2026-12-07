@@ -7,6 +7,13 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-07
+
+### Fixed
+- **Advanced checkpoint editing**: fills the app's height; in a short app its controls scroll, with Update and Cancel always in view.
+- **Advanced checkpoint editing**: Update from car and Update from GPS, as in the Simple edit dialog.
+- **Edit checkpoint**: the warp link is back, at the top of the dialog.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added
