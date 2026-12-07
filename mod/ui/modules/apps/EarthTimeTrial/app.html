@@ -478,7 +478,10 @@
     /* the Route Record page: the route's name, its best time large with an
        orange trophy, then every run in a screen, rows like the timing list
        filling the space left (and scrolling) */
-    .ett .records .rec-name { flex: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .records .rec-head { flex: none; display: flex; align-items: baseline; gap: 8px; }
+    .ett .records .rec-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ett .records .rec-total { flex: none; white-space: nowrap; }
+    .ett .records .rec-total b { color: #e8eaed; font-variant-numeric: tabular-nums; }
     .ett .records .rec-best { flex: none; display: flex; align-items: center; gap: 8px; margin: 6px 0 8px;
                               font-size: 18px; white-space: nowrap; min-width: 0; }
     .ett .records .rec-best svg { flex: none; transform: translateY(-1.5px); }   /* the cup level with the digits */
@@ -1147,7 +1150,10 @@
   <div class="ett-mode" ng-if="s.mode === 'run' && s.records">
     <h3>{{ s.route.type === 'circuit' ? 'Lap' : 'Sprint' }} Records</h3>
     <div class="ett-body ett-col records">
-      <div class="rec-name" title="{{ s.route.name }}">{{ s.route.name }}</div>
+      <div class="rec-head">
+        <span class="rec-name" title="{{ s.route.name }}">{{ s.route.name }}</span>
+        <span class="rec-total muted">Total Attempts <b>{{ s.records.total || 0 }}</b></span>
+      </div>
       <!-- the fastest of any car: a sprint's best run, a circuit's lap record -->
       <div class="rec-best" ng-if="s.records.fastest">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#e59a2a" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>

@@ -486,13 +486,15 @@ function M.recordsOf(times, circuit)
       end
     end
   end
-  local runs = {}
+  local runs, total = {}, 0   -- total: every run (a circuit's laps), not only those listed
   for _, h in ipairs(times.history or {}) do
     local t = circuit and h.lap or h.total
-    if type(t) == 'number' then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
-    if #runs >= M.RECORDS_SHOWN then break end
+    if type(t) == 'number' then
+      total = total + 1
+      if #runs < M.RECORDS_SHOWN then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
+    end
   end
-  return { fastest = fastest, runs = #runs > 0 and runs or nil }
+  return { fastest = fastest, runs = #runs > 0 and runs or nil, total = total }
 end
 
 return M

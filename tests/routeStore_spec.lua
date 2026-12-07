@@ -150,10 +150,10 @@ describe('routes', function()
     store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 61, date = 'l1' })
     store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 59.5, date = 'l2' })
     local c = store.recordsOf(laps, true)
-    assert.equal(59.5, c.fastest.time); assert.equal(2, #c.runs)
+    assert.equal(59.5, c.fastest.time); assert.equal(2, #c.runs); assert.equal(2, c.total)
     -- none yet
     local none = store.recordsOf({ fastestRun = {}, history = {} }, false)
-    assert.is_nil(none.fastest); assert.is_nil(none.runs)
+    assert.is_nil(none.fastest); assert.is_nil(none.runs); assert.equal(0, none.total)
   end)
 
   it('lists and reads the import folder\'s files, and nothing outside it', function()
@@ -293,6 +293,7 @@ describe('times', function()
     local r = store.recordsOf(t, false)
     assert.equal(store.RECORDS_SHOWN, #r.runs)
     assert.equal(1000 - n, r.runs[1].time)   -- the newest
+    assert.equal(n, r.total)   -- every run counted, not only those listed
   end)
 
   it('records runs to disk', function()
