@@ -145,6 +145,7 @@ describe('routes', function()
     assert.equal(80, r.fastest.time); assert.equal('Car B', r.fastest.name)
     assert.equal(3, #r.runs)
     assert.equal(85, r.runs[1].time); assert.equal('d3', r.runs[1].date)   -- newest first
+    assert.equal('b/y', r.fastest.vehicle); assert.equal('a/x', r.runs[1].vehicle)   -- its car, to restart with
     -- a circuit: its laps
     local laps = { fastestRun = {}, history = {} }
     store.applyLap(laps, { vehicle = 'a/x', name = 'Car A', time = 61, date = 'l1' })
@@ -154,6 +155,18 @@ describe('routes', function()
     -- none yet
     local none = store.recordsOf({ fastestRun = {}, history = {} }, false)
     assert.is_nil(none.fastest); assert.is_nil(none.runs); assert.equal(0, none.total)
+  end)
+
+  it('turns a record key back into its car\'s config', function()
+    local path, model, config = store.configPath('bastion/sport_gt_A')
+    assert.equal('vehicles/bastion/sport_gt_A.pc', path)
+    assert.equal('bastion', model); assert.equal('sport_gt_A', config)
+    assert.equal('bastion/sport_gt_A', store.vehicleKey(path))   -- and back
+    assert.is_nil(store.configPath('bastion'))
+    assert.is_nil(store.configPath('a/b/c'))
+    assert.is_nil(store.configPath('../x'))
+    assert.is_nil(store.configPath('a\\b/c'))
+    assert.is_nil(store.configPath(nil))
   end)
 
   it('lists and reads the import folder\'s files, and nothing outside it', function()

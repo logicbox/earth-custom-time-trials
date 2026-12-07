@@ -406,6 +406,17 @@ function M.vehicleKey(partConfig)
   return model .. '/' .. config
 end
 
+-- The other way: a record key's config file ("bastion/sport_gt_A" ->
+-- "vehicles/bastion/sport_gt_A.pc"), and its model and config names, to
+-- change to that car. nil for anything not shaped like a key (a model and a
+-- config, no path in either).
+function M.configPath(key)
+  if type(key) ~= 'string' then return nil end
+  local model, config = key:match('^([^/\\]+)/([^/\\]+)$')
+  if not model or model == '..' or config == '..' or model == '.' or config == '.' then return nil end
+  return 'vehicles/' .. model .. '/' .. config .. '.pc', model, config
+end
+
 local function addHistory(times, entry)
   table.insert(times.history, 1, entry)
 end
@@ -482,7 +493,7 @@ function M.recordsOf(times, circuit)
     for vehicle, r in pairs(from) do
       local t = type(r) == 'table' and (circuit and r.time or r.total)
       if type(t) == 'number' and (not fastest or t < fastest.time) then
-        fastest = { time = t, name = r.name or vehicle, date = r.date }
+        fastest = { time = t, name = r.name or vehicle, date = r.date, vehicle = vehicle }
       end
     end
   end
@@ -491,7 +502,7 @@ function M.recordsOf(times, circuit)
     local t = circuit and h.lap or h.total
     if type(t) == 'number' then
       total = total + 1
-      if #runs < M.RECORDS_SHOWN then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date } end
+      if #runs < M.RECORDS_SHOWN then runs[#runs + 1] = { time = t, name = h.name or h.vehicle, date = h.date, vehicle = h.vehicle } end
     end
   end
   return { fastest = fastest, runs = #runs > 0 and runs or nil, total = total }

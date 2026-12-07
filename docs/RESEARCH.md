@@ -192,6 +192,17 @@ us, beyond the table in DESIGN.md section 3.1:
   `parkingbrake_input`; the gear as `gearIndex`. The GE side reads them by
   queueing vehicle Lua that calls back with `obj:queueGameEngineLua`.
   `controller.setFreeze(1)` holds the car still and inputs still register.
+- **[source]** Changing the player's car (as the vehicle selector does):
+  `core_vehicles.replaceVehicle(model, { config = config })`, the config
+  name alone (`sport_gt_A`) or a `.pc` path; `prepareConfigData` turns a
+  bare name into `/vehicles/<model>/<config>.pc`. It rebuilds the car in
+  place: the same object id, near where it was (`cling`), entered again if
+  it was the player's. So it's not `onVehicleSwitched` (though entering it
+  again may fire that with the same id): it hooks `onVehicleReplaced(vehId)`
+  straight away, then `onVehicleSpawned(vehId, veh)` once the new car has
+  spawned. A config that's gone (a removed mod car, a deleted config) falls
+  back to the model's default, so check `FS:fileExists('/vehicles/...pc')`
+  first. `spawnNewVehicle` spawns another car instead of replacing.
 
 ### The camera
 

@@ -33,6 +33,7 @@ local DEV = settings.isDevVersion(version.mod)
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local AUTO_START_WAIT = 15     -- s a quick restart waits, once teleported, for the car to be ready in the start
+local CAR_WAIT = 15            -- s Restart with a record's car waits for the new car to spawn, before teleporting anyway
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
@@ -49,6 +50,7 @@ local st = {
   route = nil,
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
+  pendingCar = nil,    -- Restart with a record's car: s left waiting for the new car to spawn, then to the start
   autoStart = nil,     -- a quick restart (a sprint's restart button): s left to Start by itself once the car's ready in the start
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
@@ -1656,6 +1658,7 @@ function dropRoute()
   syncFreeze()
   st.pendingTeleport = false
   st.autoStart = nil
+  st.pendingCar = nil
   if st.mode == 'run' then st.mode = 'idle' end
 end
 
@@ -1669,9 +1672,32 @@ end
 
 -- The route page's Records: the Route Record page, its best time and every
 -- run (from its times file, read now: no runs happen while it's open).
+-- Can the game spawn the car a record was set in: is its config there still
+-- (not a removed mod car or a deleted config)?
+local function carAvailable(key)
+  local path = routeStore.configPath(key)
+  local fs = rawget(_G, 'FS')
+  if not path or not fs then return false end
+  local ok, there = pcall(function() return fs:fileExists('/' .. path) end)
+  return ok and there == true
+end
+
+-- Each record's car: avail if it can be changed to (its restart icon).
+local function markCars(records)
+  local seen = {}
+  local function avail(key)
+    if not key then return false end
+    if seen[key] == nil then seen[key] = carAvailable(key) end
+    return seen[key]
+  end
+  if records.fastest then records.fastest.avail = avail(records.fastest.vehicle) end
+  for _, r in ipairs(records.runs or {}) do r.avail = avail(r.vehicle) end
+  return records
+end
+
 function M.openRecords()
   if not st.route or not st.session or st.session.state ~= 'approach' then return end
-  st.records = routeStore.recordsOf(routeStore.loadTimes(st.route.id), st.route.type == 'circuit')
+  st.records = markCars(routeStore.recordsOf(routeStore.loadTimes(st.route.id), st.route.type == 'circuit'))
   pushState()
 end
 
@@ -1748,6 +1774,55 @@ function M.quickRestart()
   pushState()
   M.teleportToStart()
   st.autoStart = st.pendingTeleport and AUTO_START_WAIT or nil
+end
+
+-- The Route Record page's restart icons: change to the car a record was set
+-- in (key: its record key), then to the start, ready but not started. The
+-- car being driven already: straight to the start. Otherwise the game
+-- replaces the car in place (core_vehicles.replaceVehicle); once it has
+-- spawned (onVehicleSpawned, or after CAR_WAIT s) it's teleported.
+local function recordsHaveCar(key)
+  local r = st.records
+  if not r then return false end
+  if r.fastest and r.fastest.vehicle == key then return true end
+  for _, run in ipairs(r.runs or {}) do if run.vehicle == key then return true end end
+  return false
+end
+
+function M.raceWith(key)
+  local s = st.session
+  if not (s and st.route and s.state == 'approach') then return end
+  if not recordsHaveCar(key) or not carAvailable(key) then return end
+  st.records = nil   -- back to the route's page
+  refreshVehicle()
+  if st.vehicle == key then M.teleportToStart(); return end
+  local _, model, config = routeStore.configPath(key)
+  local cv = rawget(_G, 'core_vehicles')
+  local ok, err = pcall(function() return cv.replaceVehicle(model, { config = config }) end)
+  if not ok then
+    notify('Could not change car: ' .. tostring(err))
+    pushState()
+    return
+  end
+  st.pendingCar = CAR_WAIT
+  st.message = 'Changing car...'
+  pushState()
+end
+
+-- The new car's there (or waited long enough): its records, then the start.
+local function carChanged()
+  st.pendingCar = nil
+  refreshVehicle()
+  if st.session and st.route then
+    st.session.fastestRun = st.vehicle and routeStore.fastestRunFor(st.route.id, st.vehicle) or nil
+    M.teleportToStart()
+  end
+end
+
+local function pollPendingCar(dtReal)
+  if not st.pendingCar then return end
+  st.pendingCar = st.pendingCar - dtReal
+  if st.pendingCar <= 0 then carChanged() end
 end
 
 -- A quick restart's Start, once the teleport's done and the car is set down
@@ -2196,6 +2271,7 @@ update = function(dtReal, dtSim, _dtRaw)
   local pos, speed = carState(veh)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
   pollAutoStart(dtReal)
+  pollPendingCar(dtReal)
   if st.trace and st.session.state == 'running' then st.trace:add(tracePose()) end
   handleEvents()
   syncFreeze()
@@ -2316,6 +2392,13 @@ function M.onExtensionUnloaded()
     if veh then setFreeze(veh, false) end
     st.frozenVehId = nil
   end
+end
+
+-- Restart with a record's car: the replaced car has spawned (raceWith).
+function M.onVehicleSpawned(vehId)
+  if not st.pendingCar then return end
+  local veh = playerVehicle()
+  if veh and veh:getID() == vehId then carChanged() end
 end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)

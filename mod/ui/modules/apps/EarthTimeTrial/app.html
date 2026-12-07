@@ -491,10 +491,22 @@
     .ett .records .rec-list { flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; padding: 6px; }
     .ett .records .rec-list .ett-rows { flex: 1 1 auto; height: auto; min-height: 0; margin: 0; }
     .ett .records .rec-list table { width: 100%; table-layout: fixed; }
-    .ett .records .rec-list col.c-time { width: 76px; }
-    .ett .records .rec-list col.c-date { width: 96px; }
+    .ett .records .rec-list col.c-time { width: 70px; }   /* "10:00.000" */
+    .ett .records .rec-list col.c-date { width: 82px; }   /* "31/12 23:59" */
     .ett .records .rec-list td.car { overflow: hidden; text-overflow: ellipsis; }
     .ett .records .rec-list .none { padding: 2px 6px; }
+    .ett .records .rec-list col.c-go { width: 24px; }   /* the icon (20px) and a little space */
+    .ett .records .rec-list td.go { padding: 0 4px 0 0; }
+    /* a record's restart icon (its car, to the start): grey, no button look;
+       dimmed and inert when the car isn't installed */
+    .ett .records .rec-go { flex: none; display: inline-flex; align-items: center; justify-content: center;
+                            width: 20px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 4px;
+                            background: transparent; line-height: 0; color: #9aa; vertical-align: middle; }
+    .ett .records .rec-go svg { fill: currentColor; }
+    .ett .records button.rec-go { cursor: pointer; }
+    .ett .records button.rec-go:hover { color: #e8eaed; background: rgba(255, 255, 255, 0.08); }
+    .ett .records .rec-go.off { opacity: 0.35; cursor: default; }
+    .ett .records .rec-best .rec-go { margin-left: auto; }
     /* A dialog over the panel (editing a checkpoint, and later confirmations):
        a heavy backdrop over the whole panel, the box as small as it can be in
        its middle. Generic: a title, a body by kind, an OK and a Cancel. */
@@ -1159,14 +1171,23 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#e59a2a" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1.1 1.8A5 5 0 0 1 7 9zm10 0v2c0 .26 0 .53-.1.8A2 2 0 0 0 18 8V7zM7 20h10v1.5H7z"/></svg>
         <span class="t">{{ fmtTime(s.records.fastest.time) }}</span>
         <span class="car" title="{{ s.records.fastest.name }}">{{ s.records.fastest.name }}</span>
+        <button class="rec-go" ng-if="s.records.fastest.avail" ng-click="raceWith(s.records.fastest)"
+                title="Restart with this car" aria-label="Restart with this car"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button>
+        <span class="rec-go off" ng-if="!s.records.fastest.avail" title="This car isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span>
       </div>
       <div class="rec-best none muted" ng-if="!s.records.fastest">No best time yet</div>
-      <!-- the newest times (the last 50), like the timing list -->
+      <!-- the newest times (the last 50), like the timing list. Each row's (and
+           the best time's) restart icon changes to that car and goes to the
+           start, ready (Material Icons "replay"); "block" when the car isn't
+           installed any more (Apache-2.0) -->
       <div class="screen rec-list">
         <div class="ett-rows">
           <table>
-            <colgroup><col class="c-time"><col><col class="c-date"></colgroup>
+            <colgroup><col class="c-go"><col class="c-time"><col><col class="c-date"></colgroup>
             <tr ng-repeat="r in recordRuns() track by $index">
+              <td class="go"><button class="rec-go" ng-if="r.avail" ng-click="raceWith(r)"
+                  title="Restart with this car" aria-label="Restart with this car"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button><span
+                  class="rec-go off" ng-if="!r.avail" title="This car isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span></td>
               <td class="num">{{ fmtTime(r.time) }}</td>
               <td class="car" title="{{ r.name }}">{{ r.name }}</td>
               <td class="num muted" title="{{ r.date }}">{{ fmtDate(r.date) }}</td>
