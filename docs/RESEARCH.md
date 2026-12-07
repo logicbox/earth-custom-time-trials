@@ -213,12 +213,12 @@ us, beyond the table in DESIGN.md section 3.1:
   `onVehicleSpawned` nor `onVehicleMapmgrUpdate` (the GE hook the vehicle
   Lua's `mapmgr` queues once it has the road map, which the traffic spawner
   waits on): waiting on them, the icon stayed up until our 15 s fallback.
-- **[guess]** Instead we ask the car: a command queued on it
+- **[game]** Instead we ask the car: a command queued on it
   (`veh:queueLuaCommand`) runs once its vehicle Lua is running, and calls
   back with `obj:queueGameEngineLua`. Before replacing, the old car's
   vehicle Lua gets a global set, and the pings only answer without it, so
-  the first answer comes from the new car (if its vehicle Lua is a new state,
-  as we expect). Not yet checked in game.
+  the first answer comes from the new car: a replaced car's vehicle Lua is a
+  new state. It answered about 0.3 s after `replaceVehicle`.
 
 ### The camera
 
