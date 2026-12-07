@@ -362,7 +362,7 @@
     .ett .cp-edit a.look:hover { color: #b5dcff; }
     .ett .cp-edit a.look.disabled { opacity: .35; cursor: default; }
     .ett .cp-edit a.look.disabled:hover { color: #8cc8ff; }
-    .ett .cp-edit a.link.warp svg { vertical-align: -3px; margin-right: 2px; }   /* (its bar on the text's baseline, the pin the digits' height) */
+    .ett a.link.warp svg { vertical-align: -3px; margin-right: 2px; }   /* (its bar on the text's baseline, the pin the digits' height) */
     .ett .cp-edit span.car-dist { flex: none; display: flex; align-items: center; gap: 3px; margin: 0 4px 0 auto; color: #9aa; }   /* (right: the row's padding, as the eye had) */
     .ett .cp-edit p.btns { display: flex; justify-content: space-between; margin: auto 0 0; }
     .ett .cp-edit p.btns button { margin: 0; }
@@ -504,6 +504,7 @@
                       background: #22262d; border: 1px solid #455; border-radius: 6px;
                       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 24px 8px rgba(0, 0, 0, 0.8); }
     .ett .ett-modal .ett-foot { margin-top: 8px; }
+    .ett .ett-modal p.warp-row { margin: 0 0 6px; }
     .ett .ett-modal .coordrow { display: flex; align-items: center; gap: 4px; }
     .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
     .ett .ett-modal input.coords { width: 170px; font-variant-numeric: tabular-nums; }
@@ -1452,6 +1453,10 @@
       </div>
       <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->
       <div ng-if="modal().kind === 'editCheckpoint'">
+        <!-- where it is (its draft), a link to warp there, as the gate edit's
+             (Material Icons "pin_drop", Apache-2.0) -->
+        <p class="warp-row"><a href="" class="link warp" ng-click="askWarp(s.recorder.edit.index - 1)"
+              title="Warp to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ s.recorder.edit.point.lat.toFixed(5) }}, {{ s.recorder.edit.point.lon.toFixed(5) }}</a></p>
         <!-- the position, with the car and GPS buttons beside it (icons only, to fit) -->
         <div class="coordrow">
           <input type="text" class="coords" ng-model="editForm.text" ng-change="editTextChanged()"

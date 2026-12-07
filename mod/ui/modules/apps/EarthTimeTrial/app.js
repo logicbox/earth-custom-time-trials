@@ -303,7 +303,8 @@ angular.module('beamng.apps')
       }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
-        if (e && !scope.gateEdit()) {
+        // a question asked from the edit dialog (its warp link) shows over it, the edit back after
+        if (e && !scope.gateEdit() && !scope.confirmBox) {
           editModal.title = 'Edit ' + scope.checkpointLabel(e.index - 1)
           editModal.okDisabled = !!(e.error || e.fieldError)
           return editModal
