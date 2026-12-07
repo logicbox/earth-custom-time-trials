@@ -623,7 +623,7 @@ function M.newRoute()
   st.recorder = recorderMod.new({ defaultWidth = settings.get('checkpointWidth') })
   -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
-  st.recorder.form = { name = '', circuit = false, cpType = routeStore.DEFAULT_CP_TYPE }
+  st.recorder.form = { name = '', circuit = false, cpType = routeStore.NEW_ROUTE_CP_TYPE }
   st.mode = 'recording'
   st.message = nil
   pushState()

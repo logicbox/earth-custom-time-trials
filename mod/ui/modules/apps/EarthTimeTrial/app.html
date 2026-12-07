@@ -944,8 +944,8 @@
           <!-- the kind of checkpoint (cpType): two tabs on top of the form, the
               chosen one joining it -->
           <div class="cp-type" role="group" aria-label="Checkpoints">
-            <button ng-class="{ on: (form.cpType || 1) === 1 }" ng-click="setCpType(1)">Simple</button><button
-                    ng-class="{ on: form.cpType === 2 }" ng-click="setCpType(2)">Gates</button>
+            <button ng-class="{ on: form.cpType === 2 }" ng-click="setCpType(2)">Gates</button><button
+                    ng-class="{ on: (form.cpType || 1) === 1 }" ng-click="setCpType(1)">Simple</button>
             <!-- how far the car is from the last checkpoint (for even sectors); none before one -->
             <span class="last-cp" ng-if="s.recorder.lastCpDistance !== undefined && s.recorder.lastCpDistance !== null">Last Checkpoint placed
               <b>{{ fmtDistTight(s.recorder.lastCpDistance) }}</b></span>

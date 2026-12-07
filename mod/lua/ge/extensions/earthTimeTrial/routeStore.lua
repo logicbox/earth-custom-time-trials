@@ -93,8 +93,9 @@ end
 -- across the road square to each checkpoint's heading, drawn with the
 -- game's race markers (DESIGN.md section 6.5).
 M.CP_TYPES = { [1] = 'Simple', [2] = 'Gates' }
-M.DEFAULT_CP_TYPE = 1
+M.DEFAULT_CP_TYPE = 1   -- a route without one (saved before cpType) is Simple
 M.CP_GATES = 2
+M.NEW_ROUTE_CP_TYPE = M.CP_GATES   -- what Create Route starts with
 
 -- Fill in defaults in a valid route: its cpType (1 if missing, as in routes
 -- saved before it, and written so on their next save), and every checkpoint
