@@ -206,8 +206,13 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[source]** The game's loading icon (a large clock on a dark background
   over the screen): `guihooks.trigger('app:waiting', true)`, then `false`
   to remove it; its traffic spawner shows it while the cars spawn. We show it
-  for the car changeover, replacing the car a couple of frames later so the
-  icon is drawn before the spawn stalls the game.
+  for the car changeover. **[game]** The UI draws it a while after it's
+  asked: replacing the car two frames later, the game froze for the spawn
+  first and the icon came after, so we wait 0.5 s.
+- **[guess]** `onVehicleSpawned` fires during `replaceVehicle` itself, not
+  on a later frame: a wait set up after the call missed it (the icon stayed
+  up until our fallback). So set up the wait before calling, and act on it
+  on the next frame.
 
 ### The camera
 

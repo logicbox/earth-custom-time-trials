@@ -34,6 +34,7 @@ local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local AUTO_START_WAIT = 15     -- s a quick restart waits, once teleported, for the car to be ready in the start
 local CAR_WAIT = 15            -- s Restart with a record's car waits for the new car to spawn, before teleporting anyway
+local CAR_SWAP_DELAY = 0.5     -- s the loading icon is up before the car's replaced (the UI draws it a while after it's asked)
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
@@ -1661,7 +1662,7 @@ function dropRoute()
   syncFreeze()
   st.pendingTeleport = false
   st.autoStart = nil
-  st.pendingCar, st.swapCar = nil, nil
+  st.pendingCar, st.swapCar, st.carSpawned = nil, nil, nil
   carWaiting(false)
   if st.mode == 'run' then st.mode = 'idle' end
 end
@@ -1810,10 +1811,10 @@ function M.raceWith(key)
   refreshVehicle()
   if st.vehicle == key then M.teleportToStart(); return end
   local _, model, config = routeStore.configPath(key)
-  -- the loading icon first; the car's replaced a couple of frames later
+  -- the loading icon first; the car's replaced CAR_SWAP_DELAY s later
   -- (pollPendingCar), so it's on screen before the game stalls spawning it
   carWaiting(true)
-  st.swapCar = { model = model, config = config, frames = 2 }
+  st.swapCar = { model = model, config = config, left = CAR_SWAP_DELAY }
   st.message = 'Changing car...'
   pushState()
 end
@@ -1829,26 +1830,33 @@ local function carChanged()
   end
 end
 
+-- The swap's steps, each frame: replace the car once the icon's had time to
+-- show; then, once it has spawned (onVehicleSpawned sets carSpawned: it
+-- fires during replaceVehicle itself, so the wait is set up before the
+-- call), or after CAR_WAIT s, carChanged on a frame of its own.
 local function pollPendingCar(dtReal)
   local swap = st.swapCar
   if swap then
-    swap.frames = swap.frames - 1
-    if swap.frames > 0 then return end
+    swap.left = swap.left - dtReal
+    if swap.left > 0 then return end
     st.swapCar = nil
+    st.pendingCar, st.carSpawned = CAR_WAIT, nil
     local cv = rawget(_G, 'core_vehicles')
     local ok, err = pcall(function() return cv.replaceVehicle(swap.model, { config = swap.config }) end)
     if not ok then
+      st.pendingCar, st.carSpawned = nil, nil
       carWaiting(false)
       notify('Could not change car: ' .. tostring(err))
       pushState()
-      return
     end
-    st.pendingCar = CAR_WAIT
     return
   end
   if not st.pendingCar then return end
   st.pendingCar = st.pendingCar - dtReal
-  if st.pendingCar <= 0 then carChanged() end
+  if st.carSpawned or st.pendingCar <= 0 then
+    st.carSpawned = nil
+    carChanged()
+  end
 end
 
 -- A quick restart's Start, once the teleport's done and the car is set down
@@ -2433,7 +2441,7 @@ end
 function M.onVehicleSpawned(vehId)
   if not st.pendingCar then return end
   local veh = playerVehicle()
-  if veh and veh:getID() == vehId then carChanged() end
+  if veh and veh:getID() == vehId then st.carSpawned = true end   -- (pollPendingCar, next frame)
 end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)
