@@ -183,6 +183,11 @@
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
+    /* a quiet button (the run's restart, unlit, and Abort): see-through, blending with the panel */
+    .ett button.quiet:not(.primary) { background: rgba(45, 52, 64, 0.35); border-color: rgba(68, 85, 85, 0.6); }
+    .ett button.quiet:not(.primary) svg { opacity: 0.8; }
+    .ett button.quiet:not(.primary):hover { background: rgba(59, 69, 84, 0.8); }
+    .ett button.quiet:not(.primary):hover svg { opacity: 1; }
     .ett button.primary.danger { background: #b3261e; border-color: #e0483f; }   /* a dialog's OK that loses something */
     /* the route form's kind of checkpoint: two tabs (Simple | Gates) on top
        of its screen, the chosen one in the screen's colour, joining it; the
@@ -1379,10 +1384,10 @@
         <!-- a sprint mid-run: back to the start and straight into the countdown
              (the run dropped). Always there; lit (orange) once the car has stopped,
              a crash say (Material Icons "replay", Apache-2.0) -->
-        <button class="icon" ng-class="{ primary: s.run.stopped }" ng-if="s.run.state === 'running' && !isCircuit()"
+        <button class="icon quiet" ng-class="{ primary: s.run.stopped }" ng-if="s.run.state === 'running' && !isCircuit()"
                 ng-click="quickRestart()" title="Restart from the start" aria-label="Restart from the start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button>
         <!-- Abort and Stop: a power symbol (Material Icons "power_settings_new", Apache-2.0), named in their title -->
-        <button class="icon" ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()"
+        <button class="icon quiet" ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()"
                 title="Abort" aria-label="Abort"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A6.995 6.995 0 0 1 7.58 6.58L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg></button>
         <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->
         <button class="primary icon" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()"
