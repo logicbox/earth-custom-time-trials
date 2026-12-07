@@ -1376,9 +1376,12 @@
       <span class="where time" ng-if="s.run.state === 'running' && s.run.flashTime !== undefined"
             ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 }">{{ fmtTime(s.run.flashTime) }}</span>
       <span>
-        <button ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()">Abort</button>
+        <!-- Abort and Stop: a power symbol (Material Icons "power_settings_new", Apache-2.0), named in their title -->
+        <button class="icon" ng-if="s.run.state === 'running' && !isCircuit()" ng-click="abort()"
+                title="Abort" aria-label="Abort"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A6.995 6.995 0 0 1 7.58 6.58L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg></button>
         <!-- a circuit mid-run: Stop ends hot lapping, keeping the laps done (where a sprint has Abort) -->
-        <button class="primary" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()">Stop</button>
+        <button class="primary icon" ng-if="s.run.state === 'running' && isCircuit()" ng-click="stop()"
+                title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#fff" d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A6.995 6.995 0 0 1 7.58 6.58L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg></button>
         <!-- the route page: Edit -->
         <button class="withicon" ng-if="s.run.state === 'approach'" ng-click="editRoute(s.route)" title="Edit this route">
           <!-- a pencil (Material Icons "edit", Apache-2.0) -->
