@@ -44,6 +44,7 @@ M.defaults = {
   countdown = 3,     -- s; 0 starts the clock as soon as the countdown would begin
   startDelay = 1,    -- s between pressing Start and the countdown's 3 (the car settles)
   stageSpeed = 1.0,  -- m/s, below this the car counts as stopped
+  stopDelay = 1.5,   -- s below stageSpeed while running before the run counts as stopped (the restart button lit)
   cancelHold = 2.5,  -- s (real time) to show why a run was cancelled
   jumpMin = 50,      -- m, backstop: a bigger jump in one frame cancels...
   jumpGrace = 0.5,   -- s (real time) ...unless the game reports a reset within this
@@ -101,6 +102,7 @@ end
 
 function Session:_resetRun()
   self.clock = 0
+  self.stoppedFor, self.stopped = 0, false   -- running: how long the car's been still, and whether that's long enough
   self.step = 1
   self.splits = {}
   self.lastSplit, self.lastDelta = nil, nil
@@ -225,7 +227,12 @@ function Session:update(input)
 
   -- The clock runs on through rebases and streaming hiccups; crossings are
   -- timed from the time of p0 (p0Time), so a skipped frame costs nothing.
-  if st == S.RUNNING then self.clock = self.clock + dt end
+  if st == S.RUNNING then
+    self.clock = self.clock + dt
+    -- stopped (a crash, say): still for stopDelay; moving again clears it
+    self.stoppedFor = speed < self.opts.stageSpeed and self.stoppedFor + dt or 0
+    self.stopped = self.stoppedFor >= self.opts.stopDelay
+  end
 
   -- A jump with no reset reported in time (a reset's hook can come before or
   -- after the frame that sees the car move) cancels the run.
@@ -561,6 +568,7 @@ function Session:snapshot()
     countdown = self.countdownLeft,
     ready = self.delayLeft ~= nil or nil,   -- Start pressed, the countdown not begun yet
     canStart = self.canStart,
+    stopped = self.stopped or nil,   -- running, but the car has been still a while (a sprint's restart button lit)
     step = self.step,
     steps = #self.seq,
     next = next,     -- the HUD's "Checkpoint/Sector next / total"

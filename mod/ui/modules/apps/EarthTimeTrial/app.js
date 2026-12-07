@@ -895,6 +895,7 @@ angular.module('beamng.apps')
       scope.start = function () { call('start') }
       scope.restart = function () { call('restart') }
       scope.abort = function () { call('abort') }
+      scope.quickRestart = function () { call('quickRestart') }
       scope.stop = function () { call('stop') }
       // Settings dialog: open, change (kept in the extension as it changes, as
       // the route form is), save when something changed, close

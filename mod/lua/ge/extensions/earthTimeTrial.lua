@@ -32,6 +32,7 @@ local DEV = settings.isDevVersion(version.mod)
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
+local AUTO_START_WAIT = 15     -- s a quick restart waits, once teleported, for the car to be ready in the start
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
@@ -48,6 +49,7 @@ local st = {
   route = nil,
   vehicle = nil,       -- model the current session's best times are for
   pendingTeleport = false,
+  autoStart = nil,     -- a quick restart (a sprint's restart button): s left to Start by itself once the car's ready in the start
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
   warpPending = false, -- a warp to a checkpoint: turn the car once the world is ready
@@ -1653,6 +1655,7 @@ function dropRoute()
   endHold()
   syncFreeze()
   st.pendingTeleport = false
+  st.autoStart = nil
   if st.mode == 'run' then st.mode = 'idle' end
 end
 
@@ -1729,7 +1732,39 @@ function M.restart()
 end
 
 function M.abort()
+  st.autoStart = nil
   if st.session and st.session:cancel('abort') then pushState() end
+end
+
+-- A sprint's restart button, mid-run (lit once the car has stopped): back to
+-- the start straight away (the run dropped, nothing saved), then Start by
+-- itself once the car is set down there.
+function M.quickRestart()
+  local s = st.session
+  if not (s and st.route and st.route.type ~= 'circuit' and s.state == 'running') then return end
+  st.lastResult = nil
+  restoreCamera()   -- (before the teleport: the car's camera goes with the car)
+  s:restart()
+  pushState()
+  M.teleportToStart()
+  st.autoStart = st.pendingTeleport and AUTO_START_WAIT or nil
+end
+
+-- A quick restart's Start, once the teleport's done and the car is set down
+-- in the start (turnToStart placed it, so Start doesn't place it again);
+-- given up after AUTO_START_WAIT s.
+local function pollAutoStart(dtReal)
+  if not st.autoStart or st.pendingTeleport or st.turnPending then return end
+  local s = st.session
+  if not s or s.state ~= 'approach' then st.autoStart = nil; return end
+  if s.canStart then
+    st.autoStart = nil
+    st.message = nil
+    if s:start() then syncFreeze(); pushState() end
+    return
+  end
+  st.autoStart = st.autoStart - dtReal
+  if st.autoStart <= 0 then st.autoStart = nil end
 end
 
 -- ---------------------------------------------------------------------------
@@ -2160,6 +2195,7 @@ update = function(dtReal, dtSim, _dtRaw)
 
   local pos, speed = carState(veh)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
+  pollAutoStart(dtReal)
   if st.trace and st.session.state == 'running' then st.trace:add(tracePose()) end
   handleEvents()
   syncFreeze()
