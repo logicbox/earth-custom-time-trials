@@ -491,12 +491,13 @@
     .ett .records .rec-list { flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; padding: 6px; }
     .ett .records .rec-list .ett-rows { flex: 1 1 auto; height: auto; min-height: 0; margin: 0; }
     .ett .records .rec-list table { width: 100%; table-layout: fixed; }
-    .ett .records .rec-list col.c-time { width: 70px; }   /* "10:00.000" */
+    .ett .records .rec-list col.c-time { width: 64px; }   /* "10:00.000" */
+    .ett .records .rec-list td.t { text-align: left; padding-right: 0; }   /* close to the restart icon */
     .ett .records .rec-list col.c-date { width: 82px; }   /* "31/12 23:59" */
     .ett .records .rec-list td.car { overflow: hidden; text-overflow: ellipsis; }
     .ett .records .rec-list .none { padding: 2px 6px; }
-    .ett .records .rec-list col.c-go { width: 24px; }   /* the icon (20px) and a little space */
-    .ett .records .rec-list td.go { padding: 0 4px 0 0; }
+    .ett .records .rec-list col.c-go { width: 22px; }   /* the icon (20px) and a little space */
+    .ett .records .rec-list td.go { padding: 0 2px 0 0; }
     /* a record's restart icon (its car, to the start): grey, no button look;
        dimmed and inert when the car isn't installed */
     .ett .records .rec-go { flex: none; display: inline-flex; align-items: center; justify-content: center;
@@ -1188,7 +1189,7 @@
               <td class="go"><button class="rec-go" ng-if="r.avail" ng-click="raceWith(r)"
                   title="Restart with this car" aria-label="Restart with this car"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button><span
                   class="rec-go off" ng-if="!r.avail" title="This car isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span></td>
-              <td class="num">{{ fmtTime(r.time) }}</td>
+              <td class="num t">{{ fmtTime(r.time) }}</td>
               <td class="car" title="{{ r.name }}">{{ r.name }}</td>
               <td class="num muted" title="{{ r.date }}">{{ fmtDate(r.date) }}</td>
             </tr>
