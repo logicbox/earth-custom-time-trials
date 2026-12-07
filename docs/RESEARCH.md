@@ -203,6 +203,11 @@ us, beyond the table in DESIGN.md section 3.1:
   spawned. A config that's gone (a removed mod car, a deleted config) falls
   back to the model's default, so check `FS:fileExists('/vehicles/...pc')`
   first. `spawnNewVehicle` spawns another car instead of replacing.
+- **[source]** The game's loading icon (a large clock on a dark background
+  over the screen): `guihooks.trigger('app:waiting', true)`, then `false`
+  to remove it; its traffic spawner shows it while the cars spawn. We show it
+  for the car changeover, replacing the car a couple of frames later so the
+  icon is drawn before the spawn stalls the game.
 
 ### The camera
 

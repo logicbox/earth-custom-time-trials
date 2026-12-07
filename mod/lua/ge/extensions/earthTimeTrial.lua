@@ -185,6 +185,7 @@ end
 -- Which of the header's tabs is open: 'new' (making a route), 'settings',
 -- 'routes' (the list), or nil (just the header). None with a route loaded.
 local dropRoute   -- closes the loaded route (defined with closeRoute)
+local carWaiting  -- the game's loading icon while the car changes over (defined with raceWith)
 local lookCameraBack   -- the car's camera back after looking at a checkpoint (defined with lookAtCheckpoint)
 
 local function currentTab()
@@ -1660,7 +1661,8 @@ function dropRoute()
   syncFreeze()
   st.pendingTeleport = false
   st.autoStart = nil
-  st.pendingCar = nil
+  st.pendingCar, st.swapCar = nil, nil
+  carWaiting(false)
   if st.mode == 'run' then st.mode = 'idle' end
 end
 
@@ -1791,6 +1793,15 @@ local function recordsHaveCar(key)
   return false
 end
 
+-- The game's loading icon over the screen (a dark background and a large
+-- clock, as its traffic spawner shows), for the car changing over.
+function carWaiting(on)
+  if (st.carWaiting or false) == on then return end
+  st.carWaiting = on or nil
+  local gh = rawget(_G, 'guihooks')
+  if gh then pcall(gh.trigger, 'app:waiting', on) end
+end
+
 function M.raceWith(key)
   local s = st.session
   if not (s and st.route and s.state == 'approach') then return end
@@ -1799,14 +1810,10 @@ function M.raceWith(key)
   refreshVehicle()
   if st.vehicle == key then M.teleportToStart(); return end
   local _, model, config = routeStore.configPath(key)
-  local cv = rawget(_G, 'core_vehicles')
-  local ok, err = pcall(function() return cv.replaceVehicle(model, { config = config }) end)
-  if not ok then
-    notify('Could not change car: ' .. tostring(err))
-    pushState()
-    return
-  end
-  st.pendingCar = CAR_WAIT
+  -- the loading icon first; the car's replaced a couple of frames later
+  -- (pollPendingCar), so it's on screen before the game stalls spawning it
+  carWaiting(true)
+  st.swapCar = { model = model, config = config, frames = 2 }
   st.message = 'Changing car...'
   pushState()
 end
@@ -1814,6 +1821,7 @@ end
 -- The new car's there (or waited long enough): its records, then the start.
 local function carChanged()
   st.pendingCar = nil
+  carWaiting(false)
   refreshVehicle()
   if st.session and st.route then
     st.session.fastestRun = st.vehicle and routeStore.fastestRunFor(st.route.id, st.vehicle) or nil
@@ -1822,6 +1830,22 @@ local function carChanged()
 end
 
 local function pollPendingCar(dtReal)
+  local swap = st.swapCar
+  if swap then
+    swap.frames = swap.frames - 1
+    if swap.frames > 0 then return end
+    st.swapCar = nil
+    local cv = rawget(_G, 'core_vehicles')
+    local ok, err = pcall(function() return cv.replaceVehicle(swap.model, { config = swap.config }) end)
+    if not ok then
+      carWaiting(false)
+      notify('Could not change car: ' .. tostring(err))
+      pushState()
+      return
+    end
+    st.pendingCar = CAR_WAIT
+    return
+  end
   if not st.pendingCar then return end
   st.pendingCar = st.pendingCar - dtReal
   if st.pendingCar <= 0 then carChanged() end
