@@ -104,6 +104,7 @@
     .ett .ett-foot .where.sprint { padding-left: 34px; }
     .ett .ett-foot .where.ahead { color: #4cd964; }
     .ett .ett-foot .where.behind { color: #ff5a4f; }
+    .ett .ett-foot .where.record { color: #c387ff; }   /* a lap record at the line, as in the list */
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
     .ett button.icon { padding: 3px 6px; line-height: 0; }
     .ett button.icon svg { vertical-align: middle; }
@@ -1411,7 +1412,7 @@
            ahead, red behind, as the delta over it -->
       <span class="where" ng-class="{ sprint: !isCircuit() }" ng-if="s.run.state === 'running' && s.run.next && s.run.flashTime === undefined">{{ isCircuit() ? 'L' + s.run.lap + ' Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
       <span class="where time" ng-if="s.run.state === 'running' && s.run.flashTime !== undefined"
-            ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0, sprint: !isCircuit() }">{{ fmtTime(s.run.flashTime) }}</span>
+            ng-class="{ ahead: s.run.flashDelta < 0 && !s.run.flashRecord, behind: s.run.flashDelta > 0, record: s.run.flashRecord, sprint: !isCircuit() }">{{ fmtTime(s.run.flashTime) }}</span>
       <span>
         <!-- a sprint mid-run: back to the start and straight into the countdown
              (the run dropped). Always there; lit (orange) once the car has stopped,

@@ -366,6 +366,8 @@ local function buildState()
     s.run.flashPenalty = st.deltaFlash and st.deltaFlash.penalty or nil
     -- and for as long, its split (sprint) or sector (circuit) time in the footer
     s.run.flashTime = st.deltaFlash and st.deltaFlash.time or nil
+    -- (a lap record at the line: purple)
+    s.run.flashRecord = st.deltaFlash and st.deltaFlash.record or nil
     -- the countdown over the screen: 3, 2, 1, then "GO!" for GO_SHOW s
     s.run.showGo = (st.goLeft and st.session.state == 'running') or nil
     -- and "PB!" for PB_SHOW s at the finish of a sprint that set a new best
@@ -2030,10 +2032,19 @@ local function handleEvents()
       if st.trace then st.trace:mark(tracePose()) end
       gpsToNextCheckpoint()
       -- the delta on the best at this checkpoint takes the timer's place for a moment
-      -- and the split (since GO) or the sector's own time takes the footer's middle
+      -- and the split (since GO), the sector's own time, or at the line the
+      -- lap's time takes the footer's middle
       local rows = st.session.rows
-      local t = st.route.type == 'circuit' and rows and rows[#rows] and rows[#rows].time or e.time
-      st.deltaFlash = { delta = e.delta, time = t, left = DELTA_SHOW }
+      local row = st.route.type == 'circuit' and rows and rows[#rows]
+      local t, record = e.time, nil
+      if row then t = (row.n == row.total and row.lapTime) or row.time end
+      -- a lap that's the run's fastest and beats the lap record as it stood
+      -- when the run began (or the first ever): purple, as in the list
+      if row and row.n == row.total and (row.delta == nil or row.delta < 0) then
+        local rec = st.lapRecord and st.lapRecord.time
+        record = type(rec) ~= 'number' or row.lapTime < rec
+      end
+      st.deltaFlash = { delta = e.delta, time = t, record = record or nil, left = DELTA_SHOW }
     elseif e.event == 'lap' then
       onLap(e)
       if st.trace then finishTrace() end   -- the map is one lap
