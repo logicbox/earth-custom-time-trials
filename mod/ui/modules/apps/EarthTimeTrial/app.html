@@ -98,6 +98,10 @@
     .ett label.setting.num-setting .hint-inline { margin-left: 6px; color: #ff5a4f; font-size: 11px; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .where.time { font-variant-numeric: tabular-nums; }
+    /* a sprint mid-run has two buttons right (restart, Abort) to the fold's one
+       left: padded by one button (30 px and its 4 px gap) so it sits centred
+       on the panel, not on the room between them */
+    .ett .ett-foot .where.sprint { padding-left: 34px; }
     .ett .ett-foot .where.ahead { color: #4cd964; }
     .ett .ett-foot .where.behind { color: #ff5a4f; }
     .ett .ett-foot .left button { margin: 0 4px 0 0; }
@@ -1377,9 +1381,9 @@
       <!-- (a circuit's lap first: L2 Sector 1/3). For DELTA_SHOW s after a
            checkpoint, the split or sector time just done instead, green
            ahead, red behind, as the delta over it -->
-      <span class="where" ng-if="s.run.state === 'running' && s.run.next && s.run.flashTime === undefined">{{ isCircuit() ? 'L' + s.run.lap + ' Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
+      <span class="where" ng-class="{ sprint: !isCircuit() }" ng-if="s.run.state === 'running' && s.run.next && s.run.flashTime === undefined">{{ isCircuit() ? 'L' + s.run.lap + ' Sector' : 'Split' }} {{ s.run.next }}/{{ s.run.total }}</span>
       <span class="where time" ng-if="s.run.state === 'running' && s.run.flashTime !== undefined"
-            ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0 }">{{ fmtTime(s.run.flashTime) }}</span>
+            ng-class="{ ahead: s.run.flashDelta < 0, behind: s.run.flashDelta > 0, sprint: !isCircuit() }">{{ fmtTime(s.run.flashTime) }}</span>
       <span>
         <!-- a sprint mid-run: back to the start and straight into the countdown
              (the run dropped). Always there; lit (orange) once the car has stopped,
