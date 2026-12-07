@@ -209,14 +209,16 @@ us, beyond the table in DESIGN.md section 3.1:
   for the car changeover. **[game]** The UI draws it a while after it's
   asked: replacing the car two frames later, the game froze for the spawn
   first and the icon came after, so we wait 0.5 s.
-- **[game]** A car replaced in place (`replaceVehicle`) doesn't fire
-  `onVehicleSpawned`: waiting on it, the icon stayed up until our 15 s
-  fallback. **[source]** Its vehicle Lua, once loaded, asks for the road map
-  (`mapmgr.requestMap`) and on getting it queues the GE hook
-  `onVehicleMapmgrUpdate(vehId)` (`vehicle/mapmgr.lua`); the traffic spawner
-  takes that as a car's spawn done, and so do we. It fires again for every
-  car when the map changes, so only act on it while waiting, for the
-  player's car.
+- **[game]** A car replaced in place (`replaceVehicle`) fires neither
+  `onVehicleSpawned` nor `onVehicleMapmgrUpdate` (the GE hook the vehicle
+  Lua's `mapmgr` queues once it has the road map, which the traffic spawner
+  waits on): waiting on them, the icon stayed up until our 15 s fallback.
+- **[guess]** Instead we ask the car: a command queued on it
+  (`veh:queueLuaCommand`) runs once its vehicle Lua is running, and calls
+  back with `obj:queueGameEngineLua`. Before replacing, the old car's
+  vehicle Lua gets a global set, and the pings only answer without it, so
+  the first answer comes from the new car (if its vehicle Lua is a new state,
+  as we expect). Not yet checked in game.
 
 ### The camera
 

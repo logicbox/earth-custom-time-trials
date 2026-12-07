@@ -35,6 +35,7 @@ local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local AUTO_START_WAIT = 15     -- s a quick restart waits, once teleported, for the car to be ready in the start
 local CAR_WAIT = 15            -- s Restart with a record's car waits for the new car to spawn, before teleporting anyway
 local CAR_SWAP_DELAY = 0.5     -- s the loading icon is up before the car's replaced (the UI draws it a while after it's asked)
+local CAR_PING_EVERY = 0.25    -- s between asking the replaced car's vehicle Lua whether it's running yet
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
@@ -1785,7 +1786,7 @@ end
 -- in (key: its record key), then to the start, ready but not started. The
 -- car being driven already: straight to the start. Otherwise the game
 -- replaces the car in place (core_vehicles.replaceVehicle); once it has
--- loaded (carReadySignal, or after CAR_WAIT s) it's teleported.
+-- loaded (it answers carPing, or after CAR_WAIT s) it's teleported.
 local function recordsHaveCar(key)
   local r = st.records
   if not r then return false end
@@ -1814,6 +1815,9 @@ function M.raceWith(key)
   -- the loading icon first; the car's replaced CAR_SWAP_DELAY s later
   -- (pollPendingCar), so it's on screen before the game stalls spawning it
   carWaiting(true)
+  -- the old car's vehicle Lua marked, so only the new one answers the pings
+  local veh = playerVehicle()
+  if veh then pcall(function() veh:queueLuaCommand('__ettOldCar = true') end) end
   st.swapCar = { model = model, config = config, left = CAR_SWAP_DELAY }
   st.message = 'Changing car...'
   pushState()
@@ -1831,16 +1835,26 @@ local function carChanged()
 end
 
 -- The swap's steps, each frame: replace the car once the icon's had time to
--- show; then, once it's ready (carReadySignal sets carSpawned; the wait is
--- set up before the call, in case a signal comes during it), or after
--- CAR_WAIT s, carChanged on a frame of its own.
+-- show; then ask its vehicle Lua every CAR_PING_EVERY s to call carPing.
+-- Commands queued on a car run once its vehicle Lua is running, and the old
+-- car's was marked (raceWith), so the first answer means the new car has
+-- loaded. carChanged then, on a frame of its own (or after CAR_WAIT s).
+local function pingCar()
+  local veh = playerVehicle()
+  if not veh then return end
+  local id = veh:getID()
+  pcall(function()
+    veh:queueLuaCommand("if not __ettOldCar then obj:queueGameEngineLua('extensions.earthTimeTrial.carPing(" .. id .. ")') end")
+  end)
+end
+
 local function pollPendingCar(dtReal)
   local swap = st.swapCar
   if swap then
     swap.left = swap.left - dtReal
     if swap.left > 0 then return end
     st.swapCar = nil
-    st.pendingCar, st.carSpawned = CAR_WAIT, nil
+    st.pendingCar, st.carSpawned, st.carPingLeft = CAR_WAIT, nil, CAR_PING_EVERY
     local cv = rawget(_G, 'core_vehicles')
     local ok, err = pcall(function() return cv.replaceVehicle(swap.model, { config = swap.config }) end)
     if not ok then
@@ -1854,9 +1868,15 @@ local function pollPendingCar(dtReal)
   if not st.pendingCar then return end
   st.pendingCar = st.pendingCar - dtReal
   if st.carSpawned or st.pendingCar <= 0 then
-    if not st.carSpawned then logm('W', 'Car change: no sign the new car was ready after ' .. CAR_WAIT .. ' s') end
+    if not st.carSpawned then logm('W', 'Car change: no answer from the new car after ' .. CAR_WAIT .. ' s') end
     st.carSpawned = nil
     carChanged()
+    return
+  end
+  st.carPingLeft = st.carPingLeft - dtReal
+  if st.carPingLeft <= 0 then
+    st.carPingLeft = CAR_PING_EVERY
+    pingCar()
   end
 end
 
@@ -2438,23 +2458,18 @@ function M.onExtensionUnloaded()
   end
 end
 
--- Restart with a record's car: the replaced car is ready (raceWith). A car
--- replaced in place doesn't fire onVehicleSpawned (seen in game), but its
--- vehicle Lua, once loaded, asks for the road map and hooks
--- onVehicleMapmgrUpdate when it has it: what the game's traffic spawner
--- waits on too. Either, for the player's car, while waiting; acted on next
--- frame (pollPendingCar).
-local function carReadySignal(vehId, how)
+-- Restart with a record's car: the new car's vehicle Lua answering a ping
+-- (pollPendingCar), so it has loaded. (A car replaced in place fires neither
+-- onVehicleSpawned nor onVehicleMapmgrUpdate, seen in game.) Acted on next
+-- frame, for the player's car, while waiting.
+function M.carPing(vehId)
   if not st.pendingCar or st.carSpawned then return end
   local veh = playerVehicle()
   if veh and veh:getID() == vehId then
     st.carSpawned = true
-    logm('I', 'Car changed (' .. how .. ')')
+    logm('I', string.format('Car changed (answered after %.1f s)', CAR_WAIT - st.pendingCar))
   end
 end
-
-function M.onVehicleMapmgrUpdate(vehId) carReadySignal(vehId, 'onVehicleMapmgrUpdate') end
-function M.onVehicleSpawned(vehId) carReadySignal(vehId, 'onVehicleSpawned') end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)
   endHold()
