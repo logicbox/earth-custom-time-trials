@@ -209,10 +209,14 @@ us, beyond the table in DESIGN.md section 3.1:
   for the car changeover. **[game]** The UI draws it a while after it's
   asked: replacing the car two frames later, the game froze for the spawn
   first and the icon came after, so we wait 0.5 s.
-- **[guess]** `onVehicleSpawned` fires during `replaceVehicle` itself, not
-  on a later frame: a wait set up after the call missed it (the icon stayed
-  up until our fallback). So set up the wait before calling, and act on it
-  on the next frame.
+- **[game]** A car replaced in place (`replaceVehicle`) doesn't fire
+  `onVehicleSpawned`: waiting on it, the icon stayed up until our 15 s
+  fallback. **[source]** Its vehicle Lua, once loaded, asks for the road map
+  (`mapmgr.requestMap`) and on getting it queues the GE hook
+  `onVehicleMapmgrUpdate(vehId)` (`vehicle/mapmgr.lua`); the traffic spawner
+  takes that as a car's spawn done, and so do we. It fires again for every
+  car when the map changes, so only act on it while waiting, for the
+  player's car.
 
 ### The camera
 

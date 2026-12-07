@@ -1785,7 +1785,7 @@ end
 -- in (key: its record key), then to the start, ready but not started. The
 -- car being driven already: straight to the start. Otherwise the game
 -- replaces the car in place (core_vehicles.replaceVehicle); once it has
--- spawned (onVehicleSpawned, or after CAR_WAIT s) it's teleported.
+-- loaded (carReadySignal, or after CAR_WAIT s) it's teleported.
 local function recordsHaveCar(key)
   local r = st.records
   if not r then return false end
@@ -1831,9 +1831,9 @@ local function carChanged()
 end
 
 -- The swap's steps, each frame: replace the car once the icon's had time to
--- show; then, once it has spawned (onVehicleSpawned sets carSpawned: it
--- fires during replaceVehicle itself, so the wait is set up before the
--- call), or after CAR_WAIT s, carChanged on a frame of its own.
+-- show; then, once it's ready (carReadySignal sets carSpawned; the wait is
+-- set up before the call, in case a signal comes during it), or after
+-- CAR_WAIT s, carChanged on a frame of its own.
 local function pollPendingCar(dtReal)
   local swap = st.swapCar
   if swap then
@@ -1854,6 +1854,7 @@ local function pollPendingCar(dtReal)
   if not st.pendingCar then return end
   st.pendingCar = st.pendingCar - dtReal
   if st.carSpawned or st.pendingCar <= 0 then
+    if not st.carSpawned then logm('W', 'Car change: no sign the new car was ready after ' .. CAR_WAIT .. ' s') end
     st.carSpawned = nil
     carChanged()
   end
@@ -2437,12 +2438,23 @@ function M.onExtensionUnloaded()
   end
 end
 
--- Restart with a record's car: the replaced car has spawned (raceWith).
-function M.onVehicleSpawned(vehId)
-  if not st.pendingCar then return end
+-- Restart with a record's car: the replaced car is ready (raceWith). A car
+-- replaced in place doesn't fire onVehicleSpawned (seen in game), but its
+-- vehicle Lua, once loaded, asks for the road map and hooks
+-- onVehicleMapmgrUpdate when it has it: what the game's traffic spawner
+-- waits on too. Either, for the player's car, while waiting; acted on next
+-- frame (pollPendingCar).
+local function carReadySignal(vehId, how)
+  if not st.pendingCar or st.carSpawned then return end
   local veh = playerVehicle()
-  if veh and veh:getID() == vehId then st.carSpawned = true end   -- (pollPendingCar, next frame)
+  if veh and veh:getID() == vehId then
+    st.carSpawned = true
+    logm('I', 'Car changed (' .. how .. ')')
+  end
 end
+
+function M.onVehicleMapmgrUpdate(vehId) carReadySignal(vehId, 'onVehicleMapmgrUpdate') end
+function M.onVehicleSpawned(vehId) carReadySignal(vehId, 'onVehicleSpawned') end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)
   endHold()
