@@ -183,7 +183,7 @@
                   padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer; font-size: 12px; }
     .ett button:hover { background: #3b4554; }
     .ett button.primary { background: #c77d10; border-color: #e59a2a; }
-    /* a quiet button (the run's restart, unlit, and Abort): see-through, blending with the panel */
+    /* a quiet button (mid-run: the times' fold, the restart unlit, Abort): see-through, blending with the panel */
     .ett button.quiet:not(.primary) { background: rgba(45, 52, 64, 0.35); border-color: rgba(68, 85, 85, 0.6); }
     .ett button.quiet:not(.primary) svg { opacity: 0.8; }
     .ett button.quiet:not(.primary):hover { background: rgba(59, 69, 84, 0.8); }
@@ -645,7 +645,7 @@
                         /* as tall as the tab bar is wide: the compass, then the distance */
                         height: 36px; padding: 0 10px 0 6px; gap: 6px; }
     .ett .ett-compass { cursor: pointer; }
-    .ett .ett-compass:hover { background: #3b4554; }   /* as a plain button's hover */
+    .ett .ett-compass:hover { background: #2b2f36; }   /* (only a little lighter than its own) */
     .ett .ett-compass svg { width: 26px; height: 26px; }
     .ett .ett-compass .dist { font-size: 13px; font-variant-numeric: tabular-nums; }
   </style>
@@ -1361,7 +1361,7 @@
       <span class="left">
         <!-- the detailed timing (the checkpoint / sector rows): folded away until
              opened; there from Start, so it can be opened in the countdown -->
-        <button class="icon fold" ng-if="s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished'"
+        <button class="icon fold quiet" ng-if="s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished'"
                 ng-click="setRunExpanded(!s.runExpanded)" aria-expanded="{{ s.runExpanded ? 'true' : 'false' }}"
                 title="{{ s.runExpanded ? 'Hide the times' : 'Show the times' }}"
                 aria-label="{{ s.runExpanded ? 'Hide the times' : 'Show the times' }}">
