@@ -23,12 +23,15 @@ describe('cutscene', function()
     assert.is_nil(cutscene.at(c, cutscene.duration(), car, north))
   end)
 
-  it('starts high behind the car, looking down at it', function()
-    local c = cutscene.new(seq(0.5))   -- (straight behind: off1 0)
+  it('starts high behind the car, off to one side, looking down at it', function()
+    local c = cutscene.new(seq(0.5))
     local f = cutscene.at(c, 0, car, north)
     assert.near(car.z + cutscene.HIGH_UP, f.eye.z, 1e-9)
-    assert.near(car.y - cutscene.HIGH_BACK, f.eye.y, 1e-9)   -- behind: south, facing north
-    assert.near(car.x, f.eye.x, 1e-9)
+    assert.near(cutscene.HIGH_BACK, dist({ x = f.eye.x, y = f.eye.y }, { x = car.x, y = car.y }), 1e-9)
+    -- round from straight behind (south, facing north) by its offset
+    local off = math.atan2(f.eye.x - car.x, -(f.eye.y - car.y))
+    assert.near(math.abs(c.off1), math.abs(off), 1e-9)
+    assert.truthy(math.abs(c.off1) >= cutscene.OFF1_MIN and math.abs(c.off1) <= cutscene.OFF1)
     -- the look point is along the line to the car
     local ex, ey, ez = car.x - f.eye.x, car.y - f.eye.y, car.z - f.eye.z
     local lx, ly, lz = f.look.x - f.eye.x, f.look.y - f.eye.y, f.look.z - f.eye.z
@@ -36,13 +39,28 @@ describe('cutscene', function()
     assert.near(0, cross / (dist(f.eye, car) * dist(f.eye, f.look)), 1e-9)
   end)
 
-  it('ends the first shot low behind, looking level past the car', function()
+  -- the angle (radians) between the way the eye looks and the way to the car
+  local function offView(f)
+    local ex, ey, ez = car.x - f.eye.x, car.y - f.eye.y, car.z - f.eye.z
+    local lx, ly, lz = f.look.x - f.eye.x, f.look.y - f.eye.y, f.look.z - f.eye.z
+    local d = (ex * lx + ey * ly + ez * lz) / (dist(f.eye, car) * dist(f.eye, f.look))
+    return math.acos(math.max(-1, math.min(1, d)))
+  end
+
+  it('ends the first shot lower, the view risen but the car still in the frame', function()
     local c = cutscene.new(seq(0.5))
     local f = cutscene.at(c, cutscene.SHOT1 - 1e-9, car, north)
     assert.near(car.z + cutscene.LOW_UP, f.eye.z, 1e-6)
     assert.near(cutscene.LOW_BACK, dist({ x = f.eye.x, y = f.eye.y }, { x = car.x, y = car.y }), 1e-6)
-    assert.near(f.eye.z, f.look.z, 1e-3)    -- level: the horizon
-    assert.truthy(f.look.y > car.y)        -- past the car, the way it faces
+    local down = math.atan2(cutscene.LOW_UP, cutscene.LOW_BACK)
+    local keep = math.rad(cutscene.FOV) / 2 * cutscene.KEEP
+    assert.near(math.min(down, keep), offView(f), 1e-6)            -- the car below the middle, in frame
+    assert.truthy(offView(f) < math.rad(cutscene.FOV) / 2)
+    assert.truthy(f.look.z > car.z + cutscene.LOW_UP - cutscene.HORIZON * math.sin(down))   -- risen from the car
+    -- and all through it
+    for t = 0, cutscene.SHOT1 - 0.1, 0.25 do
+      assert.truthy(offView(cutscene.at(c, t, car, north)) < math.rad(cutscene.FOV) / 2)
+    end
   end)
 
   it('swings round to nearly head on in the second shot, looking at the car', function()
@@ -64,12 +82,28 @@ describe('cutscene', function()
   end)
 
   it('picks its sides at random', function()
-    local left = cutscene.new(seq(0.5, 0.1, 0.1, 0.5))
-    local right = cutscene.new(seq(0.5, 0.9, 0.9, 0.5))
+    -- (in turn: shot 1's side and how far, its swing, shot 2's side, its start and end)
+    local left = cutscene.new(seq(0.1, 0.5, 0.1, 0.1, 0.5, 0.5))
+    local right = cutscene.new(seq(0.9, 0.5, 0.9, 0.9, 0.5, 0.5))
+    assert.truthy(left.off1 < 0); assert.truthy(right.off1 > 0)
     assert.equal(-1, left.side2); assert.equal(1, right.side2)
     assert.near(-cutscene.SWING1, left.swing1, 1e-9); assert.near(cutscene.SWING1, right.swing1, 1e-9)
+    local l1, r1 = cutscene.at(left, 0, car, north), cutscene.at(right, 0, car, north)
+    assert.truthy((l1.eye.x - car.x) * (r1.eye.x - car.x) < 0)   -- shot 1 from opposite sides
     local l = cutscene.at(left, cutscene.SHOT1, car, north)
     local r = cutscene.at(right, cutscene.SHOT1, car, north)
     assert.truthy((l.eye.x - car.x) * (r.eye.x - car.x) < 0)   -- opposite front quarters
+  end)
+
+  it('has random numbers of its own', function()
+    local seen = {}
+    for _ = 1, 20 do
+      local x = cutscene.random()
+      assert.truthy(x >= 0 and x < 1)
+      seen[x] = true
+    end
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    assert.truthy(n > 15)
   end)
 end)

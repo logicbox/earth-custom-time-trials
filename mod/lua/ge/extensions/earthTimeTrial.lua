@@ -1799,7 +1799,7 @@ local function beginCutscene()
   local f = cutsceneFrame(cs)
   if not f then return false end
   local ok = pcall(cam.setGlobalCameraByName, CUT_CAM, false,
-    { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z) })
+    { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z), fov = cutscene.FOV })
   if not ok or activeCamName() ~= CUT_CAM then return false end
   if ui then
     local okU, shown = pcall(ui.get)
@@ -1845,7 +1845,7 @@ local function pollCutscene(dtReal)
   local f = cutsceneFrame(cs)
   local camObj = f and cutsceneCamera()
   if not camObj then return endCutscene(true) end
-  pcall(camObj.setShot, camObj, vec3(f.eye.x, f.eye.y, f.eye.z), vec3(f.look.x, f.look.y, f.look.z))
+  pcall(camObj.setShot, camObj, vec3(f.eye.x, f.eye.y, f.eye.z), vec3(f.look.x, f.look.y, f.look.z), cutscene.FOV)
 end
 
 function M.start()
