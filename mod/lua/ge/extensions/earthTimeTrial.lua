@@ -25,6 +25,7 @@ local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local raceMarkers = require('earthTimeTrial/raceMarkers')
 local finishRamp = require('earthTimeTrial/finishRamp')
+local cutscene = require('earthTimeTrial/cutscene')
 local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 -- a dev build (any version but a release's X.Y.Z): the dev settings show and apply
@@ -188,6 +189,7 @@ end
 -- 'routes' (the list), or nil (just the header). None with a route loaded.
 local dropRoute   -- closes the loaded route (defined with closeRoute)
 local carWaiting  -- the game's loading icon while the car changes over (defined with raceWith)
+local endCutscene -- ends the start cutscene (defined with M.start)
 local lookCameraBack   -- the car's camera back after looking at a checkpoint (defined with lookAtCheckpoint)
 
 local function currentTab()
@@ -1182,7 +1184,7 @@ end
 local function syncFreeze(force)
   local veh = playerVehicle()
   local rs = st.session and st.session.state
-  local want = (rs == 'staged' or (rs == 'approach' and st.parkHold)) and veh or nil
+  local want = (rs == 'staged' or (rs == 'approach' and (st.parkHold or st.cutscene))) and veh or nil
   local id = want and want:getID() or nil
   if st.frozenVehId and st.frozenVehId ~= id then
     local old = vehicleById(st.frozenVehId)
@@ -1346,6 +1348,7 @@ local function startSession(route)
   st.records = nil
   st.lastResult = nil
   st.lapRecord = nil   -- circuits: the lap record when the current run began
+  st.cutsceneShown = nil   -- the start cutscene: once per route loaded (M.start)
   st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
@@ -1651,6 +1654,7 @@ end
 
 -- (declared before toggleTab, which uses it)
 function dropRoute()
+  endCutscene(false)
   restoreCamera()
   finishRamp.clear()
   st.deltaFlash, st.goLeft, st.pbLeft = nil, nil, nil
@@ -1737,12 +1741,125 @@ end
 
 -- The Start button. The car is put in the same spot as after Teleport to
 -- start, however it was driven in, then the countdown begins.
+-- The start cutscene (the cutscenes setting, freeCameraAtFinish): the first
+-- Start after a route's loaded hides the UI and shows cutscene.lua's shots
+-- of the car, held in the start, through CUT_CAM (the mod's camera mode,
+-- core/cameraModes/earthTimeTrialCutscene.lua); then the UI and the camera
+-- the player had come back, and the countdown starts as usual. Start again
+-- (its key) or the camera key skips to the end. Not on restarts.
+-- st.cutscene: { c (cutscene.new), t (s), prev, pos, rot (the camera to go
+-- back to, as lookAtCheckpoint keeps it), ui (was the UI showing) } while on.
+local CUT_CAM = 'earthTimeTrialCutscene'
+local CUT_ABOVE_GROUND = 0.8   -- m: the eye kept at least this far above the ground
+
+-- the car's middle (its bounding box's centre) and the way it faces, level
+local function carPose(veh)
+  local ok, pose = pcall(function()
+    local box = veh:getSpawnWorldOOBB()
+    local c = box:getCenter()
+    local d = veh:getDirectionVector()
+    local l = math.sqrt(d.x * d.x + d.y * d.y)
+    if l < 1e-6 then return nil end
+    return { car = { x = c.x, y = c.y, z = c.z }, fwd = { x = d.x / l, y = d.y / l } }
+  end)
+  if ok then return pose end
+end
+
+-- the shot at the cutscene's time, the eye kept above the ground; nil once over
+local function cutsceneFrame(cs)
+  local veh = playerVehicle()
+  local pose = veh and carPose(veh)
+  if not pose then return nil end
+  local f = cutscene.at(cs.c, cs.t, pose.car, pose.fwd)
+  if not f then return nil end
+  local be_ = rawget(_G, 'be')
+  if be_ then
+    local ok, ground = pcall(function() return be_:getSurfaceHeightBelow(vec3(f.eye.x, f.eye.y, f.eye.z + 50)) end)
+    if ok and ground and ground > -1e6 then f.eye.z = math.max(f.eye.z, ground + CUT_ABOVE_GROUND) end
+  end
+  return f
+end
+
+local function cutsceneCamera()
+  local cam = rawget(_G, 'core_camera')
+  local okG, globals = pcall(function() return cam.getGlobalCameras() end)
+  return okG and type(globals) == 'table' and globals[CUT_CAM] or nil
+end
+
+-- The cutscene's start: true if it's on (else Start goes straight on).
+local function beginCutscene()
+  local cam, ui = rawget(_G, 'core_camera'), rawget(_G, 'ui_visibility')
+  if not (cam and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir') and cutsceneCamera()) then return false end
+  local cs = { c = cutscene.new(), t = 0, prev = activeCamName() }
+  if cs.prev == 'free' then
+    local okP, pos = pcall(cam.getPosition)
+    local okR, q = pcall(cam.getQuat)
+    if okP and okR then cs.pos, cs.rot = pos, q end
+  end
+  local f = cutsceneFrame(cs)
+  if not f then return false end
+  local ok = pcall(cam.setGlobalCameraByName, CUT_CAM, false,
+    { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z) })
+  if not ok or activeCamName() ~= CUT_CAM then return false end
+  if ui then
+    local okU, shown = pcall(ui.get)
+    cs.ui = not okU or shown ~= false
+    pcall(ui.set, false)
+  end
+  st.cutscene = cs
+  syncFreeze()   -- held in the start while it plays
+  pushState()
+  return true
+end
+
+-- Its end: the UI and the player's camera back, then (start) the countdown.
+function endCutscene(start)
+  local cs = st.cutscene
+  if not cs then return end
+  st.cutscene = nil
+  local ui = rawget(_G, 'ui_visibility')
+  if ui and cs.ui ~= nil then pcall(ui.set, cs.ui) end
+  local c, cam = gameCommands(), rawget(_G, 'core_camera')
+  if c and cam and activeCamName() == CUT_CAM then
+    if cs.prev == 'free' then
+      if pcall(c.setFreeCamera) and cs.pos then
+        pcall(cam.setPosRot, 0, cs.pos.x, cs.pos.y, cs.pos.z, cs.rot.x, cs.rot.y, cs.rot.z, cs.rot.w)
+      end
+    elseif pcall(c.setGameCamera) and cs.prev and cs.prev ~= CUT_CAM then
+      pcall(cam.setByName, 0, cs.prev)
+    end
+  end
+  local s = st.session
+  if start and s and s.state == 'approach' and s.canStart and s:start() then st.message = nil end
+  syncFreeze()
+  pushState()
+end
+
+-- Each frame while it plays: the next bit of the shot. Over, or the player's
+-- switched camera (the camera key: skip), its end.
+local function pollCutscene(dtReal)
+  local cs = st.cutscene
+  if not cs then return end
+  if activeCamName() ~= CUT_CAM then return endCutscene(true) end
+  cs.t = cs.t + dtReal
+  local f = cutsceneFrame(cs)
+  local camObj = f and cutsceneCamera()
+  if not camObj then return endCutscene(true) end
+  pcall(camObj.setShot, camObj, vec3(f.eye.x, f.eye.y, f.eye.z), vec3(f.look.x, f.look.y, f.look.z))
+end
+
 function M.start()
+  if st.cutscene then return endCutscene(true) end   -- (Start again: skip it)
   if not st.session or not st.session.canStart then return end
   -- line the car up behind the start line (the placeCarAtStart setting);
   -- otherwise it's held where it stopped, in the start
   if settings.get('placeCarAtStart') then placeAtStart() end
   st.message = nil   -- (a run aborted, say)
+  -- the route's first Start: the cutscene first (the countdown at its end)
+  if settings.get('freeCameraAtFinish') and not st.cutsceneShown then
+    st.cutsceneShown = true
+    if beginCutscene() then return end
+  end
   if st.session:start() then
     syncFreeze()
     pushState()
@@ -2336,6 +2453,7 @@ update = function(dtReal, dtSim, _dtRaw)
   st.session:update({ pos = pos, speed = speed, dt = dtSim, dtReal = dtReal, shape = carShape(veh, pos) })
   pollAutoStart(dtReal)
   pollPendingCar(dtReal)
+  pollCutscene(dtReal)
   if st.trace and st.session.state == 'running' then st.trace:add(tracePose()) end
   handleEvents()
   syncFreeze()
@@ -2473,6 +2591,7 @@ end
 
 function M.onVehicleSwitched(_oldId, _newId, _player)
   endHold()
+  endCutscene(false)
   if st.session then
     st.session:cancel('vehicle')
     handleEvents()

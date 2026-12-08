@@ -406,6 +406,11 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[game]** A native `<select>` shows in an app, but its drop-down opens
   empty: the game's UI doesn't draw the list. Use a list of our own (Import's
   file list does).
+- **[source]** Hiding the whole UI, as the game's hide UI key does:
+  `ui_visibility.set(false)` (the CEF UI, apps included, and imgui), back
+  with `set(true)`; `ui_visibility.get()` says whether it's showing. The
+  start cutscene uses it, putting back what it found. Not yet checked in
+  game.
 
 ### Input actions (key bindings)
 

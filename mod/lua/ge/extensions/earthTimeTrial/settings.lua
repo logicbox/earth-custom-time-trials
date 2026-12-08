@@ -24,7 +24,9 @@ M.DEFAULTS = {
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
-  freeCameraAtFinish = true,    -- the free camera at a sprint's finish, for FREE_CAMERA_SHOW s (earthTimeTrial.lua)
+  freeCameraAtFinish = true,    -- "Enable Cutscenes": the start cutscene on a route's first Start, and the free
+                                -- camera at a sprint's finish for FREE_CAMERA_SHOW s (earthTimeTrial.lua); the
+                                -- key kept from when it was only the free camera, so saved settings carry over
 }
 
 -- Settings for dev builds only: the settings panel shows them, and
