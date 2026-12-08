@@ -1791,7 +1791,11 @@ end
 -- The cutscene's start: true if it's on (else Start goes straight on).
 local function beginCutscene()
   local cam, ui = rawget(_G, 'core_camera'), rawget(_G, 'ui_visibility')
-  if not (cam and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir') and cutsceneCamera()) then return false end
+  if not (cam and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir')) then return false end
+  if not cutsceneCamera() then
+    logm('W', 'Start cutscene: skipped, the game has no ' .. CUT_CAM .. ' camera loaded (new camera files are found when the game starts)')
+    return false
+  end
   local cs = { c = cutscene.new(), t = 0, prev = activeCamName() }
   if cs.prev == 'free' then
     local okP, pos = pcall(cam.getPosition)
@@ -1860,13 +1864,23 @@ end
 function startFinishShot()
   local cam, veh = rawget(_G, 'core_camera'), playerVehicle()
   local pose = veh and carPose(veh)
-  if not (cam and pose and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir') and cutsceneCamera()) then return false end
+  if not (cam and pose and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir')) then
+    logm('W', 'Finish shot: skipped, no ' .. (not cam and 'core_camera' or not pose and 'car pose' or 'vec3/quatFromDir'))
+    return false
+  end
+  if not cutsceneCamera() then
+    logm('W', 'Finish shot: skipped, the game has no ' .. CUT_CAM .. ' camera loaded (new camera files are found when the game starts)')
+    return false
+  end
   local okV, v = pcall(function() return veh:getVelocity() end)
   local out = cutscene.sideOf(okV and v and { x = v.x, y = v.y } or nil, pose.fwd, cutscene.random() < 0.5 and -1 or 1)
   local f = cutscene.sideOn(pose.car, out)
   local ok = pcall(cam.setGlobalCameraByName, CUT_CAM, false,
     { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z), fov = cutscene.FOV })
-  if not ok or activeCamName() ~= CUT_CAM then return false end
+  if not ok or activeCamName() ~= CUT_CAM then
+    logm('W', 'Finish shot: skipped, could not switch to ' .. CUT_CAM .. ' (the camera is ' .. tostring(activeCamName()) .. ')')
+    return false
+  end
   st.freeCameraLeft = nil   -- (the free camera's over: this shot replaced it)
   local shot = { left = cutscene.SIDE_SHOT, out = out }
   local sta = rawget(_G, 'simTimeAuthority')
@@ -1874,9 +1888,13 @@ function startFinishShot()
     local okS, speed = pcall(sta.get)
     if okS and type(speed) == 'number' then
       shot.speed = speed
-      pcall(sta.setInstant, cutscene.SLOWMO)
+      local okI, err = pcall(sta.setInstant, cutscene.SLOWMO)
+      if not okI then logm('W', 'Finish shot: could not slow down: ' .. tostring(err)) end
     end
+  else
+    logm('W', 'Finish shot: no simTimeAuthority, so no slow motion')
   end
+  logm('I', 'Finish shot: on')
   st.finishShot = shot
   return true
 end
@@ -2568,7 +2586,15 @@ update = function(dtReal, dtSim, _dtRaw)
     if st.freeCameraLeft <= 0 then
       local c = gameCommands()
       local ok, free = c and pcall(c.isFreeCamera)
-      if not (st.session.state == 'finished' and ok and free and startFinishShot()) then restoreCamera() end
+      local shot = false
+      if st.session.state ~= 'finished' then
+        logm('I', 'Finish shot: skipped, the run is ' .. tostring(st.session.state))
+      elseif not (ok and free) then
+        logm('I', 'Finish shot: skipped, the camera is ' .. tostring(activeCamName()) .. ', not free')
+      else
+        shot = startFinishShot()
+      end
+      if not shot then restoreCamera() end
     end
   end
   pollFinishShot(dtReal)
