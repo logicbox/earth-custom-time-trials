@@ -45,7 +45,7 @@ describe('cutscene', function()
     assert.truthy(f.look.y > car.y)        -- past the car, the way it faces
   end)
 
-  it('swings round to head on in the second shot, looking at the car', function()
+  it('swings round to nearly head on in the second shot, looking at the car', function()
     local c = cutscene.new(seq(0.9))   -- (right side, the largest quarter)
     local first = cutscene.at(c, cutscene.SHOT1, car, north)
     local last = cutscene.at(c, cutscene.duration() - 1e-9, car, north)
@@ -57,9 +57,10 @@ describe('cutscene', function()
     -- at a three-quarter to start with, in front and to one side
     local a = math.atan2(math.abs(first.eye.x - car.x), first.eye.y - car.y)
     assert.near(cutscene.QUARTER_MAX - 0.1 * (cutscene.QUARTER_MAX - cutscene.QUARTER_MIN), a, 1e-6)
-    -- head on at the end: straight ahead of the car
-    assert.near(car.x, last.eye.x, 1e-6)
-    assert.near(car.y + cutscene.NEAR, last.eye.y, 1e-6)
+    -- nearly head on at the end, on the same side
+    local b = math.atan2(math.abs(last.eye.x - car.x), last.eye.y - car.y)
+    assert.near(cutscene.END_MAX - 0.1 * (cutscene.END_MAX - cutscene.END_MIN), b, 1e-6)
+    assert.truthy((first.eye.x - car.x) * (last.eye.x - car.x) > 0)
   end)
 
   it('picks its sides at random', function()

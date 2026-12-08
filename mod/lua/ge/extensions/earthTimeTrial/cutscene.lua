@@ -6,8 +6,8 @@
 -- Shot 1 (SHOT1 s): high above and behind the car, looking down at it,
 -- craning down and round a little while the view rises to the horizon.
 -- Shot 2 (SHOT2 s): a cut to close in at a front three-quarter, swinging
--- round to head on, looking at the car. Which side each comes from, and by
--- how much, is random (new()).
+-- round to nearly head on, looking at the car. Which side each comes from,
+-- and by how much, is random (new()).
 
 local M = {}
 
@@ -15,13 +15,14 @@ M.SHOT1 = 3              -- s
 M.SHOT2 = 3              -- s
 M.HIGH_BACK = 20         -- m behind the car, shot 1's start
 M.HIGH_UP = 20           -- m above it
-M.LOW_BACK = 9           -- m behind, shot 1's end
-M.LOW_UP = 1.2           -- m above the car's middle, shot 1's end
+M.LOW_BACK = 14.5        -- m behind, shot 1's end (half way in from HIGH_BACK)
+M.LOW_UP = 10.6          -- m above the car's middle, shot 1's end (half way down)
 M.SWING1 = math.rad(15)  -- shot 1's swing round the car, either way
 M.OFF1 = math.rad(30)    -- most shot 1 starts off straight behind, either side
 M.NEAR = 5.5             -- m from the car's middle, shot 2
 M.NEAR_UP = 0.5          -- m above it
 M.QUARTER_MIN, M.QUARTER_MAX = math.rad(40), math.rad(60)   -- shot 2's start off head on
+M.END_MIN, M.END_MAX = math.rad(10), math.rad(20)           -- and its end: nearly, not quite, head on
 M.HORIZON = 1000         -- m: the end of shot 1 looks this far out, level
 
 function M.duration() return M.SHOT1 + M.SHOT2 end
@@ -36,6 +37,7 @@ function M.new(rand)
     swing1 = side() * M.SWING1,                       -- and which way it swings
     side2 = side(),                                   -- shot 2: left or right front quarter
     quarter = M.QUARTER_MIN + rand() * (M.QUARTER_MAX - M.QUARTER_MIN),
+    finish = M.END_MIN + rand() * (M.END_MAX - M.END_MIN),   -- shot 2's end off head on (the same side)
   }
 end
 
@@ -75,7 +77,7 @@ function M.at(c, t, car, fwd)
     return { shot = 1, eye = eye, look = look }
   end
   local u = ease((t - M.SHOT1) / M.SHOT2)
-  local front = turn(fwd, c.side2 * c.quarter * (1 - u))   -- round to straight ahead
+  local front = turn(fwd, c.side2 * lerp(c.quarter, c.finish, u))   -- round to nearly straight ahead
   local eye = { x = car.x + front.x * M.NEAR, y = car.y + front.y * M.NEAR, z = car.z + M.NEAR_UP }
   return { shot = 2, eye = eye, look = { x = car.x, y = car.y, z = car.z } }
 end
