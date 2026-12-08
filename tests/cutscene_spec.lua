@@ -117,9 +117,10 @@ describe('cutscene', function()
     local still = cutscene.sideOf({ x = 0.1, y = 0 }, north, 1)
     assert.near(1, still.x, 1e-9); assert.near(0, still.y, 1e-9)
     -- the eye keeps its offset as the car goes on, looking at it
+    local half = 0.9   -- (the car's half width: the gap is from its side)
     for _, at in ipairs({ car, { x = car.x + 50, y = car.y, z = car.z + 3 } }) do
-      local f = cutscene.sideOn(at, right)
-      assert.near(at.x, f.eye.x, 1e-9); assert.near(at.y - cutscene.SIDE_DIST, f.eye.y, 1e-9)
+      local f = cutscene.sideOn(at, right, half)
+      assert.near(at.x, f.eye.x, 1e-9); assert.near(at.y - half - cutscene.SIDE_GAP, f.eye.y, 1e-9)
       assert.near(at.z + cutscene.SIDE_UP, f.eye.z, 1e-9)
       assert.near(at.x, f.look.x, 1e-9); assert.near(at.y, f.look.y, 1e-9)
     end

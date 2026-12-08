@@ -1,16 +1,16 @@
 -- finishRamp (experimental): the game's Metal Ramp prop (a vehicle,
 -- 'metal_ramp') set down on a sprint's finish line, facing the way the route
--- arrives, for a jump to watch with the free camera at the finish (only with
--- the freeCameraAtFinish setting; the extension decides when).
+-- arrives, for a jump at the finish, in its slow motion (only with the
+-- cutscenes setting, freeCameraAtFinish; the extension decides when).
 --
 -- It's spawned once the car is within SPAWN_WITHIN m of the finish (by then
 -- the ground there has streamed in, so it lands on the road), its centre
 -- PAST_LINE m past the line less its own length (brought back towards the
 -- car by its length), and removed when the run ends (restart, a new run, the
 -- route closed, the level ending). Its length and height are measured once
--- it's spawned: the height raises the finish's flag, and the free camera
--- waits until the car's middle is past the ramp's far end (passedEnd). The
--- game calls go through a backend, so tests can stand in for them.
+-- it's spawned: the height raises the finish's flag; passedEnd says whether
+-- the car's middle is past the ramp's far end. The game calls go through a
+-- backend, so tests can stand in for them.
 
 local M = {}
 

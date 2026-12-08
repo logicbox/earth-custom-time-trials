@@ -251,8 +251,8 @@ us, beyond the table in DESIGN.md section 3.1:
   0.25 a quarter; `set` eases to it instead), `simTimeAuthority.get()` the
   speed asked for. The game's crash camera (`freeroam/crashCamMode.lua`)
   keeps the speed it found, drops to 0.15 with the UI hidden
-  (`ui_visibility`) and its own camera, then puts them back. The finish's
-  side-on shot does the same at 0.25. `onUpdate`'s real-time dt still runs
+  (`ui_visibility`) and its own camera, then puts them back. A sprint's
+  finish does the same at 0.25 (from the line, through its side-on shot). `onUpdate`'s real-time dt still runs
   at full speed. Not yet checked in game.
 
 ### Props
