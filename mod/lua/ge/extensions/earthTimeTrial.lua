@@ -40,7 +40,7 @@ local CAR_PING_EVERY = 0.25    -- s between asking the replaced car's vehicle Lu
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
-local FREE_CAMERA_SHOW = 10    -- s (real time) of the free camera after a sprint's finish (freeCameraAtFinish)
+local FREE_CAMERA_SHOW = PB_SHOW   -- s (real time) of the free camera after a sprint's finish (freeCameraAtFinish), as long as "PB!"; then the side-on shot
 local ROUTES_REFRESH = 5       -- s between refreshing the route list's distances while it shows
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
@@ -190,6 +190,7 @@ end
 local dropRoute   -- closes the loaded route (defined with closeRoute)
 local carWaiting  -- the game's loading icon while the car changes over (defined with raceWith)
 local endCutscene -- ends the start cutscene (defined with M.start)
+local startFinishShot, endFinishShot, pollFinishShot   -- a sprint finish's slow-motion side-on shot (defined with the cutscene)
 local lookCameraBack   -- the car's camera back after looking at a checkpoint (defined with lookAtCheckpoint)
 
 local function currentTab()
@@ -1642,6 +1643,7 @@ end
 -- player may have toggled it back already).
 local function restoreCamera()
   st.freeCameraPending = nil
+  endFinishShot()
   if not st.freeCameraLeft then return end
   st.freeCameraLeft = nil
   local c = gameCommands()
@@ -1845,6 +1847,67 @@ local function pollCutscene(dtReal)
   local f = cutsceneFrame(cs)
   local camObj = f and cutsceneCamera()
   if not camObj then return endCutscene(true) end
+  pcall(camObj.setShot, camObj, vec3(f.eye.x, f.eye.y, f.eye.z), vec3(f.look.x, f.look.y, f.look.z), cutscene.FOV)
+end
+
+-- A sprint finish's side-on shot (the cutscenes setting): once the free
+-- camera's had FREE_CAMERA_SHOW s, CUT_CAM beside the car (cutscene.sideOn,
+-- a random side), tracking it, with the game at cutscene.SLOWMO speed
+-- (simTimeAuthority, as its crash camera does) for cutscene.SIDE_SHOT s real
+-- time; then the car's camera and the speed it had are back.
+-- st.finishShot: { left (s), out (cutscene.sideOf), speed (to go back to) }.
+-- startFinishShot: true if it's on.
+function startFinishShot()
+  local cam, veh = rawget(_G, 'core_camera'), playerVehicle()
+  local pose = veh and carPose(veh)
+  if not (cam and pose and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir') and cutsceneCamera()) then return false end
+  local okV, v = pcall(function() return veh:getVelocity() end)
+  local out = cutscene.sideOf(okV and v and { x = v.x, y = v.y } or nil, pose.fwd, cutscene.random() < 0.5 and -1 or 1)
+  local f = cutscene.sideOn(pose.car, out)
+  local ok = pcall(cam.setGlobalCameraByName, CUT_CAM, false,
+    { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z), fov = cutscene.FOV })
+  if not ok or activeCamName() ~= CUT_CAM then return false end
+  st.freeCameraLeft = nil   -- (the free camera's over: this shot replaced it)
+  local shot = { left = cutscene.SIDE_SHOT, out = out }
+  local sta = rawget(_G, 'simTimeAuthority')
+  if sta then
+    local okS, speed = pcall(sta.get)
+    if okS and type(speed) == 'number' then
+      shot.speed = speed
+      pcall(sta.setInstant, cutscene.SLOWMO)
+    end
+  end
+  st.finishShot = shot
+  return true
+end
+
+function endFinishShot()
+  local shot = st.finishShot
+  if not shot then return end
+  st.finishShot = nil
+  local sta = rawget(_G, 'simTimeAuthority')
+  if sta and shot.speed then
+    local ok, now = pcall(sta.get)
+    -- (back to the speed it had, unless the player's changed it meanwhile)
+    if ok and now == cutscene.SLOWMO then pcall(sta.setInstant, shot.speed) end
+  end
+  local c = gameCommands()
+  if c and activeCamName() == CUT_CAM and pcall(c.setGameCamera) then
+    extensions.hook('onCameraToggled', { cameraType = 'GameCam' })
+  end
+end
+
+-- Each frame while it's on: the eye moved along with the car; its time up,
+-- or the player's switched camera, its end.
+function pollFinishShot(dtReal)
+  local shot = st.finishShot
+  if not shot then return end
+  shot.left = shot.left - dtReal
+  local veh = playerVehicle()
+  local pose = veh and carPose(veh)
+  local camObj = cutsceneCamera()
+  if shot.left <= 0 or not pose or not camObj or activeCamName() ~= CUT_CAM then return endFinishShot() end
+  local f = cutscene.sideOn(pose.car, shot.out)
   pcall(camObj.setShot, camObj, vec3(f.eye.x, f.eye.y, f.eye.z), vec3(f.look.x, f.look.y, f.look.z), cutscene.FOV)
 end
 
@@ -2500,8 +2563,15 @@ update = function(dtReal, dtSim, _dtRaw)
   end
   if st.freeCameraLeft then
     st.freeCameraLeft = st.freeCameraLeft - dtReal
-    if st.freeCameraLeft <= 0 then restoreCamera() end
+    -- the free camera's time up: the side-on shot, if the camera's still the
+    -- free camera the finish gave (the player may have switched back)
+    if st.freeCameraLeft <= 0 then
+      local c = gameCommands()
+      local ok, free = c and pcall(c.isFreeCamera)
+      if not (st.session.state == 'finished' and ok and free and startFinishShot()) then restoreCamera() end
+    end
   end
+  pollFinishShot(dtReal)
   if st.deltaFlash then
     st.deltaFlash.left = st.deltaFlash.left - dtReal
     if st.deltaFlash.left <= 0 then
@@ -2574,11 +2644,15 @@ end
 
 -- The level ending: its objects go with it, the race markers among them.
 function M.onClientEndMission()
+  endFinishShot()   -- (never left in slow motion,
+  endCutscene(false)   -- or with the UI hidden)
   raceMarkers.clear()
   finishRamp.clear()
 end
 
 function M.onExtensionUnloaded()
+  endFinishShot()   -- (never left in slow motion,
+  endCutscene(false)   -- or with the UI hidden)
   raceMarkers.clear()
   finishRamp.clear()
   if st.frozenVehId then

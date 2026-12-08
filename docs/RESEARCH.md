@@ -247,6 +247,13 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[source]** With a car, BeamNG.Earth's `pose()` stays the car's while
   the free camera is on (`camera` is false), and its world keeps following
   the car; `camera` is true only with no car (or in a map view frame).
+- **[source]** Slow motion: `simTimeAuthority.setInstant(speed)` (1 normal,
+  0.25 a quarter; `set` eases to it instead), `simTimeAuthority.get()` the
+  speed asked for. The game's crash camera (`freeroam/crashCamMode.lua`)
+  keeps the speed it found, drops to 0.15 with the UI hidden
+  (`ui_visibility`) and its own camera, then puts them back. The finish's
+  side-on shot does the same at 0.25. `onUpdate`'s real-time dt still runs
+  at full speed. Not yet checked in game.
 
 ### Props
 

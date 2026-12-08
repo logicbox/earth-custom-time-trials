@@ -106,4 +106,22 @@ describe('cutscene', function()
     for _ in pairs(seen) do n = n + 1 end
     assert.truthy(n > 15)
   end)
+
+  it('sets the finish shot side on to the way the car is going, tracking it', function()
+    local east = { x = 30, y = 0 }   -- (going east, though facing north: the way it goes counts)
+    local right = cutscene.sideOf(east, north, 1)
+    assert.near(0, right.x, 1e-9); assert.near(-1, right.y, 1e-9)   -- right of east: south
+    local left = cutscene.sideOf(east, north, -1)
+    assert.near(1, left.y, 1e-9)
+    -- barely moving: the way it faces
+    local still = cutscene.sideOf({ x = 0.1, y = 0 }, north, 1)
+    assert.near(1, still.x, 1e-9); assert.near(0, still.y, 1e-9)
+    -- the eye keeps its offset as the car goes on, looking at it
+    for _, at in ipairs({ car, { x = car.x + 50, y = car.y, z = car.z + 3 } }) do
+      local f = cutscene.sideOn(at, right)
+      assert.near(at.x, f.eye.x, 1e-9); assert.near(at.y - cutscene.SIDE_DIST, f.eye.y, 1e-9)
+      assert.near(at.z + cutscene.SIDE_UP, f.eye.z, 1e-9)
+      assert.near(at.x, f.look.x, 1e-9); assert.near(at.y, f.look.y, 1e-9)
+    end
+  end)
 end)

@@ -101,4 +101,33 @@ function M.at(c, t, car, fwd)
   return { shot = 2, eye = eye, look = { x = car.x, y = car.y, z = car.z } }
 end
 
+-- The finish's side-on shot (after a sprint's finish, in slow motion; the
+-- extension decides when): beside the car, SIDE_DIST m out to one side of
+-- the way it was going when the shot began, SIDE_UP m up, keeping that
+-- offset as the car goes on, so it tracks it, and looking at it.
+M.SIDE_SHOT = 3          -- s (real time) it holds
+M.SIDE_DIST = 8          -- m out from the car's middle
+M.SIDE_UP = 1.5          -- m above it
+M.SLOWMO = 0.25          -- the game's speed during it (1: normal)
+
+-- Which way the shot looks from: { x, y }, the unit vector from the car to
+-- the eye, level. travel: the car's velocity { x, y } (or nil); fwd: the way
+-- it faces, for when it's barely moving; side: -1 (left) or 1 (right).
+function M.sideOf(travel, fwd, side)
+  local d = fwd
+  if travel then
+    local l = math.sqrt(travel.x * travel.x + travel.y * travel.y)
+    if l > 1 then d = { x = travel.x / l, y = travel.y / l } end
+  end
+  return { x = d.y * side, y = -d.x * side }   -- (side 1: to the right of the way it goes)
+end
+
+-- The side-on shot for the car's middle (car: { x, y, z }) and out (sideOf).
+function M.sideOn(car, out)
+  return {
+    eye = { x = car.x + out.x * M.SIDE_DIST, y = car.y + out.y * M.SIDE_DIST, z = car.z + M.SIDE_UP },
+    look = { x = car.x, y = car.y, z = car.z },
+  }
+end
+
 return M
