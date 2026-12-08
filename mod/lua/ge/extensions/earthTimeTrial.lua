@@ -1880,6 +1880,18 @@ function M.restart()
   end
 end
 
+-- A finished run's Close: back to the route's page (its map and Start),
+-- where the car is: the result dropped, as Restart does, without its
+-- teleport. (Close on the route's page closes the route: closeRoute.)
+function M.closeResult()
+  local s = st.session
+  if not (s and s.state == 'finished') then return end
+  st.lastResult = nil
+  restoreCamera()
+  s:restart()
+  pushState()
+end
+
 function M.abort()
   st.autoStart = nil
   if st.session and st.session:cancel('abort') then pushState() end

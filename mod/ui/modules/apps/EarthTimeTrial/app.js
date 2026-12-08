@@ -888,7 +888,10 @@ angular.module('beamng.apps')
         scope.formSynced = false
         call('editRoute', r.id)
       }
-      scope.close = function () { call('closeRoute') }
+      // Close: a finished run's back to the route's page; otherwise the route closes
+      scope.close = function () {
+        call(scope.s.run && scope.s.run.state === 'finished' ? 'closeResult' : 'closeRoute')
+      }
       scope.navigate = function () { call('navigateToStart') }
       scope.teleport = function () { call('teleportToStart') }
       scope.start = function () { call('start') }
