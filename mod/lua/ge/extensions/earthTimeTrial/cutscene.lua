@@ -111,8 +111,8 @@ end
 M.SLOWMO = 0.25          -- the game's speed from the finish to the end of the side-on shot (1: normal)
 M.SIDE_AFTER = 2         -- s from the finish, in slow motion, before the side-on shot
 M.SIDE_SHOT = 4          -- s the side-on shot holds
-M.SIDE_GAP = 2           -- m out from the car's side
-M.SIDE_UP = 0.5          -- m above the car's middle
+M.SIDE_GAP = 3           -- m out from the car's side
+M.SIDE_UP = 0            -- m above the car's middle
 
 -- Which way the shot looks from: { x, y }, the unit vector from the car to
 -- the eye, level. travel: the car's velocity { x, y } (or nil); fwd: the way
