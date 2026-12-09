@@ -582,7 +582,7 @@
        (the app marks it, hideOthers in app.js), and the app's own panel and
        tabs; the route's name over the middle of the screen, in the
        countdown's font, a tenth of the screen high, wrapping in the middle 80% */
-    .ett-cut-hide { visibility: hidden !important; }
+    .ett-cut-hide { opacity: 0 !important; pointer-events: none !important; }
     .ett.cutscene > .ett-navcol, .ett.cutscene > .ett-stack, .ett.cutscene > .ett-panel { visibility: hidden; }
     .ett-title-card { position: fixed; left: 10%; right: 10%; top: 50%; transform: translateY(-50%); z-index: 900;
                       text-align: center; pointer-events: none; color: #fff; font-size: 10vh; line-height: 1.05;
