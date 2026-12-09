@@ -71,7 +71,7 @@ additions are announced through `has(name)`. We need **1.7 or later** for
 | --- | --- |
 | `version()`, `has(name)` | Check on load. If the API is missing, not major version 1, or older than 1.7, show a message and stay idle. |
 | `ready()`, `inWorld()` | Only detect passing a checkpoint while the world is loaded around the player and no teleport is under way. |
-| `pose()` | The car's `lat`, `lon` and `alt` (metres above the WGS84 ellipsoid) for **Add from car**. |
+| `pose()` | The car's `lat`, `lon` and `alt` (metres above the WGS84 ellipsoid) for **Add from vehicle**. |
 | `toGame(lat, lon, h)`, `toGeo(x, y, z)` | Convert between route coordinates and game coordinates in the current frame. |
 | `onBeamNGEarthRebased` hook, `rebasing()` | Know when the floating origin moved (`purpose` is `'rebase'` when driving on, `'teleport'` for a teleport), and skip the frames in between. |
 | `onBeamNGEarthTeleported` hook | Cancel a run in progress. |
@@ -127,7 +127,18 @@ the app. (Switching tabs drops a route being made or unsaved settings.)
 **Footer.** Orange actions (Start, Restart, Save) on the left; Close (it
 closes the route), Cancel, Abort and a circuit's Stop on the right, with
 Edit before Close on the route's page. Close isn't shown from Start until
-the run ends: Abort (a sprint) or Stop (a circuit) ends it first.
+the run ends: Abort (a sprint) or Stop (a circuit) ends it first. After a
+finished run Close goes back to the route's page rather than closing the
+route. Mid-run the right-hand buttons are icons: a sprint's quick restart
+(a replay arrow: back to the start and straight into the countdown, the
+run dropped), quiet and see-through while driving and lit orange once the
+car has stopped (a crash, say), then Abort, a power symbol; a circuit's
+Stop is the same power symbol, in orange.
+
+**Status messages** ("Run aborted", "Route saved", ...) belong to the panel
+they're first shown on: moving to another panel (the mode, the tab, Route
+Records, or the run's route page, cancelled page or timing table) clears
+the message.
 
 **The timer.** Large and right aligned in the game's seven-segment font,
 as big as fits a 10-hour time (602:05.9) at the default width: for a sprint
@@ -163,7 +174,10 @@ The number matches
 the checkpoint's in-world label: a start, one checkpoint and a finish show
 1/2 then 2/2; a circuit's last sector is the run back to the line. While
 running, the footer's middle shows the split or sector being driven ("Split
-n/N", "L2 Sector 1/3"), or for as long as a delta shows, the time just done.
+n/N", "L2 Sector 1/3"), or for as long as a delta shows, the time just done:
+the split or sector time, or at a circuit's line the lap time, purple for a
+lap record. It's green ahead and yellow behind (the delta in the timer's
+place stays red).
 
 **The compass and course map.** From Start, a tab hangs under the panel's
 outer edge with an arrow to the next checkpoint and the distance to it.
@@ -201,12 +215,12 @@ for the checkpoint after it (section 6.5).
 1. Press **+** in the nav bar to open **Create Route**. A note says the
    first checkpoint is the start, added from your vehicle facing the way
    the route goes.
-2. Add checkpoints with **Add from car** (the car's position and heading)
+2. Add checkpoints with **Add from vehicle** (the car's position and heading)
    or **Add from GPS** (the destination set on BeamNG.Earth's world map, so
    checkpoints can be placed without driving there; greyed out until a new
    destination is set). The start can only be added from the car, because
    its heading is the way the car faces after **Teleport**. Later
-   checkpoints store a heading too, unused (0 for GPS ones). Add from car
+   checkpoints store a heading too, unused (0 for GPS ones). Add from vehicle
    can also be bound to a key or button: **Time Trial: add checkpoint from
    vehicle** in the game's Controls bindings (Gameplay), unbound by default.
 
@@ -260,9 +274,9 @@ for the checkpoint after it (section 6.5).
    any app size. Its top row has the checkpoint's name, its position as the
    warp link and how far the car is from it; at its bottom, **Update** and
    **Cancel**. Between them, scrolling when the app is too short for it:
-   **Update from car** (the gate facing the way the car does) and **Update
+   **Update from vehicle** (the gate facing the way the car does) and **Update
    from GPS** (facing as it did), quiet see-through buttons, then a
-   **Checkpoint Fine-tune** fieldset:
+   **Checkpoint Fine-tuning** fieldset:
    - **Rotate**, **Move** (with a reset to where it was), **Width** and
      **Height**, a 2 x 2 table of pointer buttons round a number field
      each. A press nudges the draft 0.1 m or 0.1 degrees; held, the step
@@ -313,9 +327,11 @@ for the checkpoint after it (section 6.5).
      form (its top left corner square under them; the form sits under the
      Add buttons, straight above the list of checkpoints), the chosen one
      in the form's own dark colour with a thin orange line along its top, so
-     it joins the form: **Simple** (the default: cylinders, passed from any
-     direction) or **Gates** (lines across the road, drawn with the game's
-     race markers: sections 6.3 and 6.5). It's `cpType` in the file. While
+     it joins the form: **Gates** (the default, and the first tab: lines
+     across the road, drawn with the game's race markers: sections 6.3 and
+     6.5) or **Simple** (cylinders, passed from any direction). It's
+     `cpType` in the file (`routeStore.NEW_ROUTE_CP_TYPE` for a new route; a
+     route saved without one loads as Simple). While
      making a route of gates its checkpoints are drawn as gates already.
      Right of the tabs, in small grey, "Last Checkpoint **437m**": how far
      the car is from the last checkpoint in the list, along the ground, in
@@ -402,10 +418,13 @@ at the car's height and counts at any height.
    **Use Arrows** setting, a sign in the start shows which way to leave it
    (section 6.5). **Start** is enabled
    while the car is in the start and nearly stopped. Pressing it:
+   - on the route's first Start since it was loaded, with **Enable
+     Cutscenes**, plays the intro first (section 6.10), the car held still
+     in the start; pressing Start again, or the camera key, skips it;
    - puts the car just behind the start line, centred, as after
      **Teleport** (section 6.7), so every run starts from the same place
-     (with **Reset Car Position at Start**, on by default; without it the
-     car stays where it stopped, in the start);
+     (with **Reset Vehicle Position at Start**, on by default; without it
+     the car stays where it stopped, in the start);
    - makes the first checkpoint the next one (and points the GPS at it if
      that setting is on);
    - after a 1 s pause (`startDelay`), runs a 3-2-1-GO countdown, shown huge
@@ -431,10 +450,12 @@ at the car's height and counts at any height.
      then a row per completed lap. There's no total time.
    - A first attempt is a new best with nothing to compare: purple, no
      delta.
+   - With **Enable Cutscenes**, a sprint's finish drops straight into slow
+     motion, then cuts to a side-on shot (section 6.10).
 
    **Restart** (or the restart key) goes again: after a finished sprint it
    teleports straight back to the start; after hot lapping it goes back to
-   approaching the start.
+   approaching the start. **Close** goes back to the route's page.
 
 **Resets are allowed.** A reset during a run doesn't cancel it: the run
 carries on from where the car comes back, with a 5 s penalty added to the
@@ -458,14 +479,27 @@ cancel: the marker keeps pointing back to it, and later ones don't count
 until it's passed.
 
 **The Route Record page** (titled **Sprint Records** or **Lap Records**),
-from **Records**, in place of the route's page: the route's name, then
-large, a trophy with the best time and the car that set it (the fastest of
-any car: a sprint's best run, a circuit's lap record), then the newest 50
-times (`RECORDS_SHOWN`; the history keeps them all), in rows like the timing
-list: the time, the car and when ("26 Nov 16:05", or the year if it's not
-this year). **Back** returns to the route's page. The figures are read from
+from **Records**, in place of the route's page: the route's name, with
+"Total Attempts **n**" (a circuit: "Total Laps **n**") right-aligned on the
+same row, then large, a trophy with the best time and the car that set it
+(the fastest of any car: a sprint's best run, a circuit's lap record), then
+the newest 50 times (`RECORDS_SHOWN`; the history keeps them all), in rows
+like the timing list: a restart icon, the time, the car and when ("26/11
+16:05"). **Back** returns to the route's page. The figures are read from
 the times file when it opens (`routeStore.recordsOf`); it closes with the
 route.
+
+**Restart with a record's car.** The best time and each row have a grey
+replay icon: it closes Route Records, puts the player in that car and
+config, takes it to the start and leaves it ready there, without starting.
+If it's the car already, it's just the teleport. Otherwise the car is
+replaced in place (`core_vehicles.replaceVehicle`), with the game's loading
+icon up meanwhile (`app:waiting`). The replace fires neither of the game's
+spawn hooks, so the mod marks the old car's vehicle Lua first and then asks
+it every 0.25 s (`CAR_PING_EVERY`) whether it's the new one; once it
+answers, the icon goes and the car is teleported to the start (after 15 s,
+`CAR_WAIT`, it goes on anyway). A car that isn't installed any more shows
+a dimmed "block" icon instead, which does nothing.
 
 ### 4.4 Home
 
@@ -486,9 +520,12 @@ screen-edge side (the bar square on that bottom corner); clicking it opens
 Home. It has no hover.
 
 A **?** in a circle floats top right of Home: it opens the help page, a few
-short tips under Make a route (first, the two kinds of checkpoint: Simple,
-circles you drive into, or Gates, race gates you drive between), Drive it,
-and Times and sharing, then Help:
+short tips under Make a route (first, the two kinds of checkpoint: Gates,
+race gates you drive between, the default, or Simple, circles you drive
+into; then Add from vehicle, Add from GPS and Insert Checkpoint, Checkpoint
+Fine-tuning, Circuit, GPS routing), Drive it, and Times and sharing
+(records per vehicle, restarting with a record's vehicle, key bindings,
+Export and Import), then Help:
 "Need help, or found a bug? Visit our BeamNG.Earth thread on **Discord**
 [copy] or **GitHub** [copy]." Each [copy] puts that link on the clipboard (`M.LINKS`, through the
 game's `setClipboard`) and reads [copied] for 2 s. All in an inset screen
@@ -515,18 +552,21 @@ the run's `state`).
   - Sort pill and its menu: Nearest, Distance, Last Driven, Name, Type
   - The route list, a type badge on each row
   - Empty state (no routes yet)
+- **Cutscenes** (section 6.10): during the intro the page shows only the
+  route's name
 - **Settings** (`tab: settings`, section 7)
   - Driving, Checkpoints and Creation sections; Save
 - **Recording** (`mode: recording`, section 4.2)
-  - **Create Route** (`tab: new`): intro note, Add from car / Add from
-    GPS, the Simple | Gates tabs over the route name and Circuit box, the
+  - **Create Route** (`tab: new`): intro note, Add from vehicle / Add from
+    GPS, the Gates | Simple tabs over the route name and Circuit box, the
     checkpoint list;
     Save / "Distance: ~n" / Cancel
   - **Edit Route** (`tab: edit`): the same, with the warning that times and
     the map are cleared, and the measured or estimated distance
 - **Run** (`mode: run`, a loaded route, section 4.3)
-  - **Route Record**, titled Sprint / Lap Records (from the route page's Records): the route's best
-    time and every run; Back
+  - **Route Record**, titled Sprint / Lap Records (from the route page's Records): the route's
+    total attempts (or laps), its best time and every run, each with a
+    restart icon; Back
   - **Approach** (the route page): Edit, intro, Navigate to start /
     Teleport, the route map, its figures and height graph (or "No route map
     yet"); Start / Edit / Close
@@ -534,14 +574,15 @@ the run's `state`).
     the compass tab and its map drawer
   - **Running**: the timer (or a delta for a moment), the timing list (the
     next checkpoint, then splits or sectors), the footer's "Split n/N" /
-    "Ln Sector n/N" (or the split or sector time for a moment), Abort
-    (sprint) or Stop (circuit), the compass tab and its map drawer
+    "Ln Sector n/N" (or the split, sector or lap time for a moment), a
+    sprint's quick restart and Abort, or a circuit's Stop, the compass tab
+    and its map drawer
   - **Finished**: the result in the timing list (a sprint's total, or a
-    circuit's laps); Restart / Close
+    circuit's laps); Restart / Close (back to the route page)
   - **Cancelled**: why the run was cancelled; Close
 - **Dialogs** (over any panel)
   - **Confirm**: Delete route, Warp to a checkpoint
-  - **Edit checkpoint**: its position from the car, the GPS or typed in;
+  - **Edit checkpoint**: its position from the vehicle, the GPS or typed in;
     Advanced: altitude, heading, width
 
 ## 5. Architecture
@@ -806,23 +847,25 @@ entry, and the lap record if it's faster. A finished sprint adds a
    ▲                                                        │
    │                                                        │ countdown done
    │                                                        ▼
-   │◀──────(close/abort)──── FINISHED ◀──(last checkpoint, or Stop)── RUNNING
+   │◀───────(abort)───────── FINISHED ◀──(last checkpoint, or Stop)── RUNNING
    │                                                        │
    └─────(teleport, vehicle change, reset in countdown)─ CANCELLED
 ```
 
-- **APPROACH**: the start drawn, with the which-way sign inside it (with
+- **APPROACH**: the start drawn (and the first Start of a loaded route can
+  play the intro, section 6.10, before STAGED), with the which-way sign inside it (with
   **Use Arrows**) until the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The car is set down behind the start line
-  (with **Reset Car Position at Start**) and held still, the start is hidden, the first checkpoint is next, and
+  (with **Reset Vehicle Position at Start**) and held still, the start is hidden, the first checkpoint is next, and
   after a 1 s pause the countdown runs.
 - **RUNNING**: clock runs; we test the next checkpoint every frame. A reset
   adds the reset penalty (5 s) and the run carries on. A circuit
   stays here lap after lap, saving each lap as it's done, until **Stop**.
 - **FINISHED**: a sprint reached its last checkpoint (write its result), or a
   circuit was stopped (its laps are already saved); show the summary and offer
-  restart.
+  restart. Close goes back to APPROACH (the route's page), without a
+  teleport; the route stays loaded.
 - **CANCELLED**: show why for a moment; go back to APPROACH for the same
   route, where the player presses **Start** again. Aborting (the player's
   own choice) skips this and goes straight back to APPROACH, where "Run
@@ -1051,7 +1094,7 @@ So, once a second while a route is loaded and the world is ready:
 
 And whenever the car drives through a checkpoint that still has no altitude
 during a run (the start at GO, each checkpoint and the finish as it's
-passed), that checkpoint takes the car's altitude there, as **Add from car**
+passed), that checkpoint takes the car's altitude there, as **Add from vehicle**
 does, and the route is saved (logged to `beamng.log`). So a checkpoint never
 keeps `needsAlt` once it's been driven through, even if the measurement
 above never succeeds for it.
@@ -1177,6 +1220,51 @@ with the car on it: the car's lat/lon put into the map's metres
 route with no map yet shows its checkpoints' markers joined by a faint dashed
 straight line (`trace.fromCheckpoints`).
 
+### 6.10 Cutscenes
+
+With **Enable Cutscenes** (section 7). The shots are plain maths in
+`cutscene.lua` (tested), its constants at the top for tuning; the
+extension shows them through its own hidden global camera mode
+(`core/cameraModes/earthTimeTrialCutscene.lua`: an eye, a point to look at
+and a field of view, `FOV` 55°), keeping the eye at least 0.8 m above the
+ground (`CUT_ABOVE_GROUND`). Which side each shot comes from, and by how
+much, is random, from the cutscene's own random numbers seeded from the
+clock (the game never seeds `math.random`).
+
+**The intro**, on a route's first Start since it was loaded (not on
+restarts), the car held still in the start:
+1. Shot 1 (`SHOT1`, 5 s): from high above and behind the car (`HIGH_BACK`
+   / `HIGH_UP`, 20 m / 20 m), 15° to 35° off to one side, looking down at
+   it, craning down and in to `LOW_BACK` / `LOW_UP` while swinging 15°
+   round (`SWING1`), the view rising towards the horizon only as far as
+   keeps the car in frame (`KEEP`).
+2. Shot 2 (`SHOT2`, 3 s): a cut to close in (`NEAR` 5.5 m from the car's
+   middle, `NEAR_UP` 1.2 m up) at a front three-quarter, 40° to 60° off head
+   on, swinging round to 10° to 20° off it: nearly, not quite, head on.
+
+Then the player's camera comes back (the free camera where it was, if it
+was free) and the countdown begins. Pressing Start again, or switching
+camera, skips it; closing the route, switching vehicles or leaving the
+level ends it.
+
+The game's UI stays on: during the intro the app hides its own panel and
+every other element on the page (`opacity: 0`, which a child can't undo as
+it can `visibility`), and from 2 s (`TITLE_AT`) until the cut to shot 2
+shows the route's name over the middle of the screen, in the countdown's
+font at a tenth of the screen's height, faint white, wrapping in the
+middle of the screen. The game's minimap is drawn in Lua through imgui,
+not on the page, so its drawing function (`ui_apps_minimap_minimap.onUpdate`)
+is taken off for the intro and put back as it was.
+
+**A sprint's finish**: the game drops at once to quarter speed (`SLOWMO`,
+`simTimeAuthority`; "PB!" shows as usual), and after 2 s (`SIDE_AFTER`)
+cuts to a side-on shot for 4 s (`SIDE_SHOT`): beside the car, 3 m out from
+its side (`SIDE_GAP`, close so it's less likely to be inside a building),
+level with its middle (`SIDE_UP`), keeping that offset as the car rolls
+on, looking at it. Then normal speed and the car's camera come back (also
+on Restart, Close or the route closing). All in real seconds. Circuits
+have neither.
+
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
@@ -1196,23 +1284,19 @@ wrapping to fit:
 - Driving: **Enable GPS route for next checkpoint** (on; the GPS follows
   mapped roads), with "Can be unreliable off-road and on tracks" below in
   smaller grey: `gpsToNextCheckpoint`
-- Driving: **Reset Car Position at Start**, with "Lines the car up behind
-  the start line" below in smaller grey (on): `placeCarAtStart`. Pressing
+- Driving: **Reset Vehicle Position at Start**, with "Lines your vehicle up
+  behind the start line" below in smaller grey (on): `placeCarAtStart`. Pressing
   **Start** sets the car down behind the start line (section 4.3). Setting
   it down can upset some cars, so it can be turned off; the car is then held
   where it stopped. **Teleport** still places the car either way.
 - Driving: **Hide Sector Times when Hot Lapping**, with "Lap times only in
   the timing list" below in smaller grey (on): `hideSectorTimes`. A
   circuit's timing list shows lap rows only (section 4.1, the timing list).
-- Driving: **Free Camera at Finish**, with "Sprints only; for 10 s or until
-  restart" below in smaller grey, on one line (on): `freeCameraAtFinish`.
-  At a sprint's finish the app switches to the game's free camera, as the
-  game's camera key does (`commands.setFreeCamera`, without its message),
-  unless it's free already. It switches back to the car's camera
-  (`commands.setGameCamera`) after `FREE_CAMERA_SHOW` (10 s, real time), on
-  Restart (before the quick teleport to the start), when a new run is
-  staged, or when the route is closed, but only if the app made it free and
-  it still is. Circuits never switch.
+- Driving: **Enable Cutscenes**, with "Route intro and a slow-motion sprint
+  finish" below in smaller grey (on): `freeCameraAtFinish` (the key kept
+  from the free camera at the finish it replaced, so the choice carries
+  over). The intro on a route's first Start, and the slow motion and
+  side-on shot at a sprint's finish (section 6.10).
 - Checkpoints: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
   "Always shown when making routes" below in smaller grey (off): `showLabels`
 - Checkpoints: **Use Debug Cylinders (Simple Only)**, with "Taller columns, seen from
@@ -1227,7 +1311,7 @@ wrapping to fit:
   than a box, its name and field lined up with the boxes' labels, in the
   game's units (m or ft; 8 m): `checkpointWidth`, kept in m, 3 to 60 m
   (`settings.RANGES`; out of range the field turns red with the range beside
-  it and isn't taken). Checkpoints added from then on (Add from car, Add
+  it and isn't taken). Checkpoints added from then on (Add from vehicle, Add
   from GPS, on Create or Edit Route) get this width; ones already placed
   keep theirs.
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
@@ -1241,7 +1325,6 @@ extension, so opening the map or a menu doesn't lose them.
 
 Planned:
 
-- default checkpoint width (8 m)
 - countdown on/off and length (3 s)
 - key bindings (abort, restart)
 - show next-but-one checkpoint (on)
@@ -1256,13 +1339,14 @@ earth-custom-time-trials/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  raceMarkers.lua  minimapMarks.lua  settings.lua
-      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua
+      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua  cutscene.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
     scripts/earthTimeTrial/modScript.lua   # loads the extension
     lua/ge/extensions/core/input/actions/earthTimeTrial.json
     lua/ge/extensions/core/cameraModes/earthTimeTrialLook.lua   # the gate edit's orbit camera
+    lua/ge/extensions/core/cameraModes/earthTimeTrialCutscene.lua   # the cutscenes' camera
   tests/                                # plain Lua, run outside the game
     checkpointDetector_spec.lua
     heights_spec.lua
@@ -1275,6 +1359,7 @@ earth-custom-time-trials/
     geo_spec.lua
     trace_spec.lua
     transfer_spec.lua
+    cutscene_spec.lua
   tools/
     build.py                            # zips mod/ into dist/
   CHANGELOG.md                          # what's new in each release
@@ -1308,8 +1393,9 @@ replaces the old zip in `mods/`), its notes the version's section of
 `CHANGELOG.md` with the README's Install section under them in a block
 that opens on a click (`<details>`), so every release says how to install
 it. A suffixed tag (`-beta.1`) is a pre-release; a tag with no
-changelog section fails before anything is published. Player-visible
-changes are added to the changelog's Unreleased section as they're made.
+changelog section fails before anything is published. The changelog's
+entries for a release are written when it's prepared, player-visible
+changes only.
 
 
 ## 9. Milestones
