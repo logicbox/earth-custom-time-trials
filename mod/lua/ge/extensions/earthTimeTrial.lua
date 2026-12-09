@@ -361,6 +361,8 @@ local function buildState()
       s.route.carOnMap = carOnMap(s.route.map)
     end
     s.run = st.session:snapshot()
+    -- the start cutscene playing (the app hides the UI) and its title
+    s.cutscene = st.cutscene and { title = st.route.name, showTitle = st.cutscene.title } or nil
     -- the Route Record page, over the route's page (approach only)
     if st.records and rs == 'approach' then s.records = st.records end
     s.run.vehicle = st.vehicleName
@@ -1719,7 +1721,7 @@ end
 -- The Start button. The car is put in the same spot as after Teleport to
 -- start, however it was driven in, then the countdown begins.
 -- The start cutscene (the cutscenes setting, freeCameraAtFinish): the first
--- Start after a route's loaded hides the UI and shows cutscene.lua's shots
+-- Start after a route's loaded hides the UI (the app does) and shows cutscene.lua's shots
 -- of the car, held in the start, through CUT_CAM (the mod's camera mode,
 -- core/cameraModes/earthTimeTrialCutscene.lua); then the UI and the camera
 -- the player had come back, and the countdown starts as usual. Start again
@@ -1772,7 +1774,7 @@ end
 
 -- The cutscene's start: true if it's on (else Start goes straight on).
 local function beginCutscene()
-  local cam, ui = rawget(_G, 'core_camera'), rawget(_G, 'ui_visibility')
+  local cam = rawget(_G, 'core_camera')
   if not (cam and rawget(_G, 'vec3') and rawget(_G, 'quatFromDir')) then return false end
   if not cutsceneCamera() then
     logm('W', 'Start cutscene: skipped, the game has no ' .. CUT_CAM .. ' camera loaded (new camera files are found when the game starts)')
@@ -1789,11 +1791,8 @@ local function beginCutscene()
   local ok = pcall(cam.setGlobalCameraByName, CUT_CAM, false,
     { eye = vec3(f.eye.x, f.eye.y, f.eye.z), look = vec3(f.look.x, f.look.y, f.look.z), fov = cutscene.FOV })
   if not ok or activeCamName() ~= CUT_CAM then return false end
-  if ui then
-    local okU, shown = pcall(ui.get)
-    cs.ui = not okU or shown ~= false
-    pcall(ui.set, false)
-  end
+  -- (experimental) the game's UI stays on: the app hides everything else on
+  -- the page, and its own panel, and shows the route's name (state.cutscene)
   st.cutscene = cs
   syncFreeze()   -- held in the start while it plays
   pushState()
@@ -1805,8 +1804,6 @@ function endCutscene(start)
   local cs = st.cutscene
   if not cs then return end
   st.cutscene = nil
-  local ui = rawget(_G, 'ui_visibility')
-  if ui and cs.ui ~= nil then pcall(ui.set, cs.ui) end
   local c, cam = gameCommands(), rawget(_G, 'core_camera')
   if c and cam and activeCamName() == CUT_CAM then
     if cs.prev == 'free' then
@@ -1830,6 +1827,12 @@ local function pollCutscene(dtReal)
   if not cs then return end
   if activeCamName() ~= CUT_CAM then return endCutscene(true) end
   cs.t = cs.t + dtReal
+  -- the route's name over it from TITLE_AT s until the cut to the second shot
+  local title = cs.t >= cutscene.TITLE_AT and cs.t < cutscene.SHOT1
+  if title ~= (cs.title or false) then
+    cs.title = title or nil
+    pushState()
+  end
   local f = cutsceneFrame(cs)
   local camObj = f and cutsceneCamera()
   if not camObj then return endCutscene(true) end

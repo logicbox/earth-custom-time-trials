@@ -408,6 +408,31 @@ angular.module('beamng.apps')
       // the route page's Records: the Route Record page, and Back from it
       scope.openRecord = function () { call('openRecords') }
       scope.closeRecords = function () { call('closeRecords') }
+
+      // The start cutscene (experimental): the game's UI stays on, so the app
+      // hides everything else on the page while it plays: every sibling of
+      // each element from the app up to the page's body, marked .ett-cut-hide
+      // (visibility: hidden, so nothing moves), then unmarked. The app's own
+      // panel hides by the .cutscene class; its title card shows.
+      var cutHidden = []
+      function hideOthers (on) {
+        cutHidden.forEach(function (el) { el.classList.remove('ett-cut-hide') })
+        cutHidden = []
+        if (!on) return
+        var el = element[0]
+        while (el && el.parentElement && el !== document.body) {
+          var kids = el.parentElement.children
+          for (var i = 0; i < kids.length; i++) {
+            var k = kids[i]
+            if (k === el || /^(SCRIPT|STYLE|LINK|META)$/.test(k.tagName) || k.classList.contains('ett-cut-hide')) continue
+            k.classList.add('ett-cut-hide')
+            cutHidden.push(k)
+          }
+          el = el.parentElement
+        }
+      }
+      scope.$watch(function () { return !!scope.s.cutscene }, hideOthers)
+      scope.$on('$destroy', function () { hideOthers(false) })
       // a record's restart icon: change to its car, then to the start (ready)
       scope.raceWith = function (r) { if (r && r.avail && r.vehicle) call('raceWith', r.vehicle) }
       // its runs (a list from Lua: none, or {} if empty, is no runs)

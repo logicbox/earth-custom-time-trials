@@ -24,6 +24,7 @@ M.NEAR = 5.5             -- m from the car's middle, shot 2
 M.NEAR_UP = 0.5          -- m above it
 M.QUARTER_MIN, M.QUARTER_MAX = math.rad(40), math.rad(60)   -- shot 2's start off head on
 M.END_MIN, M.END_MAX = math.rad(10), math.rad(20)           -- and its end: nearly, not quite, head on
+M.TITLE_AT = 2           -- s into shot 1 the route's name shows (until the cut to shot 2)
 M.HORIZON = 1000         -- m: how far out the look point is, shot 1
 M.FOV = 55               -- degrees, the cutscene camera's (vertical) field of view
 M.KEEP = 0.7             -- shot 1's view rises until the car is this far from the middle to the frame's edge
