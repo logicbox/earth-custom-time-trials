@@ -417,9 +417,28 @@ local function buildState()
   return s
 end
 
+-- The panel the app shows for a state: the mode, the tab, Route Records, and
+-- the run's page (the route page, cancelled, or the timing table).
+local function panelOf(s)
+  local run = s.run and s.run.state
+  if run == 'staged' or run == 'running' or run == 'finished' then run = 'timing' end
+  return table.concat({ tostring(s.mode), tostring(s.tab), s.records and 'records' or '', tostring(run) }, '|')
+end
+
 local function pushState()
   st.uiTimer = 0
-  if rawget(_G, 'guihooks') then guihooks.trigger('EarthTimeTrialState', buildState()) end
+  local s = buildState()
+  -- a status message belongs to the panel it was first shown on: it's
+  -- cleared once the app moves to another one
+  local panel = panelOf(s)
+  if not st.message then
+    st.messageSeen = nil
+  elseif st.message ~= st.messageSeen then
+    st.messageSeen, st.messagePanel = st.message, panel
+  elseif panel ~= st.messagePanel then
+    st.message, st.messageSeen, s.message = nil, nil, nil
+  end
+  if rawget(_G, 'guihooks') then guihooks.trigger('EarthTimeTrialState', s) end
 end
 
 local function pushRoutes()
