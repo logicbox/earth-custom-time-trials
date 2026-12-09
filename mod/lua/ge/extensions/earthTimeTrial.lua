@@ -1283,7 +1283,7 @@ end
 local function startTurn()
   if not st.route then return end
   st.turnPending = true
-  st.message = "Placing the car at the start..."
+  st.message = "Placing your vehicle at the start..."
   pushState()
 end
 
@@ -2070,7 +2070,7 @@ function M.raceWith(key)
   local veh = playerVehicle()
   if veh then pcall(function() veh:queueLuaCommand('__ettOldCar = true') end) end
   st.swapCar = { model = model, config = config, left = CAR_SWAP_DELAY }
-  st.message = 'Changing car...'
+  st.message = 'Changing vehicle...'
   pushState()
 end
 

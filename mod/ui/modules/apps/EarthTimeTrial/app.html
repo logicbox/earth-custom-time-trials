@@ -759,7 +759,7 @@
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M3 4h3.5v3.5H3zM9 4h12v3.5H9zM3 10.25h3.5v3.5H3zM9 10.25h12v3.5H9zM3 16.5h3.5v3.5H3zM9 16.5h12v3.5H9z"/></svg>Routes</button>
       <!-- the route whose start is nearest the car, worked out in the extension when pressed -->
       <button class="withicon" ng-click="loadNearest()" ng-disabled="!routes.length"
-              title="{{ routes.length ? 'Load the route that starts nearest the car' : 'No routes yet' }}">
+              title="{{ routes.length ? 'Load the route that starts nearest your vehicle' : 'No routes yet' }}">
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#fff" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Nearest</button>
       <!-- collapse the panel, leaving the nav bar: an icon pointing to the screen's edge the
            app is on; with the app on the left the row is reversed and it's
@@ -777,10 +777,12 @@
       <div class="screen">
       <h4>Make a route</h4>
       <ul>
-        <li>Pick <b>Simple</b> (circles you drive into) or <b>Gates</b> (race gates you drive between).</li>
-        <li>Press <b>Add from car</b>. Your car's position and direction determine the starting point.</li>
-        <li>Add checkpoints from the car, or the world map (M) destination with
-          <b>Add from GPS</b>.</li>
+        <li>Pick <b>Gates</b> (race gates you drive between, the default) or <b>Simple</b> (circles you drive into).</li>
+        <li>Press <b>Add from vehicle</b>. Your vehicle's position and direction set the start.</li>
+        <li>Add checkpoints from your vehicle, or the world map (M) destination with
+          <b>Add from GPS</b>. <b>Insert Checkpoint</b> adds one at your vehicle, between the two you're driving between.</li>
+        <li>Edit a gate for <b>Checkpoint Fine-tuning</b>: move, rotate, width and height. The eye looks at it,
+          the padlock locks the camera on it. Warp to any checkpoint from its edit.</li>
         <li>Tick <b>Circuit</b> for hot laps (3+ checkpoints).</li>
         <li>If <b>GPS routing</b> isn't working for you, disable it in settings.</li>
       </ul>
@@ -788,14 +790,14 @@
       <ul>
         <li>Open the route, get to the start (<b>Navigate</b> or <b>Teleport</b>), stop
           in it and press <b>Start</b>.</li>
-        <li>Drive through each checkpoint. Turn on <b>Use Arrows</b> in settings to see which way next.</li>
         <li>A reset adds a 5sec penalty. Your first clean run maps the route.</li>
       </ul>
       <h4>Times and sharing</h4>
       <ul>
-        <li>Records are kept per car, for saved configs only.</li>
+        <li>Records are kept per vehicle, for saved configs only.</li>
+        <li>Restart with a record's vehicle from its replay icon on <b>Records</b>.</li>
+        <li>Optionally bind <b>time trial</b> abort, restart and add from vehicle keys in Controls.</li>
         <li><b>Export</b> and <b>Import</b> to share routes as JSON.</li>
-        <li>Optionally bind <b>time trial</b> abort and restart keys in Controls.</li>
       </ul>
       <h4>Help</h4>
       <ul>
@@ -885,8 +887,8 @@
                     ng-change="settingChanged('gpsToNextCheckpoint')"> Enable GPS route for next checkpoint
         <span class="hint">Can be unreliable off-road and on tracks</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.placeCarAtStart"
-                    ng-change="settingChanged('placeCarAtStart')"> Reset Car Position at Start
-        <span class="hint">Lines the car up behind the start line</span></label>
+                    ng-change="settingChanged('placeCarAtStart')"> Reset Vehicle Position at Start
+        <span class="hint">Lines your vehicle up behind the start line</span></label>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.hideSectorTimes"
                     ng-change="settingChanged('hideSectorTimes')"> Hide Sector Times when Hot Lapping
         <span class="hint">Lap times only in the timing list</span></label>
@@ -962,10 +964,10 @@
           <p class="add-from">
             <button class="primary withicon" ng-click="addFromCar()">
               <!-- a car (Material Icons "directions_car", Apache-2.0) -->
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Add from car</button>
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Add from vehicle</button>
             <button class="primary withicon" ng-click="addFromGps()"
                     ng-disabled="!s.recorder.checkpoints.length || !s.recorder.gpsSet"
-                    title="{{ !s.recorder.checkpoints.length ? 'The start is added from the car' : (!s.recorder.gpsSet ? 'Set a new destination on the world map (M) first' : 'Add the GPS destination') }}">
+                    title="{{ !s.recorder.checkpoints.length ? 'The start is added from your vehicle' : (!s.recorder.gpsSet ? 'Set a new destination on the world map (M) first' : 'Add the GPS destination') }}">
               <!-- a GPS fix (Material Icons "gps_fixed", Apache-2.0) -->
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>Add from GPS</button>
           </p>
@@ -1000,7 +1002,7 @@
               <!-- (blue, as the edit's warp link, but the row opens the edit: warp from there) -->
               <span class="pos coord">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</span>
               <!-- how far the car is from it (Material Icons "directions_car", Apache-2.0) -->
-              <span class="car-dist" title="From the car"><span ng-if="s.recorder.carDistances">
+              <span class="car-dist" title="From your vehicle"><span ng-if="s.recorder.carDistances">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>{{ fmtDistTight(s.recorder.carDistances[$index]) }}</span></span>
               <!-- roughly how far along the route from the start (straight lines) -->
               <span class="leg" title="Distance from the start (straight lines between checkpoints)">
@@ -1034,7 +1036,7 @@
             </li>
             <!-- the leg the car is on: a checkpoint at the car can go in between -->
             <li ng-repeat-end ng-if="s.recorder.insertAfter === $index + 1" class="insert"
-                ng-click="insertFromCar($index + 1)" title="Insert a checkpoint at the car, between these two">
+                ng-click="insertFromCar($index + 1)" title="Insert a checkpoint at your vehicle, between these two">
               <!-- chevrons pointing in (Material Icons "chevron_right" / "chevron_left", Apache-2.0) -->
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
               <span>Insert Checkpoint</span>
@@ -1064,7 +1066,7 @@
               <span class="pos"><a href="" class="link warp" ng-click="askWarp(gateEdit().index - 1)"
                     title="Warp to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ gateEdit().point.lat.toFixed(5) }}, {{ gateEdit().point.lon.toFixed(5) }}</a></span>
               <!-- how far the car is from it (Material Icons "directions_car", Apache-2.0) -->
-              <span class="car-dist" ng-if="s.recorder.editDistance != null" title="From the car">
+              <span class="car-dist" ng-if="s.recorder.editDistance != null" title="From your vehicle">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>{{ fmtDist(s.recorder.editDistance) }}</span>
             </li>
           </ul>
@@ -1075,15 +1077,15 @@
                  Icons ("directions_car", "gps_fixed"), Apache-2.0 -->
             <p class="add-from update-from">
               <button class="withicon" ng-click="editFrom('car')">
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Update from car</button>
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>Update from vehicle</button>
               <button class="withicon" ng-click="editFrom('gps')"
                       ng-disabled="gateEdit().index === 1 || !s.recorder.gpsAny"
-                      title="{{ gateEdit().index === 1 ? 'The start is placed from the car' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
+                      title="{{ gateEdit().index === 1 ? 'The start is placed from your vehicle' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>Update from GPS</button>
             </p>
             <div class="msg" ng-if="gateEdit().error">{{ gateEdit().error }}</div>
             <fieldset class="cp">
-              <legend>Checkpoint Fine-tune</legend>
+              <legend>Checkpoint Fine-tuning</legend>
               <!-- at its top right: the eye, then a padlock -->
               <span class="cp-tools">
                 <!-- look at it with the orbit camera, above it; again: back to
@@ -1091,7 +1093,7 @@
                      An eye, crossed out until it's looking (Material Icons "visibility" /
                      "visibility_off", Apache-2.0) -->
                 <a href="" class="look" ng-class="{ disabled: lookFar() }" ng-click="lookAt(gateEdit().index)" ng-attr-aria-disabled="{{ lookFar() }}"
-                   ng-attr-title="{{ s.recorder.looking ? 'Back to your camera' : (lookFar() ? 'Too far away to see (over ' + fmtDist(s.recorder.drawDistance) + ' from the car)' : 'Look at it') }}"
+                   ng-attr-title="{{ s.recorder.looking ? 'Back to your camera' : (lookFar() ? 'Too far away to see (over ' + fmtDist(s.recorder.drawDistance) + ' from your vehicle)' : 'Look at it') }}"
                    ng-attr-aria-label="{{ s.recorder.looking ? 'Back to your camera' : 'Look at it' }}">
                   <svg ng-if="s.recorder.looking" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
                   <svg ng-if="!s.recorder.looking" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg></a>
@@ -1186,8 +1188,8 @@
         <span class="t">{{ fmtTime(s.records.fastest.time) }}</span>
         <span class="car" title="{{ s.records.fastest.name }}">{{ s.records.fastest.name }}</span>
         <button class="rec-go" ng-if="s.records.fastest.avail" ng-click="raceWith(s.records.fastest)"
-                title="Restart with this car" aria-label="Restart with this car"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button>
-        <span class="rec-go off" ng-if="!s.records.fastest.avail" title="This car isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span>
+                title="Restart with this vehicle" aria-label="Restart with this vehicle"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button>
+        <span class="rec-go off" ng-if="!s.records.fastest.avail" title="This vehicle isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span>
       </div>
       <div class="rec-best none muted" ng-if="!s.records.fastest">No best time yet</div>
       <!-- the newest times (the last 50), like the timing list. Each row's (and
@@ -1200,8 +1202,8 @@
             <colgroup><col class="c-go"><col class="c-time"><col><col class="c-date"></colgroup>
             <tr ng-repeat="r in recordRuns() track by $index">
               <td class="go"><button class="rec-go" ng-if="r.avail" ng-click="raceWith(r)"
-                  title="Restart with this car" aria-label="Restart with this car"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button><span
-                  class="rec-go off" ng-if="!r.avail" title="This car isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span></td>
+                  title="Restart with this vehicle" aria-label="Restart with this vehicle"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg></button><span
+                  class="rec-go off" ng-if="!r.avail" title="This vehicle isn't installed"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span></td>
               <td class="num t">{{ fmtTime(r.time) }}</td>
               <td class="car" title="{{ r.name }}">{{ r.name }}</td>
               <td class="num muted" title="{{ r.date }}">{{ fmtDate(r.date) }}</td>
@@ -1397,7 +1399,7 @@
 
     <!-- a car whose setup isn't a saved config: its times aren't recorded -->
     <div class="muted" ng-if="s.run.unrecorded && (s.run.state === 'approach' || s.run.state === 'finished')">
-      Times aren't saved for this car: its setup isn't a saved config. Save it as a config to record times.
+      Times aren't saved for this vehicle: its setup isn't a saved config. Save it as a config to record times.
     </div>
     <!-- (not while the run shows as cancelled: its own line says why) -->
     <div class="msg" ng-if="s.message && s.run.state !== 'running' && s.run.state !== 'cancelled' && s.run.state !== 'approach'">{{ s.message }}</div>
@@ -1521,12 +1523,12 @@
         <div class="coordrow">
           <input type="text" class="coords" ng-model="editForm.text" ng-change="editTextChanged()"
                  placeholder="latitude, longitude" aria-label="Position (latitude, longitude)">
-          <button class="primary icon" ng-click="editFrom('car')" title="Move it to the car" aria-label="Move it to the car">
+          <button class="primary icon" ng-click="editFrom('car')" title="Move it to your vehicle" aria-label="Move it to your vehicle">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg></button>
           <button class="primary icon" ng-click="editFrom('gps')"
                   ng-disabled="s.recorder.edit.index === 1 || !s.recorder.gpsAny"
                   aria-label="Move it to the GPS destination"
-                  title="{{ s.recorder.edit.index === 1 ? 'The start is placed from the car' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
+                  title="{{ s.recorder.edit.index === 1 ? 'The start is placed from your vehicle' : (!s.recorder.gpsAny ? 'Set a destination on the world map (M) first' : 'Move it to the GPS destination') }}">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#fff" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
         </div>
         <div class="msg" ng-if="s.recorder.edit.error">{{ s.recorder.edit.error }}</div>
@@ -1543,7 +1545,7 @@
                  aria-label="Heading in degrees from north"> °</label>
           <label><span>Width</span><input type="text" class="num" ng-model="editForm.width" ng-change="editFieldChanged('width')"
                  aria-label="Width (diameter)"> {{ heightUnit() }}</label>
-          <div class="muted small">Leave the altitude empty to measure it when the car comes near.</div>
+          <div class="muted small">Leave the altitude empty to measure it when your vehicle comes near.</div>
           <div class="msg" ng-if="s.recorder.edit.fieldError">{{ s.recorder.edit.fieldError }}</div>
         </div>
       </div>

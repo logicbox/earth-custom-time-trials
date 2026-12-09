@@ -371,7 +371,7 @@ angular.module('beamng.apps')
         var name = scope.checkpointLabel(i)
         scope.confirm({
           title: 'Warp to ' + name,
-          text: 'Warp the car to ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
+          text: 'Warp your vehicle to ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
           detail: g.lat.toFixed(6) + ', ' + g.lon.toFixed(6),
           okLabel: 'Warp',
           ok: function () { call('warpToCheckpoint', i + 1) }
