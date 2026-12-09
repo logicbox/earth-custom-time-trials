@@ -7,6 +7,25 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+### Added
+- **Cutscenes**: a route's first Start plays an intro with the route's name; crossing a sprint's finish drops into slow motion, then a close side-on shot.
+- **Restart with vehicle**: on Route Records, a record's replay icon swaps to its vehicle and goes to the start.
+- **Sprint restart button**: a quick restart, lit once your vehicle has stopped.
+
+### Changed
+- **Enable Cutscenes**: replaces the Free Camera at Finish setting.
+- **Gates**: now the default checkpoint type for new routes, listed first.
+- **Mid-run buttons**: Abort and Stop are a power icon.
+- **Close after a run**: goes back to the route's page rather than the route list.
+- **Total Attempts**: Route Records shows how many runs the route has had (Total Laps for circuits).
+
+### Fixed
+- **Hot lap footer**: shows the lap time at the line (not sector), purple for a lap record.
+- **Timer footer**: a slower time shows in yellow (not red).
+- **Status messages**: a message such as Run aborted no longer stays on screen after you change panel.
+
 ## [1.3.1] - 2026-12-07
 
 ### Fixed
