@@ -581,12 +581,12 @@
     /* The start cutscene (experimental): everything else on the page hidden
        (the app marks it, hideOthers in app.js), and the app's own panel and
        tabs; the route's name over the middle of the screen, in the
-       countdown's font, a tenth of the screen high, wrapping in the middle 80% */
+       countdown's font, a tenth of the screen high, wrapping in the middle 65% */
     .ett-cut-hide { opacity: 0 !important; pointer-events: none !important; }
     .ett.cutscene > .ett-navcol, .ett.cutscene > .ett-stack, .ett.cutscene > .ett-panel { visibility: hidden; }
-    .ett-title-card { position: fixed; left: 10%; right: 10%; top: 50%; transform: translateY(-50%); z-index: 900;
-                      text-align: center; pointer-events: none; color: #fff; font-size: 10vh; line-height: 1.05;
-                      white-space: normal; overflow-wrap: break-word; text-shadow: 0 0.04em 0.12em rgba(0, 0, 0, 0.6);
+    .ett-title-card { position: fixed; left: 17.5%; right: 17.5%; top: 50%; transform: translateY(-50%); z-index: 900;
+                      text-align: center; pointer-events: none; color: rgba(255, 255, 255, 0.7); font-size: 10vh; line-height: 1.05;
+                      white-space: normal; overflow-wrap: break-word; /* text-shadow: 0 0.04em 0.12em rgba(0, 0, 0, 0.6); */
                       font-family: 'Open Sans Extrabold', 'Open Sans', sans-serif; }
     /* Home: a timer screen fills the panel, fading into it; the logo row and
        buttons over it */
