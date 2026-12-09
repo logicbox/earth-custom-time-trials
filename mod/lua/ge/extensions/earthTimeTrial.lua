@@ -1772,6 +1772,26 @@ local function cutsceneCamera()
   return okG and type(globals) == 'table' and globals[CUT_CAM] or nil
 end
 
+-- The game's minimap (0.40) is drawn by Lua through imgui, not on the page,
+-- so the app can't hide it: while the cutscene plays, its drawing function
+-- (onUpdate, set while it's shown) is taken off and then put back as it was.
+local function pauseMinimap(cs)
+  local mm = rawget(_G, 'ui_apps_minimap_minimap')
+  local ext = rawget(_G, 'extensions')
+  if not (mm and ext and type(mm.onUpdate) == 'function') then return end
+  cs.minimapDraw = mm.onUpdate
+  mm.onUpdate = nil
+  pcall(ext.hookUpdate, 'onUpdate')
+end
+
+local function resumeMinimap(cs)
+  local mm = rawget(_G, 'ui_apps_minimap_minimap')
+  local ext = rawget(_G, 'extensions')
+  if not (cs.minimapDraw and mm and ext) or mm.onUpdate then return end
+  mm.onUpdate = cs.minimapDraw
+  pcall(ext.hookUpdate, 'onUpdate')
+end
+
 -- The cutscene's start: true if it's on (else Start goes straight on).
 local function beginCutscene()
   local cam = rawget(_G, 'core_camera')
@@ -1794,6 +1814,7 @@ local function beginCutscene()
   -- (experimental) the game's UI stays on: the app hides everything else on
   -- the page, and its own panel, and shows the route's name (state.cutscene)
   st.cutscene = cs
+  pauseMinimap(cs)
   syncFreeze()   -- held in the start while it plays
   pushState()
   return true
@@ -1804,6 +1825,7 @@ function endCutscene(start)
   local cs = st.cutscene
   if not cs then return end
   st.cutscene = nil
+  resumeMinimap(cs)
   local c, cam = gameCommands(), rawget(_G, 'core_camera')
   if c and cam and activeCamName() == CUT_CAM then
     if cs.prev == 'free' then
