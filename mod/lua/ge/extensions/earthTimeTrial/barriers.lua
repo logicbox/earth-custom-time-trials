@@ -631,7 +631,8 @@ local function debug(msg, onScreen)
 end
 
 local status = {}     -- checkpoint index -> its last reason, so each change is logged once
-local planPos = {}    -- checkpoint index -> where it was when its plan was made, and d: the car's distance then
+local planPos = {}    -- checkpoint index -> where it was when its plan was made ({x, y, z}, in the frame of
+                      -- epoch), and d: the car's distance then
 local active = false  -- a route was given last frame
 local noneSaid = false -- 'no checkpoint in range' logged (until one is)
 local counts = { made = 0, moved = 0, removed = 0 }
@@ -810,8 +811,9 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
     planLeft = planLeft - (dt or 0)
     if epoch ~= planEpoch or planLeft <= 0 then
       if epoch ~= planEpoch then
+        -- (the plans are kept, moved into the new frame as each is planned
+        -- again: see planPos's epoch)
         if planEpoch then debug('the origin moved: planning again') end
-        plans, planPos = {}, {}   -- (the old positions are another frame's)
       end
       planEpoch, planLeft = epoch, M.PLAN_EVERY
       gameEpoch = epoch
@@ -862,26 +864,46 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
         -- or a plan made with the car nearer: the roads round the car are
         -- the most complete, and further off some can be missing (a
         -- crossroads seen as a T)
-        local old = plans[c.i]
-        local same = planPos[c.i] and dist2d(planPos[c.i], c.cp.pos) <= M.KEEP_MOVE
+        local old, pp = plans[c.i], planPos[c.i]
+        if pp and pp.epoch ~= epoch then
+          -- planned before the origin moved: the plan, moved with the
+          -- checkpoint into the new frame (it keeps how near the car was)
+          local dx, dy, dz = c.cp.pos.x - pp.x, c.cp.pos.y - pp.y, (c.cp.pos.z or 0) - (pp.z or 0)
+          if old then
+            local moved = {}
+            for k, b in ipairs(old) do
+              local nb = {}
+              for f, v in pairs(b) do nb[f] = v end
+              nb.x, nb.y, nb.z = b.x + dx, b.y + dy, b.z + dz
+              moved[k] = nb
+            end
+            old = moved
+          end
+          pp = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = pp.d, epoch = epoch }
+          planPos[c.i] = pp
+        end
+        local same = pp and dist2d(pp, c.cp.pos) <= M.KEEP_MOVE
         local d = carPos and dist2d(c.cp.pos, carPos) or 0
+        local base = why   -- (what's logged as a change: not whether an older plan was kept)
         if old and (list == nil or (#list == 0 and #old > 0 and same)) then
           list = old
           why = why .. ' (keeping its ' .. #list .. ')'
-        elseif old and same and list ~= nil and d > (planPos[c.i].d or math.huge) then
+        elseif old and same and list ~= nil and d > (pp.d or math.huge) then
           list = old
-          why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, planPos[c.i].d)
+          why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, pp.d)
         end
         local label = c.label or ('checkpoint ' .. M.label(c.i, #cps, circuit))
         labels[c.i] = label
         if list then
           for _, b in ipairs(list) do b.label = label end
           fresh[c.i] = list
-          if list ~= old or not planPos[c.i] then planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y, d = d } end
+          if list ~= old or not planPos[c.i] then
+            planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = d, epoch = epoch }
+          end
         end
         seen[c.i] = true
-        if status[c.i] ~= why then
-          status[c.i] = why
+        if status[c.i] ~= base then
+          status[c.i] = base
           debug(string.format('%s (%.0f m away): %s', label,
             carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
           if M.DEBUG then

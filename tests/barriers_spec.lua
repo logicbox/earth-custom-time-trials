@@ -391,6 +391,44 @@ describe('barriers.update', function()
     assert.is_true(heads > 0)
   end)
 
+  it('keeps the nearer plan across a rebase, moved into the new frame', function()
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    -- the origin moves 10 m and, far off now, the road straight on is missing
+    for _, n in pairs(g.nodes) do n.pos = { x = n.pos.x + 10, y = n.pos.y, z = 0 } end
+    g.nodes.N1, g.nodes.N = nil, nil
+    g.nodes.J.links.N1 = nil
+    g.index = nil
+    local shifted = {}
+    for i, c in ipairs(route) do shifted[i] = cp(c.pos.x + 10, c.pos.y) end
+    barriers.update(shifted, false, p(10, -400), 0.01, 2)
+    assert.equal(3, barriers.count(), 'the nearer plan kept')
+    for key, b in pairs(barriers.placed()) do
+      assert.falsy(key:find(':T:'), key)
+      assert.near(math.max(barriers.MOUTH_MIN, 4 + barriers.MOUTH_GAP), b.y, 1e-6)
+    end
+    local xs = {}
+    for _, b in pairs(barriers.placed()) do xs[#xs + 1] = b.x end
+    table.sort(xs)
+    assert.near(7, xs[1], 1e-6, 'moved 10 m with the origin'); assert.near(13, xs[3], 1e-6)
+  end)
+
+  it('logs a checkpoint again only when its plan changes, not when an older one is kept', function()
+    local lines = {}
+    local realLog = rawget(_G, 'log')
+    _G.log = function(_, _, msg) lines[#lines + 1] = msg end
+    local ok, err = pcall(function()
+      -- the car edging nearer and further: the same plan each time
+      for k, y in ipairs({ -100, -101, -99, -102, -100 }) do
+        barriers.update(route, false, p(0, y), barriers.PLAN_EVERY, 1)
+      end
+    end)
+    _G.log = realLog
+    assert(ok, err)
+    local said = 0
+    for _, l in ipairs(lines) do if l:find('checkpoint ' .. barriers.label(2, 3, false) .. ' (', 1, true) then said = said + 1 end end
+    assert.equal(1, said)
+  end)
+
   it('plans again after a rebase, moving them', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     local shifted = {}
