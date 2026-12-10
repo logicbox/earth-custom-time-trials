@@ -106,6 +106,9 @@ us, beyond the table in DESIGN.md section 3.1:
 
 - **[source]** The game's origin moves with the player, so game coordinates
   go stale at every rebase; convert again from lat/lon.
+- **[game]** Anything worked out in game coordinates (the barriers' places)
+  can be carried across a rebase by moving it as far as a point converted
+  again from lat/lon moved (a checkpoint).
 - **[guess]** Because the car is always near the game's origin, right after a
   teleport the game's road graph still holds the old place's roads, around
   the same coordinates, so they can look as if they're under the car. Wait
@@ -156,6 +159,24 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[game]** Taking the direction from BeamNG.Earth's GPS route (the
   `depart` step's `bearingAfter`) usually faced the wrong way. We didn't find
   out why; the saved start heading replaced both approaches.
+- **[game]** In BeamNG.Earth's graph each link is listed at one end only:
+  node A's `links` has B, but B's doesn't have A. To count a node's roads or
+  find its neighbours, gather the links both ways first.
+- **[game]** BeamNG.Earth's graph only holds the roads round the car: about
+  1,100 nodes, some 500 m across in Los Angeles. Further off it thins out: a
+  crossroads 530 m away showed as a T (a road missing), and past about
+  650 m there were often no roads at all. Plans made from the roads near
+  the car are the ones to trust.
+- **[game]** Streets don't always share a node where they cross, and one
+  piece can run hundreds of metres. A junction's roads are found more
+  reliably by shape (where the pieces near it cross a circle round it) than
+  by following links.
+- **[game]** A node's `radius` at a big junction can be 10 m or more (11.6 m
+  in Los Angeles), so a junction's roads start well out from its node.
+- **[game]** The nodes' heights are the road's. A few metres off it, past
+  the kerb, the ground was up to 0.8 m higher or 0.6 m lower.
+- **[game]** Bucketing the whole graph into a 50 m grid for searching took
+  2 to 10 ms for about 1,100 nodes.
 
 ### Vehicles
 
@@ -298,7 +319,22 @@ us, beyond the table in DESIGN.md section 3.1:
   match the route's direction.
 - **[game]** In BeamNG.Earth the game's +y isn't true north (its world
   frame is turned with the origin), so a prop's rotation comes from the
-  route's direction in game coordinates, not from compass points.
+  route's direction in game coordinates, not from compass points. (In Los
+  Angeles the two were within 0.1° of each other.)
+- **[game]** To turn a `TSStatic`, `setPosRot` with the game's
+  `quatFromDir(vec3(dx, dy, 0), vec3(0, 0, 1))` points its +y along
+  (dx, dy), as for the camera. A quaternion built by hand,
+  `{0, 0, -sin(yaw / 2), cos(yaw / 2)}` for a yaw clockwise from +y, turned
+  it the other way: rows on east-west roads stood back to front and those on
+  diagonal roads askew.
+- **[game]** The arrow barrier is 3.07 m long (`getWorldBox():getExtents()`
+  once made, along its unturned x).
+- **[game]** Standing a prop on the ground: `be:getSurfaceHeightBelow` from
+  a few metres above. Once the prop's collision is built the search finds
+  the prop itself, so measure once, when it's made, and keep that height
+  when it's moved.
+- **[game]** With 27 arrow barriers placed, each `be:reloadCollision()`
+  took under 0.01 s and caused no hitch.
 - **[source]** Race and signage models in West Coast USA
   (`/levels/west_coast_usa/art/shapes/`), each with a `.cdae` collision
   mesh:
