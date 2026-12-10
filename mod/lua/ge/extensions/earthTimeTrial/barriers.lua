@@ -631,7 +631,7 @@ local function debug(msg, onScreen)
 end
 
 local status = {}     -- checkpoint index -> its last reason, so each change is logged once
-local planPos = {}    -- checkpoint index -> where it was when its plan was made
+local planPos = {}    -- checkpoint index -> where it was when its plan was made, and d: the car's distance then
 local active = false  -- a route was given last frame
 local noneSaid = false -- 'no checkpoint in range' logged (until one is)
 local counts = { made = 0, moved = 0, removed = 0 }
@@ -859,18 +859,25 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
         -- roads not known there (yet), or none to block now where it had
         -- some: keep what it had (the graph streams in and out round the
         -- car), unless the checkpoint itself moved (edited)
+        -- or a plan made with the car nearer: the roads round the car are
+        -- the most complete, and further off some can be missing (a
+        -- crossroads seen as a T)
         local old = plans[c.i]
         local same = planPos[c.i] and dist2d(planPos[c.i], c.cp.pos) <= M.KEEP_MOVE
+        local d = carPos and dist2d(c.cp.pos, carPos) or 0
         if old and (list == nil or (#list == 0 and #old > 0 and same)) then
           list = old
           why = why .. ' (keeping its ' .. #list .. ')'
+        elseif old and same and list ~= nil and d > (planPos[c.i].d or math.huge) then
+          list = old
+          why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, planPos[c.i].d)
         end
         local label = c.label or ('checkpoint ' .. M.label(c.i, #cps, circuit))
         labels[c.i] = label
         if list then
           for _, b in ipairs(list) do b.label = label end
           fresh[c.i] = list
-          if list ~= old or not planPos[c.i] then planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y } end
+          if list ~= old or not planPos[c.i] then planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y, d = d } end
         end
         seen[c.i] = true
         if status[c.i] ~= why then

@@ -374,6 +374,23 @@ describe('barriers.update', function()
     for _, b in ipairs(movedTo) do assert.near(-0.5, b.z, 1e-6) end
   end)
 
+  it('keeps a plan made with the car nearer over one from further off', function()
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    assert.equal(3, barriers.count())
+    -- further off, the road graph has lost the road straight on: a T
+    g.nodes.N1, g.nodes.N = nil, nil
+    g.nodes.J.links.N1 = nil
+    g.index = nil
+    barriers.update(route, false, p(0, -400), barriers.PLAN_EVERY, 1)
+    assert.equal(3, barriers.count(), 'the nearer plan kept')
+    for key in pairs(barriers.placed()) do assert.falsy(key:find(':T:'), key) end
+    -- nearer again: planned afresh, now the head of the T
+    barriers.update(route, false, p(0, -50), barriers.PLAN_EVERY, 1)
+    local heads = 0
+    for key in pairs(barriers.placed()) do if key:find(':T:') then heads = heads + 1 end end
+    assert.is_true(heads > 0)
+  end)
+
   it('plans again after a rebase, moving them', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     local shifted = {}
