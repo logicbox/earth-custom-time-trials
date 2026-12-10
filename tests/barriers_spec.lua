@@ -346,6 +346,34 @@ describe('barriers.update', function()
     for key in pairs(barriers.placed()) do assert.truthy(key:find('^2:'), key) end
   end)
 
+  it('stands them on the ground, keeping that height when they move', function()
+    local grounds = 0
+    local movedTo = {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      move = function(o, b) moved = moved + 1; movedTo[#movedTo + 1] = b end,
+      remove = function() removed = removed + 1 end,
+      rebuild = function() rebuilds = rebuilds + 1 end,
+      range = function() return barriers.RANGE end,
+      ground = function(x, y, z) grounds = grounds + 1; return z - 0.5 end,
+    })
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    assert.equal(3, #made)
+    for _, o in ipairs(made) do assert.near(-0.5, o.b.z, 1e-6, 'half a metre down, on the ground') end
+    assert.equal(3, grounds)
+    -- a rebase: the same barriers, moved; not measured again (it would find
+    -- the barrier itself)
+    for _, n in pairs(g.nodes) do n.pos = { x = n.pos.x + 10, y = n.pos.y, z = 0 } end
+    g.index = nil
+    local shifted = {}
+    for i, c in ipairs(route) do shifted[i] = cp(c.pos.x + 10, c.pos.y) end
+    barriers.update(shifted, false, p(10, -100), 0.01, 2)
+    assert.equal(3, #movedTo)
+    assert.equal(3, grounds)
+    for _, b in ipairs(movedTo) do assert.near(-0.5, b.z, 1e-6) end
+  end)
+
   it('plans again after a rebase, moving them', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     local shifted = {}

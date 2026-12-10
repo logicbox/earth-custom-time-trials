@@ -67,6 +67,9 @@ M.PLAN_EVERY = 1       -- s between plans
 M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
 M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
+M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
+M.GROUND_REACH = 5     -- m below it the ground may be (further: the measurement isn't trusted)
+M.REGROUND_MOVE = 4    -- m: a barrier moved further (its plan changed) has its ground measured again
 M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it on screen (M.say), draw
                        -- each barrier's arrow direction over it and save the roads round each checkpoint
                        -- (DUMP_FILE)
@@ -564,6 +567,18 @@ local function gameRemove(o) o:delete() end
 
 local function gameRebuild() be:reloadCollision() end
 
+-- The ground's height under (x, y), searching down from GROUND_ABOVE m over
+-- z, or nil (nothing there, or too far from z to trust). (It finds any
+-- solid surface, a barrier too once its collision is built: hence measured
+-- once, when a barrier is made; see sync.)
+local function gameGround(x, y, z)
+  local be_, v3 = rawget(_G, 'be'), rawget(_G, 'vec3')
+  if not (be_ and v3) then return nil end
+  local h = be_:getSurfaceHeightBelow(v3(x, y, z + M.GROUND_ABOVE))
+  if type(h) ~= 'number' or h < z - M.GROUND_REACH or h > z + M.GROUND_ABOVE then return nil end
+  return h
+end
+
 local function gameRange()
   local r = M.RANGE
   pcall(function()
@@ -576,18 +591,18 @@ end
 
 local game = {
   graph = gameGraph, make = gameMake, move = gameMove, remove = gameRemove,
-  rebuild = gameRebuild, range = gameRange,
+  rebuild = gameRebuild, range = gameRange, ground = gameGround,
 }
 local defaults = game
 
 -- Stand-ins for the game (tests): any of graph, make, move, remove, rebuild,
--- range; nil puts the game's own back.
+-- range, ground; nil puts the game's own back.
 function M.setGame(g)
   game = {}
   for k, f in pairs(defaults) do game[k] = (g and g[k]) or f end
 end
 
-local objs = {}       -- key -> { obj, b = {x, y, z, yaw} }
+local objs = {}       -- key -> { obj, b = {x, y, z, yaw} (as planned), dz (m to the ground), epoch }
 local plans = {}      -- checkpoint index -> its list (planCheckpoint), this frame's origin
 local planEpoch = nil
 local planLeft = 0
@@ -637,6 +652,23 @@ local function changed(a, b)
       or math.abs(a.z - b.z) > M.MOVE_EPS or math.abs(a.yaw - b.yaw) > 0.5
 end
 
+-- How far below (negative) or above a barrier's planned height the ground
+-- is, or 0 when it can't be measured.
+local function ground(b)
+  local ok, h = pcall(game.ground, b.x, b.y, b.z)
+  if ok and type(h) == 'number' then return h - b.z end
+  return 0
+end
+
+-- b, as made or moved: at its planned height plus dz.
+local function onGround(b, dz)
+  if not dz or dz == 0 then return b end
+  local c = {}
+  for k, v in pairs(b) do c[k] = v end
+  c.z = b.z + dz
+  return c
+end
+
 -- Make, move or remove objects to match the plans.
 local function sync()
   local want = {}
@@ -649,9 +681,14 @@ local function sync()
   for key, b in pairs(want) do
     local e = objs[key]
     if not e then
-      local ok, o, len = pcall(game.make, b)
+      -- stood on the ground (the road graph's heights are the road's, not
+      -- always the ground's where a barrier stands)
+      local dz = ground(b)
+      counts.dzLo = math.min(counts.dzLo or dz, dz)
+      counts.dzHi = math.max(counts.dzHi or dz, dz)
+      local ok, o, len = pcall(game.make, onGround(b, dz))
       if ok and o then
-        objs[key] = { obj = o, b = b }
+        objs[key] = { obj = o, b = b, dz = dz, epoch = planEpoch }
         counts.made = counts.made + 1
         dirty, quiet = true, 0
         if len and not length then
@@ -660,7 +697,11 @@ local function sync()
         end
       elseif not ok then warn('making one', o) end
     elseif changed(e.b, b) then
-      local ok, err = pcall(game.move, e.obj, b)
+      -- the same ground as when made (measuring again would find the barrier
+      -- itself), unless its plan moved it well away in the same frame
+      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz = ground(b) end
+      e.epoch = planEpoch
+      local ok, err = pcall(game.move, e.obj, onGround(b, e.dz))
       if not ok then warn('moving one', err) end
       e.b = b
       counts.moved = counts.moved + 1
@@ -668,9 +709,12 @@ local function sync()
     end
   end
   if counts.made + counts.moved + counts.removed > 0 then
-    debug(string.format('made %d, moved %d, removed %d: %d now', counts.made, counts.moved, counts.removed, M.count()),
+    local onto = counts.dzLo and string.format(' (new ones stood %+.2f to %+.2f m from the road graph\'s height, onto the ground)',
+      counts.dzLo, counts.dzHi) or ''
+    debug(string.format('made %d, moved %d, removed %d: %d now%s', counts.made, counts.moved, counts.removed, M.count(), onto),
       counts.made + counts.removed > 0)
     counts.made, counts.moved, counts.removed = 0, 0, 0
+    counts.dzLo, counts.dzHi = nil, nil
   end
 end
 
@@ -877,6 +921,7 @@ function M.clear(rebuild)
   plans, planPos = {}, {}
   for key in pairs(objs) do removeKey(key) end
   counts.made, counts.moved, counts.removed = 0, 0, 0
+  counts.dzLo, counts.dzHi = nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
   dirty = false
