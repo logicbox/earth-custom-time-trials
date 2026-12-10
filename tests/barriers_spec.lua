@@ -367,6 +367,49 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
   end)
 end)
 
+describe('barriers.planCheckpoint, real roads (the Bosch Loop)', function()
+  local roads = require('barriersRoads')
+
+  -- plan one of barriersRoads' turns
+  local function plan(case)
+    local nodes = {}
+    for id, n in pairs(case.nodes) do
+      local links = {}
+      for _, l in ipairs(n.links) do links[l] = true end
+      nodes[id] = { pos = p(n[1], n[2]), radius = n[3], links = links }
+    end
+    local function pts(list) local out = {}; for i, q in ipairs(list) do out[i] = p(q[1], q[2]) end; return out end
+    local cpt = { pos = p(0, 0), width = 8, turn = case.turn, path = pts(case.path), span = pts(case.span) }
+    return barriers.planCheckpoint(cpt, p(case.prev[1], case.prev[2]), p(case.next[1], case.next[2]), { nodes = nodes }, 3.07)
+  end
+
+  it('blocks the road leaving a hairpin\'s apex on the outside, square across it', function()
+    local list, why = plan(roads.hairpin)
+    assert.truthy(why:find('1 road(s) blocked', 1, true), why)
+    assert.equal(2, #list, why)
+    for _, b in ipairs(list) do
+      -- across the road east from the apex (node 64, at (12.3, 1.7)), where it leaves
+      assert.truthy(math.sqrt((b.x - 12.3) ^ 2 + (b.y - 1.7) ^ 2) < 4, string.format('(%.1f, %.1f)', b.x, b.y))
+      -- square to it (it heads about 77 degrees there), arrows to the right
+      assert.near(77, b.yaw, 5)
+      assert.truthy(b.ary < -0.9, 'arrows south, to the right looking along it')
+    end
+  end)
+
+  it('blocks the road straight on at a left turn', function()
+    local list, why = plan(roads.leftTurn)
+    assert.truthy(why:find('turn -77 deg (left), 1 road(s) blocked', 1, true), why)
+    assert.equal(2, #list, why)
+    for _, b in ipairs(list) do assert.truthy(b.arx > 0.9, 'arrows east: to the left looking south down it') end
+  end)
+
+  it('blocks nothing on a bend with no junction, a road running alongside it', function()
+    local list, why = plan(roads.bend)
+    assert.equal(0, #list, why)
+    assert.truthy(why:find('not a junction', 1, true), why)
+  end)
+end)
+
 describe('barriers.cornerCandidates', function()
   local cps = { cp(0, -300), cp(0, 25), cp(300, 25) }
 

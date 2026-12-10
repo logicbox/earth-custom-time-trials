@@ -222,7 +222,7 @@ local function walkIn(nodes, adj, e, c, r, s)
     local id = queue[head]
     head = head + 1
     local n = nodes[id]
-    for l in pairs(adj[id] or {}) do
+    for l in pairs(n and adj[id] or {}) do
       local m = nodes[l]
       if m and not seen[l] then
         best = math.min(best, M.segDist(n.pos, m.pos, c))
@@ -523,7 +523,20 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     end
     local centres = centresAlong(nodes, adj, pieces, cp.span)
     if #centres == 0 then
-      local c, how, cd = centreOf(nodes, adj, pieces, cp.pos)
+      -- no junction node along it: round the point of the line nearest the
+      -- turn's corner (where its lines meet can be well off the road, on a
+      -- rounded bend)
+      local best, bd = cp.pos, nil
+      for i = 1, #cp.path - 1 do
+        local a, b = cp.path[i], cp.path[i + 1]
+        local ex, ey = b.x - a.x, b.y - a.y
+        local l2 = ex * ex + ey * ey
+        local t = l2 > 1e-9 and math.max(0, math.min(1, ((cp.pos.x - a.x) * ex + (cp.pos.y - a.y) * ey) / l2)) or 0
+        local q = { x = a.x + t * ex, y = a.y + t * ey, z = (a.z or 0) + t * ((b.z or 0) - (a.z or 0)) }
+        local d = dist2d(q, cp.pos)
+        if not bd or d < bd then best, bd = q, d end
+      end
+      local c, how, cd = centreOf(nodes, adj, pieces, best)
       centres = { { c = c, where = how == 'node' and string.format('junction node %.0f m off', cd)
                                     or 'no junction node: round the turn' } }
     end
@@ -979,10 +992,14 @@ local function dumpCheckpoint(label, c, graph, why)
     end
     for id in pairs(keep) do
       local nd = graph.nodes[id]
+      -- (the game can drop a node from the graph before the search grid is
+      -- made again)
+      if not nd then goto continue end
       local links = {}
       for l in pairs(graph.index.adj[id] or {}) do links[#links + 1] = keep[l] and sid(l) or ('out:' .. sid(l)) end
       e.nodes[#e.nodes + 1] = { id = sid(id), x = r1(nd.pos.x - c.cp.pos.x), y = r1(nd.pos.y - c.cp.pos.y),
                                 z = r1((nd.pos.z or 0) - (c.cp.pos.z or 0)), r = r1(nd.radius), links = links }
+      ::continue::
     end
   end
   -- (a later one with no roads, the car gone, doesn't replace one with them)
