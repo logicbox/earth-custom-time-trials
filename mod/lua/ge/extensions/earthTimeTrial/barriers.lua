@@ -2,9 +2,10 @@
 -- into at a sharp turn (experimental). At a checkpoint by a road junction,
 -- the turn is measured on the roads themselves (the game's road graph): the
 -- road the route arrives on and the one it leaves on. If it turns by TURN_MIN
--- degrees or more, every other road leaving the junction on the outside of
--- the bend (straight on included) gets a row of barriers across its mouth,
--- facing the junction, its arrows pointing the way the route goes.
+-- degrees or more, the roads straight on and between it and the road taken
+-- get a row of barriers across the mouth, facing the junction, its arrows
+-- pointing the way the route turns. Roads off to the other side (more than
+-- FAR_SIDE degrees from straight on) are left open: nobody runs on into them.
 --
 -- The junction is found by shape, not by how the graph's nodes are linked
 -- (BeamNG.Earth's streets don't always share a node where they meet): its
@@ -37,6 +38,7 @@ local M = {}
 
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
+M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -299,8 +301,10 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   local len = length or M.LENGTH
   for ri, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
-    -- the outside of the bend: on the far side of the road left on
-    local outside = r ~= arrive and r ~= leave and ((turn > 0 and a < turn) or (turn < 0 and a > turn))
+    -- straight on, or between it and the road left on (not the side road
+    -- across from the turn)
+    local outside = r ~= arrive and r ~= leave
+      and ((turn > 0 and a < turn and a >= -M.FAR_SIDE) or (turn < 0 and a > turn and a <= M.FAR_SIDE))
     if outside then
       blocked = blocked + 1
       -- across the road at s m from the centre; as wide as its pieces spread
@@ -365,10 +369,24 @@ function M.candidates(cps, circuit, carPos, range, keep, had)
 end
 
 -- A yaw (degrees clockwise from +y) as the quaternion the game's setPosRot
--- takes, as BeamNG.Earth's own props: { x, y, z, w }.
+-- takes: { x, y, z, w }. The game's quatFromDir is used when it's there (as
+-- for the camera); this is the fallback. (The engine turns the other way to
+-- a textbook quaternion: { 0, 0, -sin, cos } turned the barriers
+-- anticlockwise, seen in game: rows on diagonal roads stood askew and those
+-- on east-west roads back to front.)
 function M.yawQuat(yaw)
   local h = math.rad(yaw) / 2
-  return { 0, 0, -math.sin(h), math.cos(h) }
+  return { 0, 0, math.sin(h), math.cos(h) }
+end
+
+local function gameRot(yaw)
+  local qfd, v3 = rawget(_G, 'quatFromDir'), rawget(_G, 'vec3')
+  if qfd and v3 then
+    local r = math.rad(yaw)
+    local ok, q = pcall(qfd, v3(math.sin(r), math.cos(r), 0), v3(0, 0, 1))
+    if ok and q then return { q.x, q.y, q.z, q.w } end
+  end
+  return M.yawQuat(yaw)
 end
 
 -- ---------------------------------------------------------------------------
@@ -413,13 +431,13 @@ local function gameMake(b)
     local e = o:getWorldBox():getExtents()
     if e and e.x and e.x > 0.5 then length = e.x end
   end)
-  local q = M.yawQuat(b.yaw)
+  local q = gameRot(b.yaw)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
   return o, length
 end
 
 local function gameMove(o, b)
-  local q = M.yawQuat(b.yaw)
+  local q = gameRot(b.yaw)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
 end
 
