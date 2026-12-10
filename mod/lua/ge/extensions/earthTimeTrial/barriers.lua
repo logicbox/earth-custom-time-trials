@@ -400,7 +400,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- A row of barriers across direction (dx, dy) at dist m from the centre,
   -- as wide as pts (crossings of the road it stands across) spread; shift:
   -- m more sideways (to the right of (dx, dy)).
-  local function row(name, dx, dy, dist, pts, shift, at)
+  local function row(name, dx, dy, dist, pts, shift, at, dry)
     local ax, ay = dy, -dx   -- across the row's road
     local lo, hi, sz = math.huge, -math.huge, 0
     for _, q in ipairs(pts) do
@@ -425,11 +425,29 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     -- (the way its arrows point: the model's +x, to the right of its +y)
     local arx, ary = yy, -yx
     if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
+    local list = dry and {} or out
     for k = 1, count do
       local off = (k - (count + 1) / 2) * len
-      out[#out + 1] = { key = string.format('%s%s:%d', prefix, name, k), x = px + ax * off, y = py + ay * off, z = pz,
-                        yaw = yaw, arx = arx, ary = ary, first = k == 1 }
+      list[#list + 1] = { key = string.format('%s%s:%d', prefix, name, k), x = px + ax * off, y = py + ay * off, z = pz,
+                          yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay }
     end
+    return list
+  end
+  -- Do barriers (from row, dry) keep clear of the roads the route takes
+  -- (arrive and leave: from the centre out to where they cross
+  -- ARM_RADIUS), by a road's half width and MOUTH_GAP? Both ends of each.
+  local function clear(list)
+    for _, b in ipairs(list) do
+      for _, e in ipairs({ -len / 2, len / 2 }) do
+        local q = { x = b.x + b.ax * e, y = b.y + b.ay * e }
+        for _, r in ipairs({ arrive, leave }) do
+          for _, pt in ipairs(r.pts) do
+            if M.segDist(c, pt, q) < pt.radius + M.MOUTH_GAP then return false end
+          end
+        end
+      end
+    end
+    return true
   end
   -- straight on (to STRAIGHT_ON either way), or between it and the road
   -- left on; not the side road across from the turn (beyond FAR_SIDE)
@@ -453,21 +471,32 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
         -- where the road itself is, s m from the centre, square to it there
         -- (not along its way at ARM_RADIUS: a road curving or meeting at a
         -- slant isn't there)
-        local mx, my, mz, ux, uy, k = 0, 0, 0, 0, 0, 0
-        if nodes then
-          for _, q in ipairs(r.pts) do
-            local _, m = walkIn(nodes, adj, q.piece, c, M.ARM_RADIUS, s)
-            if m then
-              mx, my, mz, ux, uy, k = mx + m.x, my + m.y, mz + (m.z or 0), ux + m.dx, uy + m.dy, k + 1
+        -- and out along it until the whole row is clear of the roads the
+        -- route takes (a road leaving at a shallow angle is still in the
+        -- road arrived on or left by a few metres out)
+        local name = tostring(math.floor(a + 0.5))
+        local function at(d)
+          local mx, my, mz, ux, uy, k = 0, 0, 0, 0, 0, 0
+          if nodes then
+            for _, q in ipairs(r.pts) do
+              local _, m = walkIn(nodes, adj, q.piece, c, M.ARM_RADIUS, d)
+              if m then
+                mx, my, mz, ux, uy, k = mx + m.x, my + m.y, mz + (m.z or 0), ux + m.dx, uy + m.dy, k + 1
+              end
             end
           end
+          local dx, dy = unit(ux, uy)
+          if k > 0 and dx then return dx, dy, { x = mx / k, y = my / k, z = mz / k } end
+          return r.x, r.y, nil
         end
-        local dx, dy = unit(ux, uy)
-        if k > 0 and dx then
-          row(tostring(math.floor(a + 0.5)), dx, dy, s, r.pts, nil, { x = mx / k, y = my / k, z = mz / k })
-        else
-          row(tostring(math.floor(a + 0.5)), r.x, r.y, s, r.pts)
+        local d = s
+        while d < M.ARM_RADIUS - 1 do
+          local dx, dy, m = at(d)
+          if clear(row(name, dx, dy, d, r.pts, nil, m, true)) then break end
+          d = d + 1
         end
+        local dx, dy, m = at(d)
+        row(name, dx, dy, d, r.pts, nil, m)
       end
     end
   end
@@ -627,14 +656,14 @@ function M.candidates(cps, circuit, carPos, range, keep, had)
   return list
 end
 
--- The turns of the route's map: line, its points in game coordinates
+-- The turns of the route's map (closed: a circuit's, read as a loop): line, its points in game coordinates
 -- ({x, y, z}, simplified: the corners of the line kept). A turn is a run of
 -- bends the same way, each CORNER_BEND or more, no more than CORNER_JOIN m
 -- apart (a corner driven round in two or three bends), adding up to TURN_MIN
 -- or more. Returns a list of { pos (where the lines before and after it
 -- meet), inx, iny, outx, outy (unit: the line's way before and after), turn
 -- (degrees, positive right) }.
-function M.corners(line)
+function M.corners(line, closed)
   local P = {}
   for _, p in ipairs(line or {}) do
     local q = P[#P]
@@ -642,6 +671,27 @@ function M.corners(line)
   end
   local out = {}
   if #P < 3 then return out end
+  -- a circuit's map ends where it starts: read it as a loop, from the
+  -- middle of its longest stretch, so a turn at the start line is one turn
+  -- like any other (not cut in two at the line's ends)
+  if closed and dist2d(P[1], P[#P]) <= M.CORNER_JOIN then
+    local n = #P
+    local best, bi = -1, 1
+    for i = 1, n do
+      local d = dist2d(P[i], P[i % n + 1])
+      if d > best then best, bi = d, i end
+    end
+    local a, b = P[bi], P[bi % n + 1]
+    local mid = { x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = ((a.z or 0) + (b.z or 0)) / 2 }
+    local L = { mid }
+    for k = 1, n do L[#L + 1] = P[(bi + k - 1) % n + 1] end
+    L[#L + 1] = mid
+    P = {}
+    for _, p in ipairs(L) do
+      local q = P[#P]
+      if not q or dist2d(p, q) > 0.5 then P[#P + 1] = p end
+    end
+  end
   local S = { 0 }   -- how far along the line each point is
   for i = 2, #P do S[i] = S[i - 1] + dist2d(P[i - 1], P[i]) end
   -- the line from d0 to d1 m along it
@@ -1095,7 +1145,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
       end
       local cands
       if pts then
-        local corners = M.corners(pts)
+        local corners = M.corners(pts, circuit)
         cands = M.cornerCandidates(corners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
         if source ~= 'map' then
           source = 'map'

@@ -270,6 +270,22 @@ describe('barriers.corners', function()
     assert.equal(0, #barriers.corners({ p(0, -100), p(0, 0), p(100 * math.sin(t), 100 * math.cos(t)) }))
   end)
 
+  it('reads a circuit\'s map as a loop, so the turn at its start is found', function()
+    -- a square lap starting on one of its corners, ending there again
+    local lap = { p(100, 0), p(100, 100), p(-100, 100), p(-100, 0), p(100, 0) }
+    assert.equal(3, #barriers.corners(lap), 'the corners between its ends')
+    local loop = barriers.corners(lap, true)
+    assert.equal(4, #loop, 'and the one at the start, a lap round')
+    local atStart = false
+    for _, c in ipairs(loop) do
+      if math.abs(c.pos.x - 100) < 1e-6 and math.abs(c.pos.y) < 1e-6 then atStart = true; assert.near(-90, c.turn, 1e-6) end
+    end
+    assert.is_true(atStart)
+    -- one starting on a side: the same four
+    local fromSide = { p(0, 0), p(100, 0), p(100, 100), p(-100, 100), p(-100, 0), p(0, 0) }
+    assert.equal(4, #barriers.corners(fromSide, true))
+  end)
+
   it('turns left as well', function()
     local list = barriers.corners({ p(0, -100), p(0, 0), p(-100, 0) })
     assert.near(-90, list[1].turn, 1e-6)
@@ -367,7 +383,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
   end)
 end)
 
-describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive)', function()
+describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive, Le Bushey)', function()
   local roads = require('barriersRoads')
 
   -- plan one of barriersRoads' turns
@@ -407,6 +423,24 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive)
     local list, why = plan(roads.sideRoadOnBend)
     assert.equal(0, #list, why)
     assert.falsy(why:find('head of the T', 1, true), why)
+  end)
+
+  it('stands a row across a side road leaving at a shallow angle clear of the main road', function()
+    local case = roads.shallowSideRoad
+    local list, why = plan(case)
+    assert.equal(2, #list, why)
+    -- each barrier's ends: off the route's line by more than the main
+    -- road's half width (5 m here)
+    for _, b in ipairs(list) do
+      for _, e in ipairs({ -1.5, 1.5 }) do
+        local q = p(b.x + b.ax * e, b.y + b.ay * e)
+        local near = math.huge
+        for i = 1, #case.path - 1 do
+          near = math.min(near, barriers.segDist(p(case.path[i][1], case.path[i][2]), p(case.path[i + 1][1], case.path[i + 1][2]), q))
+        end
+        assert.truthy(near > 5, string.format('%.1f m off the line', near))
+      end
+    end
   end)
 
   it('blocks nothing on a bend with no junction, a road running alongside it', function()
