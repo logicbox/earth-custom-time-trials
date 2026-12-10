@@ -47,10 +47,13 @@ M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
 M.STRAIGHT_ON = 30     -- degrees: a road this near straight on is one; with none, a row goes at the head of the T
-M.CORNER_JOIN = 25     -- m: bends of the route's map this close together, the same way, are one turn
+M.CORNER_JOIN = 40     -- m: bends of the route's map this close together, the same way, are one turn
 M.CORNER_BEND = 5      -- degrees: a bend of the map's line smaller than this is the line's wobble, not a turn
 M.CORNER_REACH = 30    -- m before and after a turn: the way the route arrives and leaves, for planning it
 M.CORNER_AT = 15       -- m: a turn this near a checkpoint is called "at" it in the log
+M.CORNER_PATH = 60     -- m: how much of the line round a turn is kept, to see which roads it takes
+M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the stretch its junctions are looked for on
+M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -267,53 +270,95 @@ local function centreOf(nodes, adj, pieces, pos)
   return { x = pos.x, y = pos.y, z = pos.z or 0 }, 'checkpoint', 0
 end
 
--- The barriers for one checkpoint: cp = {pos, width}, prevPos / nextPos the
--- checkpoints before and after it. graph = { nodes, index (M.index; made if
--- missing) }. length: one barrier's length (m).
--- Returns a list of { key, x, y, z, yaw } (yaw: degrees clockwise from the
--- game's +y that the model's +y is turned to), {} when there's nothing to
--- block, or nil when the roads there aren't known (no road graph near it).
--- Second result: why, for the log.
-function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
-  local nodes = graph and graph.nodes
-  if not nodes then return nil, 'no road graph' end
-  graph.index = graph.index or M.index(nodes)
-  local pieces = piecesNear(graph.index, cp.pos, M.SCAN)
-  if #pieces == 0 then return nil, 'no road near it in the graph' end
-  local adj = graph.index.adj
-  local c, how, cd = centreOf(nodes, adj, pieces, cp.pos)
-  local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS)
-  local where = how == 'node' and string.format('junction node %.0f m off', cd) or 'no junction node: round the checkpoint'
-  if #found < 3 then
-    return {}, string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, where)
+local pathArms
+-- The roads (of found, from arms) the line path comes in along and goes out
+-- along: where it first and last crosses the circle of radius r round c.
+-- Also the way the line goes where it comes in (fx, fy) and how far it
+-- turns between the two (degrees, positive right: its bends added up, so a
+-- hairpin is 180, not a toss-up). nil if it doesn't cross twice or both are
+-- the same road.
+pathArms = function(path, c, r, found)
+  local first, last, fi, li = nil, nil, nil, nil
+  for i = 1, #path - 1 do
+    for _, q in ipairs(M.crossings(path[i], path[i + 1], c, r)) do
+      if not first then first, fi = q, i end
+      last, li = q, i
+    end
   end
+  if not first or first == last then return nil end
+  local function nearest(q)
+    local ux, uy = unit(q.x - c.x, q.y - c.y)
+    local best, bd = nil, -2
+    for _, a in ipairs(found) do
+      local d = a.x * ux + a.y * uy
+      if d > bd then best, bd = a, d end
+    end
+    return best
+  end
+  local a, b = nearest(first), nearest(last)
+  if a == b then return nil end
+  local fx, fy = unit(path[fi + 1].x - path[fi].x, path[fi + 1].y - path[fi].y)
+  local inner = 0
+  for i = fi + 1, li do
+    local px, py = unit(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y)
+    local qx, qy = unit(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y)
+    if px and qx then inner = inner + M.signedAngle(px, py, qx, qy) end
+  end
+  return a, b, fx, fy, inner
+end
 
-  local inx, iny = unit(cp.pos.x - prevPos.x, cp.pos.y - prevPos.y)
-  local outx, outy = unit(nextPos.x - cp.pos.x, nextPos.y - cp.pos.y)
-  if not (inx and outx) then return {}, 'checkpoints on top of each other' end
-  -- the road arrived on points back the way the route came; the one left on
-  -- points the way it goes
-  local arrive, leave, bestA, bestL = nil, nil, -2, -2
-  for _, r in ipairs(found) do
-    local a = -(r.x * inx + r.y * iny)
-    if a > bestA then arrive, bestA = r, a end
+-- The junctions along a stretch of the route's line (span): graph nodes
+-- with three or more roads within CENTRE_REACH of it, in the order the line
+-- passes them, those within ARM_RADIUS of one already taken left out (the
+-- same junction: a big one has several nodes). A list of { c, where }.
+local function centresAlong(nodes, adj, pieces, span)
+  local seen, list = {}, {}
+  -- how far along the span each point of it is
+  local S = { 0 }
+  for i = 2, #span do S[i] = S[i - 1] + dist2d(span[i - 1], span[i]) end
+  for _, e in ipairs(pieces) do
+    for _, id in ipairs({ e.ia, e.ib }) do
+      local n = nodes[id]
+      if n and not seen[id] then
+        seen[id] = true
+        local k = 0
+        for _ in pairs(adj[id] or {}) do k = k + 1 end
+        if k >= 3 then
+          local bd, along = nil, 0
+          for i = 1, #span - 1 do
+            local d = M.segDist(span[i], span[i + 1], n.pos)
+            if not bd or d < bd then bd, along = d, S[i] + dist2d(span[i], n.pos) end
+          end
+          if bd and bd <= M.CENTRE_REACH then
+            list[#list + 1] = { c = { x = n.pos.x, y = n.pos.y, z = n.pos.z or 0 }, d = bd, along = along }
+          end
+        end
+      end
+    end
   end
-  for _, r in ipairs(found) do
-    local l = r.x * outx + r.y * outy
-    if r ~= arrive and l > bestL then leave, bestL = r, l end
+  table.sort(list, function(p, q) if p.along ~= q.along then return p.along < q.along end return p.d < q.d end)
+  local out = {}
+  for _, j in ipairs(list) do
+    local near = false
+    for _, o in ipairs(out) do if dist2d(o.c, j.c) <= M.ARM_RADIUS then near = true end end
+    if not near then
+      out[#out + 1] = { c = j.c, where = string.format('junction node %.0f m off the line', j.d) }
+    end
   end
-  if not (arrive and leave) then return {}, 'no road to arrive on or leave by' end
-  local fx, fy = -arrive.x, -arrive.y
-  local turn = M.signedAngle(fx, fy, leave.x, leave.y)
-  if math.abs(turn) < M.TURN_MIN then
-    return {}, string.format('turn %d deg, under %d (%d roads, %s)', math.floor(turn + 0.5), M.TURN_MIN, #found, where)
-  end
+  return out
+end
 
+-- The rows of barriers at one junction, added to out: centre c, its roads
+-- found (arms), the road arrived on and the one left by, (fx, fy) straight
+-- on, turn (degrees, positive right: which way the arrows point), inner
+-- (how far round from straight on roads count as on the way to the road
+-- taken, so blocked), len (one barrier's length), prefix (for the keys).
+-- Returns how many roads were blocked and a note for the log.
+local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, len, prefix)
   local widest = 0
   for _, r in ipairs(found) do widest = math.max(widest, r.radius) end
   local s = math.max(M.MOUTH_MIN, widest + M.MOUTH_GAP)
-  local out, blocked = {}, 0
-  local len = length or M.LENGTH
+  local blocked = 0
   -- A row of barriers across direction (dx, dy) at dist m from the centre,
   -- as wide as pts (crossings of the road it stands across) spread; shift:
   -- m more sideways (to the right of (dx, dy)).
@@ -343,29 +388,33 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
     for k = 1, count do
       local off = (k - (count + 1) / 2) * len
-      out[#out + 1] = { key = string.format('%s:%d', name, k), x = px + ax * off, y = py + ay * off, z = pz,
+      out[#out + 1] = { key = string.format('%s%s:%d', prefix, name, k), x = px + ax * off, y = py + ay * off, z = pz,
                         yaw = yaw, arx = arx, ary = ary, first = k == 1 }
     end
   end
-  local straight = false
+  -- straight on (to STRAIGHT_ON either way), or between it and the road
+  -- left on; not the side road across from the turn (beyond FAR_SIDE)
+  local reach = math.max(math.abs(inner), M.STRAIGHT_ON)
+  local straight, across = false, false
   for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
-    -- straight on, or between it and the road left on (not the side road
-    -- across from the turn)
-    local outside = r ~= arrive and r ~= leave
-      and ((turn > 0 and a < turn and a >= -M.FAR_SIDE) or (turn < 0 and a > turn and a <= M.FAR_SIDE))
-    if outside then
-      blocked = blocked + 1
-      if math.abs(a) <= M.STRAIGHT_ON then straight = true end
-      row(tostring(math.floor(a + 0.5)), r.x, r.y, s, r.pts)
+    if r ~= arrive and r ~= leave then
+      if r.x * -leave.x + r.y * -leave.y >= math.cos(math.rad(M.OPPOSITE)) then across = true end
+      local outside = (turn > 0 and a < reach and a >= -M.FAR_SIDE) or (turn < 0 and a > -reach and a <= M.FAR_SIDE)
+      if outside then
+        blocked = blocked + 1
+        if math.abs(a) <= M.STRAIGHT_ON then straight = true end
+        row(tostring(math.floor(a + 0.5)), r.x, r.y, s, r.pts)
+      end
     end
   end
-  -- no road straight on (the head of a T): a row along the far side of the
-  -- road turned onto, past its edge, where the road arrived on would carry
-  -- on across it (a T met at a slant: the row follows the road, not the
-  -- approach)
+  -- no road straight on, where the road taken carries on across from it
+  -- too (the head of a T, not a side road on the inside of a bend): a row
+  -- along the far side of the road turned onto, past its edge, where the
+  -- road arrived on would carry on across it (a T met at a slant: the row
+  -- follows the road, not the approach)
   local head = ''
-  if not straight then
+  if not straight and across then
     local nx, ny = leave.y, -leave.x   -- square to the road turned onto, ahead
     if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
     local fn = math.max(0.5, nx * fx + ny * fy)
@@ -379,6 +428,96 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     row('T', nx, ny, s, pts, s * fa / fn)
     head = ', a row at the head of the T'
   end
+  return blocked, head
+end
+
+-- The barriers for one checkpoint: cp = {pos, width; and for a turn of the
+-- route's map, path (its line round the turn) and turn (degrees, positive
+-- right)}, prevPos / nextPos the
+-- checkpoints before and after it. graph = { nodes, index (M.index; made if
+-- missing) }. length: one barrier's length (m).
+-- Returns a list of { key, x, y, z, yaw } (yaw: degrees clockwise from the
+-- game's +y that the model's +y is turned to), {} when there's nothing to
+-- block, or nil when the roads there aren't known (no road graph near it).
+-- Second result: why, for the log.
+function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
+  local nodes = graph and graph.nodes
+  if not nodes then return nil, 'no road graph' end
+  graph.index = graph.index or M.index(nodes)
+  -- (a long bend's junctions can be further off than SCAN)
+  local reach = M.SCAN
+  for _, q in ipairs(cp.span or {}) do reach = math.max(reach, dist2d(q, cp.pos) + M.ARM_RADIUS + M.ARM_NEAR) end
+  local pieces = piecesNear(graph.index, cp.pos, reach)
+  if #pieces == 0 then return nil, 'no road near it in the graph' end
+  local adj = graph.index.adj
+  local inx, iny = unit(cp.pos.x - prevPos.x, cp.pos.y - prevPos.y)
+  local outx, outy = unit(nextPos.x - cp.pos.x, nextPos.y - cp.pos.y)
+  if not (inx and outx) then return {}, 'checkpoints on top of each other' end
+  local len = length or M.LENGTH
+  local out = {}
+
+  -- a turn of the route's map: every junction along its bend, each with
+  -- straight on and the roads in and out from the line (on a hairpin the
+  -- roads in and out leave the junction side by side, and their angle says
+  -- little), the arrows the way the whole turn goes
+  if cp.path and cp.turn and cp.span then
+    local turn = cp.turn
+    local dir = turn > 0 and 'right' or 'left'
+    if math.abs(turn) < M.TURN_MIN then
+      return {}, string.format('turn %d deg, under %d', math.floor(turn + 0.5), M.TURN_MIN)
+    end
+    local centres = centresAlong(nodes, adj, pieces, cp.span)
+    if #centres == 0 then
+      local c, how, cd = centreOf(nodes, adj, pieces, cp.pos)
+      centres = { { c = c, where = how == 'node' and string.format('junction node %.0f m off', cd)
+                                    or 'no junction node: round the turn' } }
+    end
+    local notes = {}
+    for n, ce in ipairs(centres) do
+      local prefix = #centres > 1 and ('j' .. n .. '/') or ''
+      local found = arms(nodes, adj, pieces, ce.c, M.ARM_RADIUS)
+      local note
+      if #found < 3 then
+        note = string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, ce.where)
+      else
+        local arrive, leave, fx, fy, inner = pathArms(cp.path, ce.c, M.ARM_RADIUS, found)
+        if not arrive then
+          note = string.format('the route passes it by (%d roads, %s)', #found, ce.where)
+        else
+          local blocked, head = junctionRows(out, ce.c, found, arrive, leave, fx, fy, turn, inner, len, prefix)
+          note = string.format('%d road(s) blocked%s, %d roads, %s', blocked, head, #found, ce.where)
+        end
+      end
+      notes[#notes + 1] = (#centres > 1 and ('junction ' .. n .. ': ') or '') .. note
+    end
+    return out, string.format('turn %d deg (%s), %s, %d barrier(s)', math.floor(turn + 0.5), dir,
+      table.concat(notes, '; '), #out)
+  end
+
+  -- a checkpoint: the junction at it; the road arrived on points back the
+  -- way the route came, the one left on the way it goes
+  local c, how, cd = centreOf(nodes, adj, pieces, cp.pos)
+  local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS)
+  local where = how == 'node' and string.format('junction node %.0f m off', cd) or 'no junction node: round the checkpoint'
+  if #found < 3 then
+    return {}, string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, where)
+  end
+  local arrive, leave, bestA, bestL = nil, nil, -2, -2
+  for _, r in ipairs(found) do
+    local a = -(r.x * inx + r.y * iny)
+    if a > bestA then arrive, bestA = r, a end
+  end
+  for _, r in ipairs(found) do
+    local l = r.x * outx + r.y * outy
+    if r ~= arrive and l > bestL then leave, bestL = r, l end
+  end
+  if not (arrive and leave) then return {}, 'no road to arrive on or leave by' end
+  local fx, fy = -arrive.x, -arrive.y
+  local turn = M.signedAngle(fx, fy, leave.x, leave.y)
+  if math.abs(turn) < M.TURN_MIN then
+    return {}, string.format('turn %d deg, under %d (%d roads, %s)', math.floor(turn + 0.5), M.TURN_MIN, #found, where)
+  end
+  local blocked, head = junctionRows(out, c, found, arrive, leave, fx, fy, turn, turn, len, '')
   return out, string.format('turn %d deg (%s), %d road(s) blocked%s, %d barrier(s), %d roads, %s', math.floor(turn + 0.5),
     turn > 0 and 'right' or 'left', blocked, head, #out, #found, where)
 end
@@ -423,6 +562,26 @@ function M.corners(line)
   end
   local out = {}
   if #P < 3 then return out end
+  local S = { 0 }   -- how far along the line each point is
+  for i = 2, #P do S[i] = S[i - 1] + dist2d(P[i - 1], P[i]) end
+  -- the line from d0 to d1 m along it
+  local function cut(L, d0, d1)
+    d0, d1 = math.max(0, d0), math.min(S[#L], d1)
+    local function at(d)
+      for i = 2, #L do
+        if S[i] >= d then
+          local t = (d - S[i - 1]) / math.max(1e-9, S[i] - S[i - 1])
+          return { x = L[i - 1].x + t * (L[i].x - L[i - 1].x), y = L[i - 1].y + t * (L[i].y - L[i - 1].y),
+                   z = (L[i - 1].z or 0) + t * ((L[i].z or 0) - (L[i - 1].z or 0)) }
+        end
+      end
+      return L[#L]
+    end
+    local r = { at(d0) }
+    for i = 1, #L do if S[i] > d0 and S[i] < d1 then r[#r + 1] = L[i] end end
+    r[#r + 1] = at(d1)
+    return r
+  end
   local seg = {}
   for i = 1, #P - 1 do
     local ux, uy = unit(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y)
@@ -453,8 +612,16 @@ function M.corners(line)
         local q = { x = pa.x + a.x * t, y = pa.y + a.y * t, z = P[g.at].z or 0 }
         if dist2d(q, P[g.at]) <= M.CORNER_JOIN then pos = q end
       end
+      -- the line round it, out to CORNER_PATH m from it either way
+      local i0, i1 = g.first - 1, g.last + 1
+      while i0 > 1 and dist2d(P[i0], pos) < M.CORNER_PATH do i0 = i0 - 1 end
+      while i1 < #P and dist2d(P[i1], pos) < M.CORNER_PATH do i1 = i1 + 1 end
+      local path = {}
+      for i = i0, i1 do path[#path + 1] = P[i] end
+      -- the bend itself, BEND_MARGIN m either side: where its junctions are
+      local span = cut(P, S[g.first] - M.BEND_MARGIN, S[g.last] + M.BEND_MARGIN)
       out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
-                        turn = g.sum }
+                        turn = g.sum, path = path, span = span }
     end
   end
   return out
@@ -482,7 +649,8 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
         label = nd <= M.CORNER_AT and ('turn at ' .. name) or string.format('turn %d m from %s', math.floor(nd + 0.5), name)
       end
       local r = M.CORNER_REACH
-      list[#list + 1] = { i = key, label = label, cp = { pos = c.pos, width = near and cps[near].width or nil },
+      list[#list + 1] = { i = key, label = label, cp = { pos = c.pos, width = near and cps[near].width or nil,
+                                                         path = c.path, turn = c.turn, span = c.span },
                           prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
                           next = { x = c.pos.x + c.outx * r, y = c.pos.y + c.outy * r } }
     end

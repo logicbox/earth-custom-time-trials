@@ -276,6 +276,63 @@ describe('barriers.corners', function()
   end)
 end)
 
+describe('barriers.planCheckpoint, a turn of the route map', function()
+  -- plan the route map's first turn (line: a list of points) on graph g
+  local function planLine(line, g)
+    local c = barriers.corners(line)[1]
+    assert.is_not_nil(c, 'a turn')
+    local cand = barriers.cornerCandidates({ c }, { cp(c.pos.x, c.pos.y) }, false, p(0, 0), 1e9, 0)[1]
+    return barriers.planCheckpoint(cand.cp, cand.prev, cand.next, g, 3)
+  end
+
+  it('blocks the road straight on from a hairpin, arrows the way it turns', function()
+    -- up x = -12, round an apex at (0, 10), back down x = 12; a road carries
+    -- on north from the apex
+    local g = graph({ A1 = { -12, -100 }, A2 = { -12, -10 }, A3 = { -8, 6 }, J = { 0, 10 },
+      B3 = { 8, 6 }, B2 = { 12, -10 }, B1 = { 12, -100 }, X = { 0, 100 } },
+      { { 'A1', 'A2' }, { 'A2', 'A3' }, { 'A3', 'J' }, { 'J', 'B3' }, { 'B3', 'B2' }, { 'B2', 'B1' }, { 'J', 'X' } })
+    local line = { p(-12, -100), p(-12, -10), p(-8, 6), p(0, 10), p(8, 6), p(12, -10), p(12, -100) }
+    local list, why = planLine(line, g)
+    assert.truthy(why:find('turn 180 deg (right)', 1, true), why)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do
+      assert.truthy(b.y > 10, 'across the road north')
+      -- a right turn: arrows to the right of someone at the junction looking north
+      assert.near(1, b.arx, 1e-6); assert.near(0, b.ary, 1e-6)
+      assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T')
+    end
+  end)
+
+  it('blocks a road leaving on the outside of a long bend, not one on the inside', function()
+    -- a 120 degree left bend round a 60 m radius, a point every 20 degrees
+    local R, line = 60, { p(0, -100) }
+    for k = 0, 6 do local t = math.rad(k * 20); line[#line + 1] = p(-60 + R * math.cos(t), R * math.sin(t)) end
+    local e, t = line[#line], math.rad(120)
+    line[#line + 1] = p(e.x - 100 * math.sin(t), e.y + 100 * math.cos(t))
+    local pts, edges = {}, {}
+    for i, q in ipairs(line) do
+      pts['L' .. i] = { q.x, q.y }
+      if i > 1 then edges[#edges + 1] = { 'L' .. (i - 1), 'L' .. i } end
+    end
+    -- 60 degrees round (L5): an exit bearing off to the outside (the right),
+    -- 30 degrees from the way the road went there
+    local m, h = line[5], math.rad(-30)
+    pts.X = { m.x + 100 * math.sin(h), m.y + 100 * math.cos(h) }
+    edges[#edges + 1] = { 'L5', 'X' }
+    -- 20 degrees round (L3): a side road in towards the bend's centre
+    pts.I = { -60 + (line[3].x + 60) * 0.2, line[3].y * 0.2 }
+    edges[#edges + 1] = { 'L3', 'I' }
+    local list, why = planLine(line, graph(pts, edges))
+    assert.truthy(why:find('turn -120 deg (left)', 1, true), why)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do
+      -- by the exit (L5), not the side road (L3)
+      assert.truthy(math.sqrt((b.x - m.x) ^ 2 + (b.y - m.y) ^ 2) < 20, why)
+      assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T on a bend')
+    end
+  end)
+end)
+
 describe('barriers.cornerCandidates', function()
   local cps = { cp(0, -300), cp(0, 25), cp(300, 25) }
 
