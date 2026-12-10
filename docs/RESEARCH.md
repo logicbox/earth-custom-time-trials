@@ -268,6 +268,38 @@ us, beyond the table in DESIGN.md section 3.1:
   the Metal Ramp set down at a point stood off to one side and back from
   it. To centre one, read its box once spawned (`getSpawnWorldOOBB()`) and
   move it by the difference between the box's centre and `getPosition()`.
+- **[game]** Static props are `TSStatic` objects:
+  `createObject('TSStatic')`, `setField('shapeName', 0, path)`,
+  `setPosition`, `registerObject(name)`, then
+  `scenetree.MissionGroup:addObject(o)`; removed with `delete()`.
+  BeamNG.Earth makes its gas station props this way, with
+  `collisionType` `'Collision Mesh'` (or `'None'`), `decalType` `'None'`
+  and `canSave = false`.
+- **[game]** Another level's models load in BeamNG.Earth's level with
+  their textures, by full path (`/levels/west_coast_usa/art/shapes/...`).
+  `FS:findFiles(folder, '*', -1, true, false)` lists a folder's files.
+- **[game]** A `TSStatic` made mid-game isn't solid until
+  `be:reloadCollision()`, which rebuilds the whole world's collision.
+  Tried with a bus stop: solid afterwards, with no noticeable hitch. The
+  cost grows with what's loaded; BeamNG.Earth's notes mention rebuilds of
+  several seconds on Windows, and it batches its own
+  (`beamngEarth/roads.markCollisionDirty`, internal, not its API).
+- **[source]** Race and signage models in West Coast USA
+  (`/levels/west_coast_usa/art/shapes/`), each with a `.cdae` collision
+  mesh:
+  - `race/`: `sign_arrows`, `sign_checkpoint`, `sign_finish`,
+    `barrelmarker_L`, `race_rally_gate`, `race_rally_gate_finish`, the
+    `ut_race_caution_tape_barricade_*` and `ut_race_mesh_barricade_*`
+    pieces (straight and curved).
+  - `objects/`: `sign_chevron_L` / `_R`, `arrowboard_L` / `_R`,
+    `constructionbarrier_arrows`, `jerseybarrier_3m`, `jerseybarrier_end`,
+    `s_gm_barrier_concrete_01` / `_02`, `bollard_yellow`,
+    `bollard_hoop_grey` / `_red`, `s_gm_barrier_bollard_medium`,
+    `hr_tirestack_blue` / `_white`, `marker_light_red` / `_amber` /
+    `_green`.
+  - The level's own races place theirs from prefabs:
+    `quickrace/<race>.prefab` (with `_forward` and `_reverse`) and
+    `gameplay/trackLayers/dockyards/00N/mainPrefab.prefab.json`.
 
 ### Drawing (`debugDrawer`)
 
