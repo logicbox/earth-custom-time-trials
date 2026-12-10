@@ -303,6 +303,40 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     end
   end)
 
+  it('finds roads that curve in to a junction off to one side of a hairpin, rows square across the exit', function()
+    -- as the Bosch Loop's: the junction node (J) is on the apex's right; the
+    -- legs reach it in several short pieces, and the exit curves away east
+    -- then south
+    local g = graph({
+      L1 = { -13, -60 }, L2 = { -13, -13 }, L3 = { -10, -5 }, L4 = { -6, -2 }, L5 = { -2, 0 }, L6 = { 1, 0 }, J = { 7, 0 },
+      R1 = { 10, -5 }, R2 = { 12, -14 }, R3 = { 13, -60 },
+      X1 = { 12, 2 }, X2 = { 17, 2 }, X3 = { 22, 0 }, X4 = { 26, -10 }, X5 = { 28, -60 },
+    }, { { 'L1', 'L2' }, { 'L2', 'L3' }, { 'L3', 'L4' }, { 'L4', 'L5' }, { 'L5', 'L6' }, { 'L6', 'J' },
+         { 'J', 'R1' }, { 'R1', 'R2' }, { 'R2', 'R3' },
+         { 'J', 'X1' }, { 'X1', 'X2' }, { 'X2', 'X3' }, { 'X3', 'X4' }, { 'X4', 'X5' } }, 3)
+    local line = { p(-13, -60), p(-13, -13), p(-4, 0), p(4, 1), p(12, -14), p(13, -60) }
+    local list, why = planLine(line, g)
+    assert.truthy(why:find('1 road(s) blocked', 1, true), why)
+    for _, b in ipairs(list) do
+      -- on the exit where it leaves the junction (X1-X2), not out in the field
+      assert.truthy(b.x > 8 and b.x < 18 and b.y > -3 and b.y < 6, string.format('(%.1f, %.1f)', b.x, b.y))
+      -- square across it: facing along it (east, a little north), not along the line from the junction
+      local yaw = b.yaw % 360
+      assert.truthy(yaw > 60 and yaw < 100, 'yaw ' .. yaw)
+    end
+  end)
+
+  it('blocks nothing at a junction the route runs straight through, past the turn', function()
+    -- a right turn at J, then straight through J2 25 m on, which has a road
+    -- off at a slant to the left
+    local g = graph({ S = { 0, -100 }, J = { 0, 0 }, N = { 0, 100 }, J2 = { 25, 0 }, E = { 150, 0 },
+      O = { 25 + 70 * math.sin(math.rad(60)), 70 * math.cos(math.rad(60)) } },
+      { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'J2' }, { 'J2', 'E' }, { 'J2', 'O' } })
+    local list, why = planLine({ p(0, -100), p(0, 0), p(150, 0) }, g)
+    for _, b in ipairs(list) do assert.falsy(b.key:find('j2/', 1, true), why) end
+    assert.truthy(why:find('straight through', 1, true), why)
+  end)
+
   it('blocks a road leaving on the outside of a long bend, not one on the inside', function()
     -- a 120 degree left bend round a 60 m radius, a point every 20 degrees
     local R, line = 60, { p(0, -100) }
