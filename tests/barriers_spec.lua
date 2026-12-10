@@ -120,6 +120,15 @@ describe('barriers.planCheckpoint', function()
     assert.truthy(why:find('round the checkpoint', 1, true), why)
   end)
 
+  it('finds streets that are single long pieces, their ends far off', function()
+    -- crossing at the checkpoint, each end 400 m away (many grid cells)
+    local g = graph({ N = { 0, 400 }, S = { 0, -400 }, E = { 400, 0 }, W = { -400, 0 } },
+      { { 'N', 'S' }, { 'E', 'W' } })
+    local list, why = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3)
+    assert.truthy(why:find('4 roads', 1, true), why)
+    assert.equal(2, count(byRoad(list)))
+  end)
+
   it('takes a divided road\'s two sides as one road, and leaves a street alongside out', function()
     -- arriving from the south; straight on, a divided road (sides 3 m either
     -- side of x = 0); a right turn east; and a street 30 m to the west, alongside
@@ -225,6 +234,19 @@ describe('barriers.update', function()
     barriers.update(route, false, p(0, barriers.RANGE + barriers.RANGE_KEEP + 10), barriers.PLAN_EVERY, 1)
     assert.equal(0, barriers.count())
     assert.equal(6, removed)
+  end)
+
+  it('keeps them when a plan finds nothing (the roads streaming), not when the checkpoint moved', function()
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    local real = g
+    g = { nodes = { A = { pos = { x = 5, y = 5, z = 0 }, radius = 4, links = {} } } }   -- roads round it gone
+    barriers.update(route, false, p(0, -100), barriers.PLAN_EVERY, 1)
+    assert.equal(6, barriers.count(), 'kept')
+    g = real
+    -- the checkpoint moved 100 m north, off the junction (editing it)
+    local moved = { route[1], cp(0, 100), route[3] }
+    barriers.update(moved, false, p(0, -100), barriers.PLAN_EVERY, 1)
+    assert.equal(0, barriers.count())
   end)
 
   it('removes them all without a route', function()

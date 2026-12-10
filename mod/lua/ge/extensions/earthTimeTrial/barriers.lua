@@ -52,6 +52,7 @@ M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
 M.PLAN_EVERY = 1       -- s between plans
 M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
+M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
 M.DEBUG = true         -- log every checkpoint's outcome as it changes, and show it on screen (M.say)
 
 -- ---------------------------------------------------------------------------
@@ -74,8 +75,9 @@ function M.signedAngle(fx, fy, x, y)
 end
 
 -- The road graph's pieces, bucketed in GRID m squares for searching near a
--- point: { cells = { 'cx:cy' = { {a, b, ra, rb, ia, ib}, ... } } }. Each
--- piece is once, in every cell its ends are in.
+-- point: { cells = { key = { {a, b, ra, rb, ia, ib}, ... } } }. Each piece
+-- is once in every cell it passes through: BeamNG.Earth's streets can be
+-- single pieces hundreds of metres long, crossing at no node.
 local function cellKey(cx, cy) return cx * 1048576 + cy end
 
 function M.index(nodes)
@@ -92,11 +94,19 @@ function M.index(nodes)
         local c = cells[ka]
         if not c then c = {}; cells[ka] = c end
         c[#c + 1] = e
-        local kb = cellKey(floor(m.pos.x / g), floor(m.pos.y / g))
-        if kb ~= ka then
-          c = cells[kb]
-          if not c then c = {}; cells[kb] = c end
-          c[#c + 1] = e
+        -- along the piece, every half cell: each cell it passes through
+        local q = m.pos
+        local steps = math.ceil(sqrt((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) / (g / 2))
+        local last = ka
+        for k = 1, steps do
+          local t = k / steps
+          local kb = cellKey(floor((p.x + t * (q.x - p.x)) / g), floor((p.y + t * (q.y - p.y)) / g))
+          if kb ~= last then
+            c = cells[kb]
+            if not c then c = {}; cells[kb] = c end
+            if c[#c] ~= e then c[#c + 1] = e end
+            last = kb
+          end
         end
       end
     end
@@ -105,8 +115,7 @@ function M.index(nodes)
   return { cells = cells }
 end
 
--- The pieces with an end within r of pos (and long pieces passing by: the
--- cells round it are searched one wider).
+-- The pieces passing within about r of pos (the cells round it, one wider).
 local function piecesNear(index, pos, r)
   local g = M.GRID
   local x0, x1 = math.floor((pos.x - r) / g) - 1, math.floor((pos.x + r) / g) + 1
@@ -351,9 +360,10 @@ end
 
 -- The graph, its search grid kept until the origin moves (gameEpoch, set by
 -- update), or the graph is rebuilt (buildSerial) and INDEX_EVERY s have gone
--- by: making it walks the whole graph (about 60 ms for 50,000 nodes), and
+-- by: making it walks the whole graph (1-3 ms for BeamNG.Earth's ~1,100
+-- nodes round the car in LA; about 60 ms for 50,000), and
 -- BeamNG.Earth rebuilds the graph as roads stream in.
-M.INDEX_EVERY = 10
+M.INDEX_EVERY = 3
 local cached, gameEpoch, clock = nil, nil, 0
 local function gameGraph()
   local map_ = rawget(_G, 'map')
@@ -452,6 +462,7 @@ local function debug(msg, onScreen)
 end
 
 local status = {}     -- checkpoint index -> its last reason, so each change is logged once
+local planPos = {}    -- checkpoint index -> where it was when its plan was made
 local active = false  -- a route was given last frame
 local noneSaid = false -- 'no checkpoint in range' logged (until one is)
 local counts = { made = 0, moved = 0, removed = 0 }
@@ -519,7 +530,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
   if not cps then
     if active then debug('off (no run or route being made)'); active, status, noneSaid = false, {}, false end
     if next(plans) or next(objs) then
-      plans = {}
+      plans, planPos = {}, {}
       sync()
     end
   else
@@ -527,7 +538,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
     if epoch ~= planEpoch or planLeft <= 0 then
       if epoch ~= planEpoch then
         if planEpoch then debug('the origin moved: planning again') end
-        plans = {}   -- (the old positions are another frame's)
+        plans, planPos = {}, {}   -- (the old positions are another frame's)
       end
       planEpoch, planLeft = epoch, M.PLAN_EVERY
       gameEpoch = epoch
@@ -553,12 +564,19 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
       for _, c in ipairs(cands) do
         local ok, list, why = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
         if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
-        -- roads not known there (yet): keep what it had
-        if list == nil then
-          list = plans[c.i]
-          if list then why = why .. ' (keeping its ' .. #list .. ')' end
+        -- roads not known there (yet), or none to block now where it had
+        -- some: keep what it had (the graph streams in and out round the
+        -- car), unless the checkpoint itself moved (edited)
+        local old = plans[c.i]
+        local same = planPos[c.i] and dist2d(planPos[c.i], c.cp.pos) <= M.KEEP_MOVE
+        if old and (list == nil or (#list == 0 and #old > 0 and same)) then
+          list = old
+          why = why .. ' (keeping its ' .. #list .. ')'
         end
-        if list then fresh[c.i] = list end
+        if list then
+          fresh[c.i] = list
+          if list ~= old or not planPos[c.i] then planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y } end
+        end
         seen[c.i] = true
         if status[c.i] ~= why then
           status[c.i] = why
@@ -582,6 +600,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
           nearest and string.format('%.0f m', nearest) or 'unknown'), true)
       elseif #cands > 0 then noneSaid = false end
       plans = fresh
+      for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
       sync()
     end
   end
@@ -599,7 +618,7 @@ end
 -- Remove every barrier. rebuild: also rebuild the collision now (not when
 -- the level is ending: its objects go with it).
 function M.clear(rebuild)
-  plans = {}
+  plans, planPos = {}, {}
   for key in pairs(objs) do removeKey(key) end
   counts.made, counts.moved, counts.removed = 0, 0, 0
   status, active, noneSaid = {}, false, false
