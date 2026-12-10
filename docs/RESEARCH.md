@@ -291,6 +291,11 @@ us, beyond the table in DESIGN.md section 3.1:
   seen from the -y side the arrows point to +x. Both faces show the same
   arrows, so turning it 180° round its upright axis makes them point the
   other way: one model marks both left and right turns.
+- **[game]** A more generic concrete barrier, for blocking side roads:
+  `/art/shapes/race/s_concrete_race_barrier.dae`, in the same common art
+  folder. Its slightly angled red lines hint at a direction, flipped on the
+  reverse like the arrow barrier's arrows, so it can be turned 180° to
+  match the route's direction.
 - **[game]** In BeamNG.Earth the game's +y isn't true north (its world
   frame is turned with the origin), so a prop's rotation comes from the
   route's direction in game coordinates, not from compass points.
