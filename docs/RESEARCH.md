@@ -284,6 +284,16 @@ us, beyond the table in DESIGN.md section 3.1:
   cost grows with what's loaded; BeamNG.Earth's notes mention rebuilds of
   several seconds on Windows, and it batches its own
   (`beamngEarth/roads.markCollisionDirty`, internal, not its API).
+- **[game]** The chevron barrier for turns:
+  `/art/shapes/race/s_concrete_arrow_barrier.dae`. It's in the game's
+  common art folder, not a level's, so it doesn't depend on another level
+  being installed. Unturned, its faces look along the game's y axis, and
+  seen from the -y side the arrows point to +x. Both faces show the same
+  arrows, so turning it 180° round its upright axis makes them point the
+  other way: one model marks both left and right turns.
+- **[game]** In BeamNG.Earth the game's +y isn't true north (its world
+  frame is turned with the origin), so a prop's rotation comes from the
+  route's direction in game coordinates, not from compass points.
 - **[source]** Race and signage models in West Coast USA
   (`/levels/west_coast_usa/art/shapes/`), each with a `.cdae` collision
   mesh:
