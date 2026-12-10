@@ -53,7 +53,12 @@ M.PLAN_EVERY = 1       -- s between plans
 M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
 M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
-M.DEBUG = true         -- log every checkpoint's outcome as it changes, and show it on screen (M.say)
+M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it on screen (M.say), draw
+                       -- each barrier's arrow direction over it and save the roads round each checkpoint
+                       -- (DUMP_FILE)
+M.FLIP = false         -- turn every barrier round (if the model's arrows turn out the other way)
+M.DUMP_FILE = 'settings/earthTimeTrial/barriers_debug.json'
+M.DUMP_RADIUS = 120    -- m round each checkpoint: the graph saved
 
 -- ---------------------------------------------------------------------------
 -- Pure planning
@@ -312,9 +317,13 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
       local yx, yy = r.x, r.y
       if not right then yx, yy = -r.x, -r.y end
       local yaw = deg(atan2(yx, yy))
+      -- (the way its arrows point: the model's +x, to the right of its +y)
+      local arx, ary = yy, -yx
+      if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
       for k = 1, count do
         local off = (k - (count + 1) / 2) * len
-        out[#out + 1] = { key = string.format('%d:%d', math.floor(a + 0.5), k), x = px + ax * off, y = py + ay * off, z = pz, yaw = yaw }
+        out[#out + 1] = { key = string.format('%d:%d', math.floor(a + 0.5), k), x = px + ax * off, y = py + ay * off, z = pz,
+                          yaw = yaw, arx = arx, ary = ary, first = k == 1 }
       end
     end
   end
@@ -520,6 +529,76 @@ local function sync()
   end
 end
 
+-- A checkpoint's number as its label shows it in a run: 'start', '2/9'
+-- (the first after the start is 1), 'finish'.
+function M.label(i, n, circuit)
+  if i == 1 then return 'start' end
+  if not circuit and i == n then return 'finish' end
+  return string.format('%d/%d', i - 1, circuit and n or n - 1)
+end
+
+M.version = nil   -- the mod's version, for the log (set by the extension)
+
+local dump = {}   -- label -> what was saved for it (DUMP_FILE)
+
+local function r1(v) return math.floor((v or 0) * 10 + 0.5) / 10 end
+
+-- The road graph round a checkpoint, relative to it (the game's frame moves),
+-- for working the planning through away from the game.
+local function dumpCheckpoint(label, c, graph, why)
+  local e = { reason = why, cp = { x = 0, y = 0, z = 0, width = c.cp.width },
+              prev = { x = r1(c.prev.x - c.cp.pos.x), y = r1(c.prev.y - c.cp.pos.y) },
+              next = { x = r1(c.next.x - c.cp.pos.x), y = r1(c.next.y - c.cp.pos.y) }, nodes = {} }
+  if graph and graph.nodes then
+    graph.index = graph.index or M.index(graph.nodes)
+    local short, n = {}, 0
+    local function sid(id)
+      if not short[id] then n = n + 1; short[id] = n end
+      return short[id]
+    end
+    local keep = {}
+    for _, p in ipairs(piecesNear(graph.index, c.cp.pos, M.DUMP_RADIUS)) do
+      if M.segDist(p.a, p.b, c.cp.pos) <= M.DUMP_RADIUS then keep[p.ia] = true; keep[p.ib] = true end
+    end
+    for id in pairs(keep) do
+      local nd = graph.nodes[id]
+      local links = {}
+      for l in pairs(nd.links or {}) do links[#links + 1] = keep[l] and sid(l) or ('out:' .. sid(l)) end
+      e.nodes[#e.nodes + 1] = { id = sid(id), x = r1(nd.pos.x - c.cp.pos.x), y = r1(nd.pos.y - c.cp.pos.y),
+                                z = r1((nd.pos.z or 0) - (c.cp.pos.z or 0)), r = r1(nd.radius), links = links }
+    end
+  end
+  dump[label] = e
+end
+
+local function writeDump()
+  local w = rawget(_G, 'jsonWriteFile')
+  if not w then return end
+  local ok, err = pcall(w, M.DUMP_FILE, { version = M.version, checkpoints = dump }, true)
+  if not ok then warn('saving ' .. M.DUMP_FILE, err) end
+end
+
+-- Over each barrier: a line the way its arrows should point, and over the
+-- first of a row its checkpoint's label (debugging, each frame).
+local function drawDebug()
+  local dd = rawget(_G, 'debugDrawer')
+  if not (M.DEBUG and dd and next(objs)) then return end
+  pcall(function()
+    for _, e in pairs(objs) do
+      local b = e.b
+      if b.arx then
+        local z = b.z + 2
+        dd:drawLine(vec3(b.x, b.y, z), vec3(b.x + b.arx * 2.5, b.y + b.ary * 2.5, z), ColorF(1, 0.9, 0, 1))
+        dd:drawLine(vec3(b.x + b.arx * 2.5, b.y + b.ary * 2.5, z), vec3(b.x + b.arx * 1.8 + b.ary * 0.5, b.y + b.ary * 1.8 - b.arx * 0.5, z), ColorF(1, 0.9, 0, 1))
+        dd:drawLine(vec3(b.x + b.arx * 2.5, b.y + b.ary * 2.5, z), vec3(b.x + b.arx * 1.8 - b.ary * 0.5, b.y + b.ary * 1.8 + b.arx * 0.5, z), ColorF(1, 0.9, 0, 1))
+        if b.first and b.label then
+          dd:drawTextAdvanced(vec3(b.x, b.y, z + 1), String('barriers ' .. b.label), ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
+        end
+      end
+    end
+  end)
+end
+
 -- Each frame. cps: the route's checkpoints in game coordinates (a list of
 -- {pos, width}, false where unknown), or nil for none (barriers go);
 -- circuit; carPos; dt (real s); epoch: the origin's (geo.originEpoch), so a
@@ -527,6 +606,7 @@ end
 function M.update(cps, circuit, carPos, dt, epoch, rebasing)
   if rebasing then return end
   clock = clock + (dt or 0)
+  drawDebug()
   if not cps then
     if active then debug('off (no run or route being made)'); active, status, noneSaid = false, {}, false end
     if next(plans) or next(objs) then
@@ -553,13 +633,13 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
       if not active then
         local nodes = 0
         if graph then for _ in pairs(graph.nodes) do nodes = nodes + 1 end end
-        debug(string.format('on: %d checkpoint(s), %s, range %d m, road graph %s', #cps, circuit and 'circuit' or 'sprint',
-          math.floor(range), graph and (nodes .. ' nodes') or 'not available'), true)
+        debug(string.format('on (mod %s): %d checkpoint(s), %s, range %d m, road graph %s', tostring(M.version), #cps,
+          circuit and 'circuit' or 'sprint', math.floor(range), graph and (nodes .. ' nodes') or 'not available'), true)
         active, status = true, {}
       end
       local had = {}
       for i, list in pairs(plans) do if #list > 0 then had[i] = true end end
-      local fresh, seen = {}, {}
+      local fresh, seen, dumped = {}, {}, false
       local cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
       for _, c in ipairs(cands) do
         local ok, list, why = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
@@ -573,19 +653,25 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
           list = old
           why = why .. ' (keeping its ' .. #list .. ')'
         end
+        local label = M.label(c.i, #cps, circuit)
         if list then
+          for _, b in ipairs(list) do b.label = label end
           fresh[c.i] = list
           if list ~= old or not planPos[c.i] then planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y } end
         end
         seen[c.i] = true
         if status[c.i] ~= why then
           status[c.i] = why
-          debug(string.format('checkpoint %d (%.0f m away): %s', c.i,
+          debug(string.format('checkpoint %s (%.0f m away): %s', label,
             carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
+          if M.DEBUG then
+            local okD, errD = pcall(dumpCheckpoint, label, c, graph, why)
+            if okD then dumped = true else warn('saving the roads', errD) end
+          end
         end
       end
       for i in pairs(status) do
-        if not seen[i] then status[i] = nil; debug(string.format('checkpoint %d: out of range', i)) end
+        if not seen[i] then status[i] = nil; debug(string.format('checkpoint %s: out of range', M.label(i, #cps, circuit))) end
       end
       if #cands == 0 and not noneSaid then
         noneSaid = true
@@ -601,6 +687,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
       elseif #cands > 0 then noneSaid = false end
       plans = fresh
       for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
+      if dumped then writeDump() end
       sync()
     end
   end

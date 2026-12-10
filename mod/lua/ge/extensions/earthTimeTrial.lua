@@ -2445,6 +2445,7 @@ function M.onExtensionLoaded()
   checkAvailable()
   -- (experimental) barriers: say what they're doing on screen while debugging
   barriers.say = function(text) geo.notify(text, 6) end
+  barriers.version = version.mod
   logm('I', 'Barriers (experimental) built in, debug ' .. (barriers.DEBUG and 'on' or 'off'))
 end
 
