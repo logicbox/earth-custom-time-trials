@@ -6,6 +6,8 @@
 -- get a row of barriers across the mouth, facing the junction, its arrows
 -- pointing the way the route turns. Roads off to the other side (more than
 -- FAR_SIDE degrees from straight on) are left open: nobody runs on into them.
+-- With no road straight on (the head of a T), a row stands straight ahead,
+-- past the far side of the road turned onto.
 --
 -- The junction is found by shape, not by how the graph's nodes are linked
 -- (BeamNG.Earth's streets don't always share a node where they meet): its
@@ -39,6 +41,7 @@ local M = {}
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
+M.STRAIGHT_ON = 30     -- degrees: a road this near straight on is one; with none, a row goes at the head of the T
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -299,7 +302,41 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   local s = math.max(M.MOUTH_MIN, widest + M.MOUTH_GAP)
   local out, blocked = {}, 0
   local len = length or M.LENGTH
-  for ri, r in ipairs(found) do
+  -- A row of barriers across direction (dx, dy) at dist m from the centre,
+  -- as wide as pts (crossings of the road it stands across) spread; shift:
+  -- m more sideways (to the right of (dx, dy)).
+  local function row(name, dx, dy, dist, pts, shift)
+    local ax, ay = dy, -dx   -- across the row's road
+    local lo, hi, sz = math.huge, -math.huge, 0
+    for _, q in ipairs(pts) do
+      local o = (q.x - c.x) * ax + (q.y - c.y) * ay
+      lo, hi = math.min(lo, o - q.radius), math.max(hi, o + q.radius)
+      sz = sz + q.z
+    end
+    local mid = (lo + hi) / 2 + (shift or 0)
+    local width = hi - lo
+    local px, py = c.x + dx * dist + ax * mid, c.y + dy * dist + ay * mid
+    local pz = sz / #pts
+    local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
+    -- facing back at the junction, its arrows pointing the way the route
+    -- turns, as seen from the junction (chevrons on a bend): from the -y
+    -- side they point to +x, so +y goes along (dx, dy) for a right turn,
+    -- else against it. (Not towards the road left on: for a road square to
+    -- that one, which side it's on is a toss-up.)
+    local yx, yy = dx, dy
+    if turn < 0 then yx, yy = -dx, -dy end
+    local yaw = deg(atan2(yx, yy))
+    -- (the way its arrows point: the model's +x, to the right of its +y)
+    local arx, ary = yy, -yx
+    if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
+    for k = 1, count do
+      local off = (k - (count + 1) / 2) * len
+      out[#out + 1] = { key = string.format('%s:%d', name, k), x = px + ax * off, y = py + ay * off, z = pz,
+                        yaw = yaw, arx = arx, ary = ary, first = k == 1 }
+    end
+  end
+  local straight = false
+  for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
     -- straight on, or between it and the road left on (not the side road
     -- across from the turn)
@@ -307,40 +344,31 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
       and ((turn > 0 and a < turn and a >= -M.FAR_SIDE) or (turn < 0 and a > turn and a <= M.FAR_SIDE))
     if outside then
       blocked = blocked + 1
-      -- across the road at s m from the centre; as wide as its pieces spread
-      local ax, ay = r.y, -r.x   -- across the road
-      local lo, hi, sz = math.huge, -math.huge, 0
-      for _, q in ipairs(r.pts) do
-        local o = (q.x - c.x) * ax + (q.y - c.y) * ay
-        lo, hi = math.min(lo, o - q.radius), math.max(hi, o + q.radius)
-        sz = sz + q.z
-      end
-      local mid = (lo + hi) / 2
-      local width = hi - lo
-      local px, py = c.x + r.x * s + ax * mid, c.y + r.y * s + ay * mid
-      local pz = sz / #r.pts
-      local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
-      -- facing back at the junction, its arrows pointing the way the route
-      -- turns, as seen from the junction (chevrons on a bend): from the -y
-      -- side they point to +x, so +y goes along the road for a right turn,
-      -- else against it. (Not towards the road left on: for a road square
-      -- to that one, which side it's on is a toss-up.)
-      local right = turn > 0
-      local yx, yy = r.x, r.y
-      if not right then yx, yy = -r.x, -r.y end
-      local yaw = deg(atan2(yx, yy))
-      -- (the way its arrows point: the model's +x, to the right of its +y)
-      local arx, ary = yy, -yx
-      if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
-      for k = 1, count do
-        local off = (k - (count + 1) / 2) * len
-        out[#out + 1] = { key = string.format('%d:%d', math.floor(a + 0.5), k), x = px + ax * off, y = py + ay * off, z = pz,
-                          yaw = yaw, arx = arx, ary = ary, first = k == 1 }
-      end
+      if math.abs(a) <= M.STRAIGHT_ON then straight = true end
+      row(tostring(math.floor(a + 0.5)), r.x, r.y, s, r.pts)
     end
   end
-  return out, string.format('turn %d deg (%s), %d road(s) blocked, %d barrier(s), %d roads, %s', math.floor(turn + 0.5),
-    turn > 0 and 'right' or 'left', blocked, #out, #found, where)
+  -- no road straight on (the head of a T): a row along the far side of the
+  -- road turned onto, past its edge, where the road arrived on would carry
+  -- on across it (a T met at a slant: the row follows the road, not the
+  -- approach)
+  local head = ''
+  if not straight then
+    local nx, ny = leave.y, -leave.x   -- square to the road turned onto, ahead
+    if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
+    local fn = math.max(0.5, nx * fx + ny * fy)
+    local fa = fx * ny - fy * nx        -- (f . the row's own across: (ny, -nx))
+    -- the road arrived on, carried on along f onto the line through the centre
+    local pts = {}
+    for _, q in ipairs(arrive.pts) do
+      local t = -((q.x - c.x) * nx + (q.y - c.y) * ny) / fn
+      pts[#pts + 1] = { x = q.x + fx * t, y = q.y + fy * t, z = q.z, radius = q.radius / fn }
+    end
+    row('T', nx, ny, s, pts, s * fa / fn)
+    head = ', a row at the head of the T'
+  end
+  return out, string.format('turn %d deg (%s), %d road(s) blocked%s, %d barrier(s), %d roads, %s', math.floor(turn + 0.5),
+    turn > 0 and 'right' or 'left', blocked, head, #out, #found, where)
 end
 
 -- The checkpoints to plan for: cps (a list of {pos, width}, or false where a

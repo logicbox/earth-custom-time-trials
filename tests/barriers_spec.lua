@@ -113,6 +113,35 @@ describe('barriers.planCheckpoint', function()
     end
   end)
 
+  it('stands a row at the head of a T, past the far side of the road turned onto', function()
+    -- arriving from the south up the stem of a T, turning left onto an
+    -- east-west road; nothing straight on
+    local g = graph({ J = { 0, 0 }, S = { 0, -100 }, E = { 100, 0 }, W = { -100, 0 } },
+      { { 'J', 'S' }, { 'J', 'E' }, { 'J', 'W' } })
+    local list, why = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(-300, 0), g, 3)
+    local head = byRoad(list)['T']
+    assert.is_not_nil(head, why)
+    assert.truthy(why:find('head of the T', 1, true), why)
+    -- 8 m wide road arrived on, 3 m barriers: three across it, straight ahead
+    assert.equal(3, #head)
+    local xs = {}
+    for _, b in ipairs(head) do
+      assert.near(math.max(barriers.MOUTH_MIN, 4 + barriers.MOUTH_GAP), b.y, 1e-6, 'past the far side')
+      xs[#xs + 1] = b.x
+      -- a left turn: arrows to the left of someone at the junction looking north
+      assert.near(-1, b.arx, 1e-6); assert.near(0, b.ary, 1e-6)
+    end
+    table.sort(xs)
+    assert.near(-3, xs[1], 1e-6); assert.near(3, xs[3], 1e-6)
+    -- the road east, across from the turn, stays open
+    assert.is_nil(byRoad(list)['90'])
+  end)
+
+  it('stands no row at the head when a road goes on straight', function()
+    local list = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3)
+    assert.is_nil(byRoad(list)['T'])
+  end)
+
   it('blocks nothing on a turn gentler than TURN_MIN', function()
     -- a fork: one road straight on, one off TURN_MIN - 10 degrees to the right
     local a = math.rad(barriers.TURN_MIN - 10)
