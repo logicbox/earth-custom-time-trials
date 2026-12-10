@@ -22,6 +22,7 @@ is added, renamed or removed.
 - [BeamNG.drive](#beamngdrive)
   - [Ground height](#ground-height)
   - [The road graph (map)](#the-road-graph-map)
+  - [The route map](#the-route-map)
   - [Vehicles](#vehicles)
   - [The camera](#the-camera)
   - [Props](#props)
@@ -177,6 +178,40 @@ us, beyond the table in DESIGN.md section 3.1:
   the kerb, the ground was up to 0.8 m higher or 0.6 m lower.
 - **[game]** Bucketing the whole graph into a 50 m grid for searching took
   2 to 10 ms for about 1,100 nodes.
+- **[game]** A junction's node needn't be at a bend's apex: on a hairpin in
+  the Hollywood Hills it sat on one side of the apex, and the roads reached
+  it in several short pieces, the nearest piece where they crossed 18 m out
+  still about 14 m from it. Follow a road inwards piece by piece to see
+  whether it leads to the junction.
+- **[game]** A side road's first piece can start on the main road's centre
+  line and leave it at a shallow angle (about 55° at Bushey, near London).
+  It only clears the main road several metres further out than a road
+  meeting it square, so a point a fixed distance from the junction along it
+  can still be in the main road.
+- **[game]** A road can run alongside a bend, on its outside, and only join
+  the road further on at a shallow angle. Near the bend it isn't a junction,
+  though it crosses the circle round it.
+- **[game]** The game can drop a node from the graph while a search grid
+  made earlier still lists it: look a node up again before using it.
+
+### The route map
+
+What the mod's own route map (`trace.lua`: the line a route's first clean
+run drove) is like, for finding a route's turns.
+
+- **[game]** Simplified to 4 m, the line keeps the corners of the roads. A
+  corner driven round shows as two or three bends 10 to 20 m apart, and a
+  long bend on a winding road as bends 30 to 40 m apart. Added up, they
+  give the turn: 61° at a corner where single bends measured 37° and 46°.
+- **[game]** A circuit's map starts and ends at the start line, so a turn
+  there is cut in two between its last stretch and its first. Read it as a
+  loop to see it.
+- **[game]** The line is the car's, not the road's centre: it cuts corners,
+  and where its straight stretches before and after a rounded bend meet can
+  be well off the road. The point of the line nearest that is on the road.
+- **[game]** In game coordinates the line matched the road graph to within a
+  few metres. Converted with one fixed scale from a point 15 km away, it was
+  off by about 10 m; convert near where it's used.
 
 ### Vehicles
 
