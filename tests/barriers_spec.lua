@@ -33,7 +33,8 @@ end
 local function p(x, y) return { x = x, y = y, z = 0 } end
 local function cp(x, y, w) return { pos = p(x, y), width = w or 8 } end
 
--- the planned barriers by the road they block (the key's first part)
+-- the planned barriers by the road they block (the key's first part: its
+-- angle from straight on, positive right)
 local function byRoad(list)
   local t = {}
   for _, b in ipairs(list) do
@@ -51,19 +52,19 @@ describe('barriers.planCheckpoint', function()
     -- arriving from the south going north, turning right (east)
     local list = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3)
     local roads = byRoad(list)
-    assert.is_not_nil(roads.N1, 'straight on')
-    assert.is_not_nil(roads.W1, 'the outside (left)')
-    assert.is_nil(roads.E1, 'the road taken')
-    assert.is_nil(roads.S1, 'the road arrived on')
+    assert.is_not_nil(roads['0'], 'straight on')
+    assert.is_not_nil(roads['-90'], 'the outside (left)')
+    assert.is_nil(roads['90'], 'the road taken')
+    assert.is_nil(roads['180'], 'the road arrived on')
   end)
 
   it('stands the row across the road, just past the junction road\'s edge', function()
     local list = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3)
-    local north = byRoad(list).N1
+    local north = byRoad(list)['0']
     -- 8 m wide road, 3 m barriers: three across, centred on the road
     assert.equal(3, #north)
     for _, b in ipairs(north) do
-      assert.near(4 + barriers.MOUTH_GAP, b.y, 1e-6, 'at the mouth')
+      assert.near(math.max(barriers.MOUTH_MIN, 4 + barriers.MOUTH_GAP), b.y, 1e-6, 'at the mouth')
     end
     local xs = { north[1].x, north[2].x, north[3].x }
     table.sort(xs)
@@ -74,12 +75,12 @@ describe('barriers.planCheckpoint', function()
     -- right turn: straight on (north), the right is +x: the model's +y along
     -- the road (north, yaw 0) puts the viewer on its -y side, arrows to +x
     local right = byRoad(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3))
-    assert.near(0, right.N1[1].yaw, 1e-6)
+    assert.near(0, right['0'][1].yaw, 1e-6)
     -- left turn: turned round (yaw 180), arrows to -x
     local left = byRoad(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(-300, 0), crossroads(), 3))
-    assert.near(180, math.abs(left.N1[1].yaw), 1e-6)
-    assert.is_not_nil(left.E1, 'the outside of a left turn is the right')
-    assert.is_nil(left.W1)
+    assert.near(180, math.abs(left['0'][1].yaw), 1e-6)
+    assert.is_not_nil(left['90'], 'the outside of a left turn is the right')
+    assert.is_nil(left['-90'])
   end)
 
   it('blocks nothing on a turn gentler than TURN_MIN', function()
@@ -96,20 +97,45 @@ describe('barriers.planCheckpoint', function()
     local g = graph({ J = { 0, 0 }, W = { -100, 0 }, E = { 100, 0 }, S = { 0, -100 } },
       { { 'J', 'W' }, { 'J', 'E' }, { 'J', 'S' } })
     local roads = byRoad(barriers.planCheckpoint(cp(0, 0), p(-300, 0), p(0, -300), g, 3))
-    assert.is_not_nil(roads.E, 'straight on')
+    assert.is_not_nil(roads['0'], 'straight on')
     assert.equal(1, count(roads))
   end)
 
   it('finds a junction near the checkpoint, not one far off', function()
     local near = barriers.planCheckpoint(cp(0, 10), p(0, -300), p(300, 0), crossroads(), 3)
     assert.truthy(#near > 0, 'the junction 10 m off')
-    local far = barriers.planCheckpoint(cp(0, 4 + barriers.JUNCTION_REACH + 20), p(0, -300), p(300, 300), crossroads(), 3)
+    -- along the north road, past the reach of the junction: only two roads leave
+    local far = barriers.planCheckpoint(cp(0, barriers.CENTRE_REACH + barriers.ARM_RADIUS + 5), p(0, -300), p(300, 300), crossroads(), 3)
     assert.equal(0, #far)
+  end)
+
+  it('finds a junction whose streets share no node', function()
+    -- a north-south street and an east-west one crossing, each one long piece
+    local g = graph({ N = { 0, 100 }, S = { 0, -100 }, E = { 100, 0 }, W = { -100, 0 } },
+      { { 'N', 'S' }, { 'E', 'W' } })
+    local list, why = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3)
+    local roads = byRoad(list)
+    assert.is_not_nil(roads['0'], why)
+    assert.is_not_nil(roads['-90'], why)
+    assert.truthy(why:find('round the checkpoint', 1, true), why)
+  end)
+
+  it('takes a divided road\'s two sides as one road, and leaves a street alongside out', function()
+    -- arriving from the south; straight on, a divided road (sides 3 m either
+    -- side of x = 0); a right turn east; and a street 30 m to the west, alongside
+    local g = graph({ J = { 0, 0 }, S = { 0, -100 }, E = { 100, 0 },
+      NL = { -3, 100 }, NR = { 3, 100 }, P1 = { -30, -100 }, P2 = { -30, 100 } },
+      { { 'J', 'S' }, { 'J', 'E' }, { 'J', 'NL' }, { 'J', 'NR' }, { 'P1', 'P2' } }, 2)
+    local list, why = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3)
+    local roads = byRoad(list)
+    assert.equal(1, count(roads), why)
+    assert.is_not_nil(roads['0'], 'the divided road, once')
+    assert.truthy(why:find('3 roads', 1, true), why)
   end)
 
   it('says why, for the log', function()
     local _, why = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3)
-    assert.truthy(why:find('turn 90 deg (right), 2 road(s) blocked, 6 barrier(s)', 1, true), why)
+    assert.truthy(why:find('turn 90 deg (right), 2 road(s) blocked, 6 barrier(s), 4 roads, junction node 0 m off', 1, true), why)
     local _, gentle = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(20, 300), crossroads(), 3)
     assert.truthy(gentle:find('under ' .. barriers.TURN_MIN, 1, true), gentle)
     local _, none = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), nil, 3)
@@ -118,8 +144,8 @@ describe('barriers.planCheckpoint', function()
 
   it('says it doesn\'t know without a road graph', function()
     assert.is_nil(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), nil, 3))
-    local g = crossroads()
-    g.closest = function() return nil end
+    -- roads, but none near it (not streamed in there yet)
+    local g = graph({ A = { 5000, 5000 }, B = { 5100, 5000 } }, { { 'A', 'B' } })
     assert.is_nil(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3))
   end)
 end)
@@ -182,6 +208,7 @@ describe('barriers.update', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     local shifted = {}
     for id, n in pairs(g.nodes) do n.pos = { x = n.pos.x + 10, y = n.pos.y, z = 0 } end
+    g.index = nil   -- (the game's graph is searched afresh in the new frame)
     for i, c in ipairs(route) do shifted[i] = cp(c.pos.x + 10, c.pos.y) end
     barriers.update(shifted, false, p(10, -100), 0.01, 2)
     assert.equal(6, moved)

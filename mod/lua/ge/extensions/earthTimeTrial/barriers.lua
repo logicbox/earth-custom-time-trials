@@ -6,6 +6,12 @@
 -- the bend (straight on included) gets a row of barriers across its mouth,
 -- facing the junction, its arrows pointing the way the route goes.
 --
+-- The junction is found by shape, not by how the graph's nodes are linked
+-- (BeamNG.Earth's streets don't always share a node where they meet): its
+-- centre is a node with three or more links near the checkpoint if there is
+-- one, else the checkpoint; the roads leaving it are where the graph's pieces
+-- that come near the centre cross a circle round it, grouped by direction.
+--
 -- The barrier is the game's own /art/shapes/race/s_concrete_arrow_barrier.dae
 -- (RESEARCH.md, Props): unturned its faces look along y, and from the -y side
 -- its arrows point to +x; turned 180 degrees they point the other way.
@@ -31,11 +37,14 @@ local M = {}
 
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
-M.JUNCTION_REACH = 20  -- m past the checkpoint's edge: how far its junction may be
-M.SEARCH_DEPTH = 8     -- graph links walked from the nearest road looking for it
-M.DIR_SAMPLE = 12      -- m along a road where its direction is taken
-M.MOUTH_GAP = 1.5      -- m past the junction road's edge: where the row stands
-M.MIN_BRANCH = 4       -- m: a stub of road shorter than this isn't blocked
+M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
+M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
+M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
+M.ARM_JOIN = 25        -- degrees: road pieces leaving this close together are one road (a divided road's sides)
+M.SCAN = 60            -- m round the centre: the road pieces looked at
+M.MOUTH_GAP = 1.5      -- m past the widest road's edge at the junction: where a row stands
+M.MOUTH_MIN = 6        -- m from the centre at least
+M.GRID = 50            -- m: the road graph's search grid
 M.LENGTH = 3           -- m, one barrier's length, until the model's own is measured
 M.MAX_PER_ROAD = 6     -- barriers in one row at most
 M.RANGE = 900          -- m from the car to a checkpoint (BeamNG.Earth drops road tiles past ~960 m)
@@ -59,81 +68,172 @@ end
 
 local function dist2d(a, b) return sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end
 
-local function linkIds(node)
-  local ids = {}
-  for id in pairs(node.links or {}) do ids[#ids + 1] = id end
-  table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
-  return ids
-end
-
 -- Degrees from forward (fx, fy) to (x, y), -180..180, positive to the right.
 function M.signedAngle(fx, fy, x, y)
   return deg(atan2(x * fy - y * fx, x * fx + y * fy))
 end
 
--- Walk dist m along the road from node `from` through its neighbour `to`,
--- carrying on through nodes with two links (a road's bends) and stopping at a
--- junction or dead end. Returns the point {x, y, z}, the unit direction of
--- the road there {x, y}, and how far it got (less than dist at an end).
-function M.walk(nodes, from, to, dist)
-  local prev, cur = from, to
-  local done = 0
-  local seen = { [from] = true }
-  while true do
-    local a, b = nodes[prev], nodes[cur]
-    if not (a and b) then return nil end
-    local seg = dist2d(a.pos, b.pos)
-    local dx, dy = unit(b.pos.x - a.pos.x, b.pos.y - a.pos.y)
-    if done + seg >= dist and dx then
-      local t = (dist - done) / seg
-      return { x = a.pos.x + t * (b.pos.x - a.pos.x), y = a.pos.y + t * (b.pos.y - a.pos.y),
-               z = (a.pos.z or 0) + t * ((b.pos.z or 0) - (a.pos.z or 0)) }, { x = dx, y = dy }, dist
-    end
-    done = done + seg
-    seen[cur] = true
-    local ids = linkIds(b)
-    local nxt = nil
-    if #ids == 2 then
-      nxt = ids[1] == prev and ids[2] or ids[1]
-      if seen[nxt] then nxt = nil end
-    end
-    if not nxt then
-      if not dx then return nil end
-      return { x = b.pos.x, y = b.pos.y, z = b.pos.z or 0 }, { x = dx, y = dy }, done
-    end
-    prev, cur = cur, nxt
-  end
-end
+-- The road graph's pieces, bucketed in GRID m squares for searching near a
+-- point: { cells = { 'cx:cy' = { {a, b, ra, rb, ia, ib}, ... } } }. Each
+-- piece is once, in every cell its ends are in.
+local function cellKey(cx, cy) return cx * 1048576 + cy end
 
--- The junction (a node with three or more links) nearest the checkpoint at
--- pos, within reach m of it, searched from the nearest road's nodes (start:
--- a list of ids). Returns its id or nil.
-function M.findJunction(nodes, start, pos, reach)
-  local best, bestD = nil, nil
-  local depth, frontier, seen = 0, {}, {}
-  for _, id in ipairs(start) do
-    if nodes[id] and not seen[id] then seen[id] = true; frontier[#frontier + 1] = id end
-  end
-  while #frontier > 0 and depth <= M.SEARCH_DEPTH do
-    local nextF = {}
-    for _, id in ipairs(frontier) do
-      local n = nodes[id]
-      local d = dist2d(n.pos, pos)
-      if #linkIds(n) >= 3 and d <= reach and (not bestD or d < bestD) then best, bestD = id, d end
-      if d <= reach + 50 then
-        for _, l in ipairs(linkIds(n)) do
-          if nodes[l] and not seen[l] then seen[l] = true; nextF[#nextF + 1] = l end
+function M.index(nodes)
+  local cells, done = {}, {}
+  local g = M.GRID
+  local floor = math.floor
+  for id, n in pairs(nodes) do
+    local p = n.pos
+    local ka = cellKey(floor(p.x / g), floor(p.y / g))
+    for l in pairs(n.links or {}) do
+      local m = nodes[l]
+      if m and not done[l] then   -- (each piece once: from whichever end comes first)
+        local e = { a = p, b = m.pos, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l }
+        local c = cells[ka]
+        if not c then c = {}; cells[ka] = c end
+        c[#c + 1] = e
+        local kb = cellKey(floor(m.pos.x / g), floor(m.pos.y / g))
+        if kb ~= ka then
+          c = cells[kb]
+          if not c then c = {}; cells[kb] = c end
+          c[#c + 1] = e
         end
       end
     end
-    frontier, depth = nextF, depth + 1
+    done[id] = true
   end
-  return best
+  return { cells = cells }
+end
+
+-- The pieces with an end within r of pos (and long pieces passing by: the
+-- cells round it are searched one wider).
+local function piecesNear(index, pos, r)
+  local g = M.GRID
+  local x0, x1 = math.floor((pos.x - r) / g) - 1, math.floor((pos.x + r) / g) + 1
+  local y0, y1 = math.floor((pos.y - r) / g) - 1, math.floor((pos.y + r) / g) + 1
+  local out, seen = {}, {}
+  for cx = x0, x1 do
+    for cy = y0, y1 do
+      for _, e in ipairs(index.cells[cellKey(cx, cy)] or {}) do
+        if not seen[e] then seen[e] = true; out[#out + 1] = e end
+      end
+    end
+  end
+  return out
+end
+
+-- Distance in the plane from point c to segment a-b.
+function M.segDist(a, b, c)
+  local ex, ey = b.x - a.x, b.y - a.y
+  local l2 = ex * ex + ey * ey
+  local t = l2 > 1e-9 and math.max(0, math.min(1, ((c.x - a.x) * ex + (c.y - a.y) * ey) / l2)) or 0
+  return sqrt((a.x + t * ex - c.x) ^ 2 + (a.y + t * ey - c.y) ^ 2)
+end
+
+-- Where segment a-b crosses the circle of radius r round c: a list of
+-- { x, y, z, t } (t along the segment, 0..1).
+function M.crossings(a, b, c, r)
+  local dx, dy = b.x - a.x, b.y - a.y
+  local fx, fy = a.x - c.x, a.y - c.y
+  local A = dx * dx + dy * dy
+  if A < 1e-9 then return {} end
+  local B = 2 * (fx * dx + fy * dy)
+  local C = fx * fx + fy * fy - r * r
+  local disc = B * B - 4 * A * C
+  if disc < 0 then return {} end
+  local out = {}
+  local sq = sqrt(disc)
+  for _, t in ipairs({ (-B - sq) / (2 * A), (-B + sq) / (2 * A) }) do
+    if t >= 0 and t <= 1 then
+      out[#out + 1] = { x = a.x + t * dx, y = a.y + t * dy, z = (a.z or 0) + t * ((b.z or 0) - (a.z or 0)), t = t }
+    end
+  end
+  return out
+end
+
+-- The roads leaving a junction at centre c: where the pieces that come
+-- within ARM_NEAR of it (themselves, or a piece joined to one of their
+-- ends) cross the circle of radius r, grouped by direction (ARM_JOIN).
+-- Returns a list of arms { x, y (unit direction), pts = { crossings },
+-- radius (the widest piece's half width) }, most anticlockwise last.
+local function arms(nodes, pieces, c, r)
+  local near = {}
+  for _, e in ipairs(pieces) do near[e] = M.segDist(e.a, e.b, c) end
+  local function approach(e)
+    local best = near[e]
+    for _, id in ipairs({ e.ia, e.ib }) do
+      local n = nodes[id]
+      for l in pairs((n and n.links) or {}) do
+        local m = nodes[l]
+        if m then best = math.min(best, M.segDist(n.pos, m.pos, c)) end
+      end
+    end
+    return best
+  end
+  local pts = {}
+  for _, e in ipairs(pieces) do
+    local xs = M.crossings(e.a, e.b, c, r)
+    if #xs > 0 and approach(e) <= M.ARM_NEAR then
+      for _, q in ipairs(xs) do
+        q.radius = math.max(e.ra, e.rb)
+        q.ang = deg(atan2(q.y - c.y, q.x - c.x))
+        pts[#pts + 1] = q
+      end
+    end
+  end
+  table.sort(pts, function(p1, p2) return p1.ang < p2.ang end)
+  local groups = {}
+  for _, q in ipairs(pts) do
+    local g = groups[#groups]
+    if g and q.ang - g.last <= M.ARM_JOIN then
+      g.pts[#g.pts + 1] = q; g.last = q.ang
+    else
+      groups[#groups + 1] = { pts = { q }, last = q.ang }
+    end
+  end
+  -- (the circle wraps round: the last group may join the first)
+  if #groups > 1 and groups[1].pts[1].ang + 360 - groups[#groups].last <= M.ARM_JOIN then
+    for _, q in ipairs(groups[1].pts) do table.insert(groups[#groups].pts, q) end
+    table.remove(groups, 1)
+  end
+  local out = {}
+  for _, g in ipairs(groups) do
+    local sx, sy, rad = 0, 0, 0
+    for _, q in ipairs(g.pts) do
+      local ux, uy = unit(q.x - c.x, q.y - c.y)
+      sx, sy = sx + ux, sy + uy
+      rad = math.max(rad, q.radius)
+    end
+    local ux, uy = unit(sx, sy)
+    if ux then out[#out + 1] = { x = ux, y = uy, pts = g.pts, radius = rad } end
+  end
+  return out
+end
+
+-- The junction's centre: a graph node with three or more links within
+-- CENTRE_REACH of the checkpoint (the nearest), else the checkpoint itself.
+local function centreOf(nodes, pieces, pos)
+  local best, bd = nil, nil
+  for _, e in ipairs(pieces) do
+    for _, id in ipairs({ e.ia, e.ib }) do
+      local n = nodes[id]
+      if n then
+        local d = dist2d(n.pos, pos)
+        if d <= M.CENTRE_REACH and (not bd or d < bd) then
+          local k = 0
+          for _ in pairs(n.links or {}) do k = k + 1 end
+          if k >= 3 then best, bd = n, d end
+        end
+      end
+    end
+  end
+  if best then return { x = best.pos.x, y = best.pos.y, z = best.pos.z or pos.z or 0 }, 'node', bd end
+  return { x = pos.x, y = pos.y, z = pos.z or 0 }, 'checkpoint', 0
 end
 
 -- The barriers for one checkpoint: cp = {pos, width}, prevPos / nextPos the
--- checkpoints before and after it. graph = { nodes, closest = function(pos)
--- -> list of node ids near it, or nil }. length: one barrier's length (m).
+-- checkpoints before and after it. graph = { nodes, index (M.index; made if
+-- missing) }. length: one barrier's length (m).
 -- Returns a list of { key, x, y, z, yaw } (yaw: degrees clockwise from the
 -- game's +y that the model's +y is turned to), {} when there's nothing to
 -- block, or nil when the roads there aren't known (no road graph near it).
@@ -141,39 +241,27 @@ end
 function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   local nodes = graph and graph.nodes
   if not nodes then return nil, 'no road graph' end
-  local start = graph.closest and graph.closest(cp.pos)
-  if not start or #start == 0 then return nil, 'no road near it in the graph' end
-  local reach = (cp.width or 0) / 2 + M.JUNCTION_REACH
-  local j = M.findJunction(nodes, start, cp.pos, reach)
-  if not j then
-    local near = nodes[start[1]]
-    return {}, string.format('no junction within %d m (nearest road %s)', math.floor(reach + 0.5),
-      near and string.format('%.0f m off', dist2d(near.pos, cp.pos)) or 'unknown')
+  graph.index = graph.index or M.index(nodes)
+  local pieces = piecesNear(graph.index, cp.pos, M.SCAN)
+  if #pieces == 0 then return nil, 'no road near it in the graph' end
+  local c, how, cd = centreOf(nodes, pieces, cp.pos)
+  local found = arms(nodes, pieces, c, M.ARM_RADIUS)
+  local where = how == 'node' and string.format('junction node %.0f m off', cd) or 'no junction node: round the checkpoint'
+  if #found < 3 then
+    return {}, string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, where)
   end
-  local jn = nodes[j]
-  local jd = dist2d(jn.pos, cp.pos)
 
-  -- each road out of the junction: its direction a little way along it
   local inx, iny = unit(cp.pos.x - prevPos.x, cp.pos.y - prevPos.y)
   local outx, outy = unit(nextPos.x - cp.pos.x, nextPos.y - cp.pos.y)
   if not (inx and outx) then return {}, 'checkpoints on top of each other' end
-  local roads = {}
-  for _, id in ipairs(linkIds(jn)) do
-    local p, _, got = M.walk(nodes, j, id, M.DIR_SAMPLE)
-    local dx, dy
-    if p then dx, dy = unit(p.x - jn.pos.x, p.y - jn.pos.y) end
-    if dx then roads[#roads + 1] = { id = id, x = dx, y = dy, len = got } end
-  end
-  if #roads < 3 then return {}, string.format('junction %.0f m off has only %d usable roads', jd, #roads) end
-
   -- the road arrived on points back the way the route came; the one left on
   -- points the way it goes
   local arrive, leave, bestA, bestL = nil, nil, -2, -2
-  for _, r in ipairs(roads) do
+  for _, r in ipairs(found) do
     local a = -(r.x * inx + r.y * iny)
     if a > bestA then arrive, bestA = r, a end
   end
-  for _, r in ipairs(roads) do
+  for _, r in ipairs(found) do
     local l = r.x * outx + r.y * outy
     if r ~= arrive and l > bestL then leave, bestL = r, l end
   end
@@ -181,41 +269,48 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   local fx, fy = -arrive.x, -arrive.y
   local turn = M.signedAngle(fx, fy, leave.x, leave.y)
   if math.abs(turn) < M.TURN_MIN then
-    return {}, string.format('turn %d deg, under %d (junction %.0f m off, %d roads)', math.floor(turn + 0.5), M.TURN_MIN, jd, #roads)
+    return {}, string.format('turn %d deg, under %d (%d roads, %s)', math.floor(turn + 0.5), M.TURN_MIN, #found, where)
   end
 
-  local out = {}
-  local blocked = 0
+  local widest = 0
+  for _, r in ipairs(found) do widest = math.max(widest, r.radius) end
+  local s = math.max(M.MOUTH_MIN, widest + M.MOUTH_GAP)
+  local out, blocked = {}, 0
   local len = length or M.LENGTH
-  for _, r in ipairs(roads) do
+  for ri, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
     -- the outside of the bend: on the far side of the road left on
     local outside = r ~= arrive and r ~= leave and ((turn > 0 and a < turn) or (turn < 0 and a > turn))
-    local s = (jn.radius or 0) + M.MOUTH_GAP
-    if outside and r.len >= M.MIN_BRANCH then
-      local p, d = M.walk(nodes, j, r.id, s)
-      local nb = nodes[r.id]
-      if p then
-        local width = 2 * ((nb and nb.radius) or jn.radius or 3)
-        local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
-        -- facing back at the junction, its arrows pointing towards the road
-        -- left on: from the -y side they point to +x, so +y goes along the
-        -- road when that's to its right, else against it
-        local right = leave.x * r.y - leave.y * r.x > 0   -- (leave . (r.y, -r.x))
-        local yx, yy = d.x, d.y
-        if not right then yx, yy = -d.x, -d.y end
-        local yaw = deg(atan2(yx, yy))
-        local ax, ay = d.y, -d.x   -- across the road
-        blocked = blocked + 1
-        for k = 1, count do
-          local off = (k - (count + 1) / 2) * len
-          out[#out + 1] = { key = tostring(r.id) .. ':' .. k, x = p.x + ax * off, y = p.y + ay * off, z = p.z, yaw = yaw }
-        end
+    if outside then
+      blocked = blocked + 1
+      -- across the road at s m from the centre; as wide as its pieces spread
+      local ax, ay = r.y, -r.x   -- across the road
+      local lo, hi, sz = math.huge, -math.huge, 0
+      for _, q in ipairs(r.pts) do
+        local o = (q.x - c.x) * ax + (q.y - c.y) * ay
+        lo, hi = math.min(lo, o - q.radius), math.max(hi, o + q.radius)
+        sz = sz + q.z
+      end
+      local mid = (lo + hi) / 2
+      local width = hi - lo
+      local px, py = c.x + r.x * s + ax * mid, c.y + r.y * s + ay * mid
+      local pz = sz / #r.pts
+      local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
+      -- facing back at the junction, its arrows pointing towards the road
+      -- left on: from the -y side they point to +x, so +y goes along the
+      -- road when that's to its right, else against it
+      local right = leave.x * r.y - leave.y * r.x > 0   -- (leave . (r.y, -r.x))
+      local yx, yy = r.x, r.y
+      if not right then yx, yy = -r.x, -r.y end
+      local yaw = deg(atan2(yx, yy))
+      for k = 1, count do
+        local off = (k - (count + 1) / 2) * len
+        out[#out + 1] = { key = string.format('%d:%d', math.floor(a + 0.5), k), x = px + ax * off, y = py + ay * off, z = pz, yaw = yaw }
       end
     end
   end
-  return out, string.format('turn %d deg (%s), %d road(s) blocked, %d barrier(s)', math.floor(turn + 0.5),
-    turn > 0 and 'right' or 'left', blocked, #out)
+  return out, string.format('turn %d deg (%s), %d road(s) blocked, %d barrier(s), %d roads, %s', math.floor(turn + 0.5),
+    turn > 0 and 'right' or 'left', blocked, #out, #found, where)
 end
 
 -- The checkpoints to plan for: cps (a list of {pos, width}, or false where a
@@ -254,19 +349,26 @@ end
 -- The game side: objects and collision
 -- ---------------------------------------------------------------------------
 
+-- The graph, its search grid kept until the origin moves (gameEpoch, set by
+-- update), or the graph is rebuilt (buildSerial) and INDEX_EVERY s have gone
+-- by: making it walks the whole graph (about 60 ms for 50,000 nodes), and
+-- BeamNG.Earth rebuilds the graph as roads stream in.
+M.INDEX_EVERY = 10
+local cached, gameEpoch, clock = nil, nil, 0
 local function gameGraph()
   local map_ = rawget(_G, 'map')
-  if not (map_ and map_.getMap and map_.findClosestRoad and rawget(_G, 'vec3')) then return nil end
+  if not (map_ and map_.getMap) then return nil end
   local okM, m = pcall(map_.getMap)
   if not okM or type(m) ~= 'table' or type(m.nodes) ~= 'table' or next(m.nodes) == nil then return nil end
-  return {
-    nodes = m.nodes,
-    closest = function(p)
-      local ok, n1, n2 = pcall(map_.findClosestRoad, vec3(p.x, p.y, p.z or 0))
-      if not ok or not n1 then return nil end
-      return { n1, n2 }
-    end,
-  }
+  local stale = not cached or cached.epoch ~= gameEpoch
+    or ((cached.nodes ~= m.nodes or cached.serial ~= m.buildSerial) and clock - cached.made >= M.INDEX_EVERY)
+  if stale then
+    cached = { nodes = m.nodes, serial = m.buildSerial, epoch = gameEpoch, made = clock }
+    local t0 = os.clock()
+    cached.index = M.index(m.nodes)
+    cached.ms = (os.clock() - t0) * 1000
+  end
+  return cached
 end
 
 local function gameMake(b)
@@ -413,6 +515,7 @@ end
 -- rebase plans again at once; rebasing: hold everything while the world moves.
 function M.update(cps, circuit, carPos, dt, epoch, rebasing)
   if rebasing then return end
+  clock = clock + (dt or 0)
   if not cps then
     if active then debug('off (no run or route being made)'); active, status, noneSaid = false, {}, false end
     if next(plans) or next(objs) then
@@ -427,7 +530,14 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
         plans = {}   -- (the old positions are another frame's)
       end
       planEpoch, planLeft = epoch, M.PLAN_EVERY
+      gameEpoch = epoch
       local graph = game.graph()
+      if graph and graph.ms and not graph.said then
+        graph.said = true
+        local nodes = 0
+        for _ in pairs(graph.nodes) do nodes = nodes + 1 end
+        debug(string.format('road graph searched: %d nodes in %.0f ms', nodes, graph.ms))
+      end
       local range = game.range()
       if not active then
         local nodes = 0
