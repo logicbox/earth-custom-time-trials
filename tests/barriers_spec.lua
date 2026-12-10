@@ -367,7 +367,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
   end)
 end)
 
-describe('barriers.planCheckpoint, real roads (the Bosch Loop)', function()
+describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive)', function()
   local roads = require('barriersRoads')
 
   -- plan one of barriersRoads' turns
@@ -401,6 +401,12 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop)', function()
     assert.truthy(why:find('turn -77 deg (left), 1 road(s) blocked', 1, true), why)
     assert.equal(2, #list, why)
     for _, b in ipairs(list) do assert.truthy(b.arx > 0.9, 'arrows east: to the left looking south down it') end
+  end)
+
+  it('stands no row at the head of a T on a bend where a side road joins at a shallow angle', function()
+    local list, why = plan(roads.sideRoadOnBend)
+    assert.equal(0, #list, why)
+    assert.falsy(why:find('head of the T', 1, true), why)
   end)
 
   it('blocks nothing on a bend with no junction, a road running alongside it', function()

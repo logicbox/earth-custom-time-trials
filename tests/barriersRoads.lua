@@ -1,6 +1,6 @@
--- Real roads round three turns of a route on the Bosch Loop, Hollywood
--- Hills (BeamNG.Earth, from the barriers' debug dump), for the barrier
--- tests. Metres, relative to each turn; nodes within 100 m of it as
+-- Real roads round turns of two routes, the Bosch Loop (Hollywood Hills) and
+-- Mulholland Drive (BeamNG.Earth, from the barriers' debug dumps), for the
+-- barrier tests. Metres, relative to each turn; nodes within 100 m of it as
 -- { x, y, radius, links }, the links listed at both ends (as the dump saves
 -- them). turn, path, span, prev and next are the turn as
 -- barriers.cornerCandidates gives it.
@@ -222,6 +222,55 @@ return {
       [55] = { -8, 79.2, 3.3, links = { 2, 38 } },
       [66] = { -10.3, 2.7, 3.3, links = { 8, 20 } },
       [68] = { -67.2, 46.1, 3, links = { 44, 49 } },
+    },
+  },
+  -- Mulholland Drive: a right bend of the main road, a side road joining it
+  -- at the apex at a shallow angle, heading back the way the route came
+  sideRoadOnBend = {
+    turn = 99.3,
+    path = { { 87.4, -48.9 }, { 43.3, -24.3 }, { 25.4, 11.2 }, { 32.0, 40.2 }, { 69.6, 87.4 } },
+    span = { { 60.8, -34.0 }, { 43.3, -24.3 }, { 25.4, 11.2 }, { 32.0, 40.2 }, { 44.5, 55.8 } },
+    prev = { 26.2, -14.7 }, next = { 18.7, 23.5 },
+    nodes = {
+      [1] = { 20, -30.2, 2, links = { 3, 54 } },
+      [2] = { 16.1, -7, 2, links = { 3, 19 } },
+      [3] = { 14.6, -12.9, 2, links = { 1, 2 } },
+      [4] = { -29.7, -68.5, 1.8, links = { 6, 57 } },
+      [5] = { -40.5, -41.4, 1.8, links = { 24, 6 } },
+      [6] = { -39, -47.1, 1.8, links = { 4, 5 } },
+      [10] = { -23.3, 32.5, 1.8, links = { 47, 12 } },
+      [11] = { -8.2, 62.3, 1.8, links = { 12, 17 } },
+      [12] = { -20.5, 38.5, 1.8, links = { 10, 11 } },
+      [13] = { -39.6, -21, 1.8, links = { 23, 15 } },
+      [14] = { -41.2, -29.5, 1.8, links = { 24, 15 } },
+      [15] = { -40.3, -24.1, 1.8, links = { 13, 14 } },
+      [16] = { 7, 91.2, 1.8, links = { 36, 17 } },
+      [17] = { 4.1, 86.1, 1.8, links = { 16, 11 } },
+      [18] = { 25.1, -2.7, 6.6, links = { 21, 41 } },
+      [19] = { 19.1, -3.1, 2, links = { 21, 2 } },
+      [20] = { 23.6, 1.6, 6.6, links = { 21, 55 } },
+      [21] = { 24, -0.1, 6.6, links = { 18, 19, 20 } },
+      [22] = { -27.3, 21, 1.8, links = { 23, 47 } },
+      [23] = { -33.5, 0, 1.8, links = { 22, 13 } },
+      [24] = { -41.4, -35, 1.8, links = { 5, 14 } },
+      [27] = { 35.9, -51.9, 2, links = { 58, 29 } },
+      [29] = { 60.3, -64.2, 2, links = { 27 } },
+      [30] = { 44.4, -26.5, 6.6, links = { 42, 32 } },
+      [31] = { 66.1, -37.1, 6.6, links = { 32 } },
+      [32] = { 55.2, -33, 6.6, links = { 30, 31 } },
+      [33] = { 39.8, 53.9, 6.6, links = { 35 } },
+      [34] = { 28, 36.6, 6.6, links = { 56, 35 } },
+      [35] = { 33.8, 46.4, 6.6, links = { 33, 34 } },
+      [36] = { 9.8, 95.2, 1.8, links = { 59, 16 } },
+      [41] = { 30.5, -11.9, 6.6, links = { 18, 42 } },
+      [42] = { 36.8, -19.8, 6.6, links = { 41, 30 } },
+      [47] = { -25.9, 25.5, 1.8, links = { 10, 22 } },
+      [54] = { 25.5, -41.5, 2, links = { 58, 1 } },
+      [55] = { 23, 10.3, 6.6, links = { 20, 56 } },
+      [56] = { 24.4, 25.8, 6.6, links = { 55, 34 } },
+      [57] = { -20.4, -89.9, 1.8, links = { 4 } },
+      [58] = { 28.9, -47.4, 2, links = { 27, 54 } },
+      [59] = { 12.9, 98.9, 1.8, links = { 36 } },
     },
   },
 }

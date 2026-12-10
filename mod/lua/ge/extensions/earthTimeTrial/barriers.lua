@@ -55,6 +55,7 @@ M.CORNER_PATH = 60     -- m: how much of the line round a turn is kept, to see w
 M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the stretch its junctions are looked for on
 M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
+M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets the other roads at least this square
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -437,7 +438,14 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
     if r ~= arrive and r ~= leave then
-      if r.x * -leave.x + r.y * -leave.y >= math.cos(math.rad(M.OPPOSITE)) then across = true end
+      -- the rest of the road turned onto, which the road arrived on meets
+      -- square enough to be the stem of a T (a side road joining the road
+      -- arrived on at a shallow angle, on a bend, isn't)
+      if r.x * -leave.x + r.y * -leave.y >= math.cos(math.rad(M.OPPOSITE))
+          and r.x * arrive.x + r.y * arrive.y <= math.cos(math.rad(M.T_STEM))
+          and leave.x * arrive.x + leave.y * arrive.y <= math.cos(math.rad(M.T_STEM)) then
+        across = true
+      end
       local outside = (turn > 0 and a < reach and a >= -M.FAR_SIDE) or (turn < 0 and a > -reach and a <= M.FAR_SIDE)
       if outside then
         blocked = blocked + 1
