@@ -80,44 +80,49 @@ function M.signedAngle(fx, fy, x, y)
 end
 
 -- The road graph's pieces, bucketed in GRID m squares for searching near a
--- point: { cells = { key = { {a, b, ra, rb, ia, ib}, ... } } }. Each piece
--- is once in every cell it passes through: BeamNG.Earth's streets can be
--- single pieces hundreds of metres long, crossing at no node.
+-- point: { cells = { key = { {a, b, ra, rb, ia, ib}, ... } }, adj = { id =
+-- { id = true } } }. Each piece is once in every cell it passes through:
+-- BeamNG.Earth's streets can be single pieces hundreds of metres long,
+-- crossing at no node. The graph lists each link at one end only (node 52
+-- may link to 11 with 11 not listing 52), so adj holds both ways.
 local function cellKey(cx, cy) return cx * 1048576 + cy end
 
 function M.index(nodes)
-  local cells, done = {}, {}
+  local cells, adj = {}, {}
   local g = M.GRID
   local floor = math.floor
-  for id, n in pairs(nodes) do
-    local p = n.pos
+  local function file(id, n, l, m)
+    local p, q = n.pos, m.pos
+    local e = { a = p, b = q, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l }
     local ka = cellKey(floor(p.x / g), floor(p.y / g))
-    for l in pairs(n.links or {}) do
-      local m = nodes[l]
-      if m and not done[l] then   -- (each piece once: from whichever end comes first)
-        local e = { a = p, b = m.pos, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l }
-        local c = cells[ka]
-        if not c then c = {}; cells[ka] = c end
-        c[#c + 1] = e
-        -- along the piece, every half cell: each cell it passes through
-        local q = m.pos
-        local steps = math.ceil(sqrt((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) / (g / 2))
-        local last = ka
-        for k = 1, steps do
-          local t = k / steps
-          local kb = cellKey(floor((p.x + t * (q.x - p.x)) / g), floor((p.y + t * (q.y - p.y)) / g))
-          if kb ~= last then
-            c = cells[kb]
-            if not c then c = {}; cells[kb] = c end
-            if c[#c] ~= e then c[#c + 1] = e end
-            last = kb
-          end
-        end
+    local c = cells[ka]
+    if not c then c = {}; cells[ka] = c end
+    c[#c + 1] = e
+    -- along the piece, every half cell: each cell it passes through
+    local steps = math.ceil(sqrt((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) / (g / 2))
+    local last = ka
+    for k = 1, steps do
+      local t = k / steps
+      local kb = cellKey(floor((p.x + t * (q.x - p.x)) / g), floor((p.y + t * (q.y - p.y)) / g))
+      if kb ~= last then
+        c = cells[kb]
+        if not c then c = {}; cells[kb] = c end
+        if c[#c] ~= e then c[#c + 1] = e end
+        last = kb
       end
     end
-    done[id] = true
   end
-  return { cells = cells }
+  for id, n in pairs(nodes) do
+    for l in pairs(n.links or {}) do
+      local m = nodes[l]
+      if m and l ~= id and not (adj[id] and adj[id][l]) then   -- (each piece once, whichever end lists it)
+        adj[id] = adj[id] or {}; adj[id][l] = true
+        adj[l] = adj[l] or {}; adj[l][id] = true
+        file(id, n, l, m)
+      end
+    end
+  end
+  return { cells = cells, adj = adj }
 end
 
 -- The pieces passing within about r of pos (the cells round it, one wider).
@@ -170,16 +175,16 @@ end
 -- ends) cross the circle of radius r, grouped by direction (ARM_JOIN).
 -- Returns a list of arms { x, y (unit direction), pts = { crossings },
 -- radius (the widest piece's half width) }, most anticlockwise last.
-local function arms(nodes, pieces, c, r)
+local function arms(nodes, adj, pieces, c, r)
   local near = {}
   for _, e in ipairs(pieces) do near[e] = M.segDist(e.a, e.b, c) end
   local function approach(e)
     local best = near[e]
     for _, id in ipairs({ e.ia, e.ib }) do
       local n = nodes[id]
-      for l in pairs((n and n.links) or {}) do
+      for l in pairs(adj[id] or {}) do
         local m = nodes[l]
-        if m then best = math.min(best, M.segDist(n.pos, m.pos, c)) end
+        if n and m then best = math.min(best, M.segDist(n.pos, m.pos, c)) end
       end
     end
     return best
@@ -226,7 +231,7 @@ end
 
 -- The junction's centre: a graph node with three or more links within
 -- CENTRE_REACH of the checkpoint (the nearest), else the checkpoint itself.
-local function centreOf(nodes, pieces, pos)
+local function centreOf(nodes, adj, pieces, pos)
   local best, bd = nil, nil
   for _, e in ipairs(pieces) do
     for _, id in ipairs({ e.ia, e.ib }) do
@@ -235,7 +240,7 @@ local function centreOf(nodes, pieces, pos)
         local d = dist2d(n.pos, pos)
         if d <= M.CENTRE_REACH and (not bd or d < bd) then
           local k = 0
-          for _ in pairs(n.links or {}) do k = k + 1 end
+          for _ in pairs(adj[id] or {}) do k = k + 1 end
           if k >= 3 then best, bd = n, d end
         end
       end
@@ -258,8 +263,9 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   graph.index = graph.index or M.index(nodes)
   local pieces = piecesNear(graph.index, cp.pos, M.SCAN)
   if #pieces == 0 then return nil, 'no road near it in the graph' end
-  local c, how, cd = centreOf(nodes, pieces, cp.pos)
-  local found = arms(nodes, pieces, c, M.ARM_RADIUS)
+  local adj = graph.index.adj
+  local c, how, cd = centreOf(nodes, adj, pieces, cp.pos)
+  local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS)
   local where = how == 'node' and string.format('junction node %.0f m off', cd) or 'no junction node: round the checkpoint'
   if #found < 3 then
     return {}, string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, where)
@@ -563,7 +569,7 @@ local function dumpCheckpoint(label, c, graph, why)
     for id in pairs(keep) do
       local nd = graph.nodes[id]
       local links = {}
-      for l in pairs(nd.links or {}) do links[#links + 1] = keep[l] and sid(l) or ('out:' .. sid(l)) end
+      for l in pairs(graph.index.adj[id] or {}) do links[#links + 1] = keep[l] and sid(l) or ('out:' .. sid(l)) end
       e.nodes[#e.nodes + 1] = { id = sid(id), x = r1(nd.pos.x - c.cp.pos.x), y = r1(nd.pos.y - c.cp.pos.y),
                                 z = r1((nd.pos.z or 0) - (c.cp.pos.z or 0)), r = r1(nd.radius), links = links }
     end

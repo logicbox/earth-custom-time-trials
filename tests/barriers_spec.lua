@@ -1,12 +1,12 @@
 local barriers = require('earthTimeTrial/barriers')
 
--- A road graph: nodes { id = { pos, radius, links } }, linked both ways.
+-- A road graph: nodes { id = { pos, radius, links } }. Like the game's, each
+-- link is listed at one end only (the first named).
 local function graph(points, edges, radius)
   local nodes = {}
   for id, p in pairs(points) do nodes[id] = { pos = { x = p[1], y = p[2], z = p[3] or 0 }, radius = radius or 4, links = {} } end
   for _, e in ipairs(edges) do
     nodes[e[1]].links[e[2]] = true
-    nodes[e[2]].links[e[1]] = true
   end
   return {
     nodes = nodes,
