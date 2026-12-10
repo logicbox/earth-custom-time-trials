@@ -83,6 +83,20 @@ describe('barriers.planCheckpoint', function()
     assert.is_nil(left['-90'])
   end)
 
+  it('points a side road\'s arrows the way the route turns, seen from the junction', function()
+    -- right turn: the road west is square to the road taken (east); seen
+    -- from the junction, looking west, the right is north
+    local right = byRoad(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), crossroads(), 3))
+    for _, b in ipairs(right['-90']) do
+      assert.near(0, b.arx, 1e-6); assert.near(1, b.ary, 1e-6)
+    end
+    -- left turn: the road east; looking east, the left is north
+    local left = byRoad(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(-300, 0), crossroads(), 3))
+    for _, b in ipairs(left['90']) do
+      assert.near(0, b.arx, 1e-6); assert.near(1, b.ary, 1e-6)
+    end
+  end)
+
   it('blocks nothing on a turn gentler than TURN_MIN', function()
     -- a fork: one road straight on, one off TURN_MIN - 10 degrees to the right
     local a = math.rad(barriers.TURN_MIN - 10)

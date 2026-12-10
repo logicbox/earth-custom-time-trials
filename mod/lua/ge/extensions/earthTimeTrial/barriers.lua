@@ -316,10 +316,12 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
       local px, py = c.x + r.x * s + ax * mid, c.y + r.y * s + ay * mid
       local pz = sz / #r.pts
       local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
-      -- facing back at the junction, its arrows pointing towards the road
-      -- left on: from the -y side they point to +x, so +y goes along the
-      -- road when that's to its right, else against it
-      local right = leave.x * r.y - leave.y * r.x > 0   -- (leave . (r.y, -r.x))
+      -- facing back at the junction, its arrows pointing the way the route
+      -- turns, as seen from the junction (chevrons on a bend): from the -y
+      -- side they point to +x, so +y goes along the road for a right turn,
+      -- else against it. (Not towards the road left on: for a road square
+      -- to that one, which side it's on is a toss-up.)
+      local right = turn > 0
       local yx, yy = r.x, r.y
       if not right then yx, yy = -r.x, -r.y end
       local yaw = deg(atan2(yx, yy))
