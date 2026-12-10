@@ -43,6 +43,7 @@ M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
 M.PLAN_EVERY = 1       -- s between plans
 M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
+M.DEBUG = true         -- log every checkpoint's outcome as it changes, and show it on screen (M.say)
 
 -- ---------------------------------------------------------------------------
 -- Pure planning
@@ -136,20 +137,26 @@ end
 -- Returns a list of { key, x, y, z, yaw } (yaw: degrees clockwise from the
 -- game's +y that the model's +y is turned to), {} when there's nothing to
 -- block, or nil when the roads there aren't known (no road graph near it).
+-- Second result: why, for the log.
 function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
   local nodes = graph and graph.nodes
-  if not nodes then return nil end
+  if not nodes then return nil, 'no road graph' end
   local start = graph.closest and graph.closest(cp.pos)
-  if not start or #start == 0 then return nil end
+  if not start or #start == 0 then return nil, 'no road near it in the graph' end
   local reach = (cp.width or 0) / 2 + M.JUNCTION_REACH
   local j = M.findJunction(nodes, start, cp.pos, reach)
-  if not j then return {} end
+  if not j then
+    local near = nodes[start[1]]
+    return {}, string.format('no junction within %d m (nearest road %s)', math.floor(reach + 0.5),
+      near and string.format('%.0f m off', dist2d(near.pos, cp.pos)) or 'unknown')
+  end
   local jn = nodes[j]
+  local jd = dist2d(jn.pos, cp.pos)
 
   -- each road out of the junction: its direction a little way along it
   local inx, iny = unit(cp.pos.x - prevPos.x, cp.pos.y - prevPos.y)
   local outx, outy = unit(nextPos.x - cp.pos.x, nextPos.y - cp.pos.y)
-  if not (inx and outx) then return {} end
+  if not (inx and outx) then return {}, 'checkpoints on top of each other' end
   local roads = {}
   for _, id in ipairs(linkIds(jn)) do
     local p, _, got = M.walk(nodes, j, id, M.DIR_SAMPLE)
@@ -157,7 +164,7 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     if p then dx, dy = unit(p.x - jn.pos.x, p.y - jn.pos.y) end
     if dx then roads[#roads + 1] = { id = id, x = dx, y = dy, len = got } end
   end
-  if #roads < 3 then return {} end
+  if #roads < 3 then return {}, string.format('junction %.0f m off has only %d usable roads', jd, #roads) end
 
   -- the road arrived on points back the way the route came; the one left on
   -- points the way it goes
@@ -170,12 +177,15 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     local l = r.x * outx + r.y * outy
     if r ~= arrive and l > bestL then leave, bestL = r, l end
   end
-  if not (arrive and leave) then return {} end
+  if not (arrive and leave) then return {}, 'no road to arrive on or leave by' end
   local fx, fy = -arrive.x, -arrive.y
   local turn = M.signedAngle(fx, fy, leave.x, leave.y)
-  if math.abs(turn) < M.TURN_MIN then return {} end
+  if math.abs(turn) < M.TURN_MIN then
+    return {}, string.format('turn %d deg, under %d (junction %.0f m off, %d roads)', math.floor(turn + 0.5), M.TURN_MIN, jd, #roads)
+  end
 
   local out = {}
+  local blocked = 0
   local len = length or M.LENGTH
   for _, r in ipairs(roads) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
@@ -196,6 +206,7 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
         if not right then yx, yy = -d.x, -d.y end
         local yaw = deg(atan2(yx, yy))
         local ax, ay = d.y, -d.x   -- across the road
+        blocked = blocked + 1
         for k = 1, count do
           local off = (k - (count + 1) / 2) * len
           out[#out + 1] = { key = tostring(r.id) .. ':' .. k, x = p.x + ax * off, y = p.y + ay * off, z = p.z, yaw = yaw }
@@ -203,7 +214,8 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
       end
     end
   end
-  return out
+  return out, string.format('turn %d deg (%s), %d road(s) blocked, %d barrier(s)', math.floor(turn + 0.5),
+    turn > 0 and 'right' or 'left', blocked, #out)
 end
 
 -- The checkpoints to plan for: cps (a list of {pos, width}, or false where a
@@ -329,6 +341,19 @@ local function info(msg)
   if log then pcall(log, 'I', 'earthTimeTrial', 'Barriers: ' .. msg) end
 end
 
+-- On screen (debugging): set by the extension (BeamNG.Earth's notification).
+M.say = nil
+local function debug(msg, onScreen)
+  if not M.DEBUG then return end
+  info(msg)
+  if onScreen and M.say then pcall(M.say, 'Barriers: ' .. msg) end
+end
+
+local status = {}     -- checkpoint index -> its last reason, so each change is logged once
+local active = false  -- a route was given last frame
+local noneSaid = false -- 'no checkpoint in range' logged (until one is)
+local counts = { made = 0, moved = 0, removed = 0 }
+
 local function removeKey(key)
   local e = objs[key]
   objs[key] = nil
@@ -336,6 +361,7 @@ local function removeKey(key)
     local ok, err = pcall(game.remove, e.obj)
     if not ok then warn('removing one', err) end
   end
+  counts.removed = counts.removed + 1
   dirty, quiet = true, 0
 end
 
@@ -359,6 +385,7 @@ local function sync()
       local ok, o, len = pcall(game.make, b)
       if ok and o then
         objs[key] = { obj = o, b = b }
+        counts.made = counts.made + 1
         dirty, quiet = true, 0
         if len and not length then
           length = len
@@ -369,8 +396,14 @@ local function sync()
       local ok, err = pcall(game.move, e.obj, b)
       if not ok then warn('moving one', err) end
       e.b = b
+      counts.moved = counts.moved + 1
       dirty, quiet = true, 0
     end
+  end
+  if counts.made + counts.moved + counts.removed > 0 then
+    debug(string.format('made %d, moved %d, removed %d: %d now', counts.made, counts.moved, counts.removed, M.count()),
+      counts.made + counts.removed > 0)
+    counts.made, counts.moved, counts.removed = 0, 0, 0
   end
 end
 
@@ -381,6 +414,7 @@ end
 function M.update(cps, circuit, carPos, dt, epoch, rebasing)
   if rebasing then return end
   if not cps then
+    if active then debug('off (no run or route being made)'); active, status, noneSaid = false, {}, false end
     if next(plans) or next(objs) then
       plans = {}
       sync()
@@ -388,19 +422,55 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
   else
     planLeft = planLeft - (dt or 0)
     if epoch ~= planEpoch or planLeft <= 0 then
-      if epoch ~= planEpoch then plans = {} end   -- (the old positions are another frame's)
+      if epoch ~= planEpoch then
+        if planEpoch then debug('the origin moved: planning again') end
+        plans = {}   -- (the old positions are another frame's)
+      end
       planEpoch, planLeft = epoch, M.PLAN_EVERY
       local graph = game.graph()
+      local range = game.range()
+      if not active then
+        local nodes = 0
+        if graph then for _ in pairs(graph.nodes) do nodes = nodes + 1 end end
+        debug(string.format('on: %d checkpoint(s), %s, range %d m, road graph %s', #cps, circuit and 'circuit' or 'sprint',
+          math.floor(range), graph and (nodes .. ' nodes') or 'not available'), true)
+        active, status = true, {}
+      end
       local had = {}
       for i, list in pairs(plans) do if #list > 0 then had[i] = true end end
-      local fresh = {}
-      for _, c in ipairs(M.candidates(cps, circuit, carPos, game.range(), M.RANGE_KEEP, had)) do
-        local ok, list = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
-        if not ok then warn('planning', list); list = nil end
+      local fresh, seen = {}, {}
+      local cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
+      for _, c in ipairs(cands) do
+        local ok, list, why = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
+        if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
         -- roads not known there (yet): keep what it had
-        if list == nil then list = plans[c.i] end
+        if list == nil then
+          list = plans[c.i]
+          if list then why = why .. ' (keeping its ' .. #list .. ')' end
+        end
         if list then fresh[c.i] = list end
+        seen[c.i] = true
+        if status[c.i] ~= why then
+          status[c.i] = why
+          debug(string.format('checkpoint %d (%.0f m away): %s', c.i,
+            carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
+        end
       end
+      for i in pairs(status) do
+        if not seen[i] then status[i] = nil; debug(string.format('checkpoint %d: out of range', i)) end
+      end
+      if #cands == 0 and not noneSaid then
+        noneSaid = true
+        local nearest = nil
+        for i = 1, #cps do
+          if cps[i] and carPos then
+            local d = dist2d(cps[i].pos, carPos)
+            if not nearest or d < nearest then nearest = d end
+          end
+        end
+        debug(string.format('no checkpoint that can have barriers within %d m (nearest checkpoint %s)', math.floor(range),
+          nearest and string.format('%.0f m', nearest) or 'unknown'), true)
+      elseif #cands > 0 then noneSaid = false end
       plans = fresh
       sync()
     end
@@ -410,7 +480,8 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
     if quiet >= M.REBUILD_AFTER then
       dirty = false
       local ok, err = pcall(game.rebuild)
-      if not ok then warn('rebuilding the collision', err) end
+      if not ok then warn('rebuilding the collision', err)
+      else debug(string.format('collision rebuilt (%d barrier(s))', M.count())) end
     end
   end
 end
@@ -420,6 +491,8 @@ end
 function M.clear(rebuild)
   plans = {}
   for key in pairs(objs) do removeKey(key) end
+  counts.made, counts.moved, counts.removed = 0, 0, 0
+  status, active, noneSaid = {}, false, false
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end

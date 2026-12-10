@@ -2443,6 +2443,9 @@ function M.onExtensionLoaded()
   if not okM then logm('W', 'Moving route maps failed: ' .. tostring(moved))
   elseif moved > 0 then logm('I', 'Moved ' .. moved .. ' route map(s) into their route files') end
   checkAvailable()
+  -- (experimental) barriers: say what they're doing on screen while debugging
+  barriers.say = function(text) geo.notify(text, 6) end
+  logm('I', 'Barriers (experimental) built in, debug ' .. (barriers.DEBUG and 'on' or 'off'))
 end
 
 -- A gate's heading as a unit game direction, or nil.
