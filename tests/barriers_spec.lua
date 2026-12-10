@@ -241,6 +241,64 @@ describe('barriers.candidates', function()
   end)
 end)
 
+describe('barriers.corners', function()
+  it('finds a sharp turn of the route map, where its lines meet', function()
+    local list = barriers.corners({ p(0, -100), p(0, 0), p(100, 0) })
+    assert.equal(1, #list)
+    assert.near(90, list[1].turn, 1e-6)
+    assert.near(0, list[1].pos.x, 1e-6); assert.near(0, list[1].pos.y, 1e-6)
+    assert.near(1, list[1].iny, 1e-6); assert.near(1, list[1].outx, 1e-6)
+  end)
+
+  it('takes a corner driven round in two bends as one turn, at the corner of the road', function()
+    -- two 45 degree bends 10 m apart: one right turn, its lines meeting at (0, 0)
+    local list = barriers.corners({ p(0, -100), p(0, -5), p(5, 0), p(100, 0) })
+    assert.equal(1, #list)
+    assert.near(90, list[1].turn, 1e-6)
+    assert.near(0, list[1].pos.x, 1e-6); assert.near(0, list[1].pos.y, 1e-6)
+  end)
+
+  it('leaves out bends further apart than CORNER_JOIN and gentler turns', function()
+    -- two 30 degree bends far apart: neither is a turn
+    local far = barriers.CORNER_JOIN + 20
+    local r = math.rad(30)
+    local b = p(far * math.sin(r), far * math.cos(r))
+    local r2 = math.rad(60)
+    assert.equal(0, #barriers.corners({ p(0, -100), p(0, 0), b, p(b.x + 100 * math.sin(r2), b.y + 100 * math.cos(r2)) }))
+    -- a turn just under TURN_MIN
+    local t = math.rad(barriers.TURN_MIN - 5)
+    assert.equal(0, #barriers.corners({ p(0, -100), p(0, 0), p(100 * math.sin(t), 100 * math.cos(t)) }))
+  end)
+
+  it('turns left as well', function()
+    local list = barriers.corners({ p(0, -100), p(0, 0), p(-100, 0) })
+    assert.near(-90, list[1].turn, 1e-6)
+  end)
+end)
+
+describe('barriers.cornerCandidates', function()
+  local cps = { cp(0, -300), cp(0, 25), cp(300, 25) }
+
+  it('names a turn after the checkpoint nearest it, and plans it from its own lines', function()
+    local corners = barriers.corners({ p(0, -300), p(0, 0), p(300, 0) })
+    local list = barriers.cornerCandidates(corners, cps, false, p(0, 0), 1e9, 0)
+    assert.equal(1, #list)
+    assert.equal('turn1', list[1].i)
+    assert.equal('turn 25 m from ' .. barriers.label(2, 3, false), list[1].label)
+    assert.near(-barriers.CORNER_REACH, list[1].prev.y, 1e-6)
+    assert.near(barriers.CORNER_REACH, list[1].next.x, 1e-6)
+    local at = barriers.cornerCandidates(barriers.corners({ p(0, -300), p(0, 25), p(300, 25) }), cps, false, p(0, 0), 1e9, 0)
+    assert.equal('turn at ' .. barriers.label(2, 3, false), at[1].label)
+  end)
+
+  it('only within range, or keep more for one that had barriers', function()
+    local corners = barriers.corners({ p(0, -300), p(0, 0), p(300, 0) })
+    local car = p(0, -(barriers.RANGE + 50))
+    assert.equal(0, #barriers.cornerCandidates(corners, cps, false, car, barriers.RANGE, barriers.RANGE_KEEP))
+    assert.equal(1, #barriers.cornerCandidates(corners, cps, false, car, barriers.RANGE, barriers.RANGE_KEEP, { turn1 = true }))
+  end)
+end)
+
 describe('barriers.update', function()
   local made, removed, moved, rebuilds, g
 
@@ -270,6 +328,22 @@ describe('barriers.update', function()
     assert.equal(1, rebuilds)
     barriers.update(route, false, p(0, -100), barriers.REBUILD_AFTER, 1)
     assert.equal(1, rebuilds, 'nothing changed since')
+  end)
+
+  it('plans the route map\'s turns, between checkpoints too', function()
+    -- the checkpoints miss the junction (the middle one 40 m past it, on the
+    -- road taken); the map turns at it
+    local cps = { cp(0, -300), cp(40, 0), cp(300, 0) }
+    local line = function() return { p(0, -300), p(0, 0), p(300, 0) } end
+    barriers.update(cps, false, p(0, -100), 0.1, 1, false, line)
+    assert.equal(3, barriers.count(), 'straight on, three barriers')
+    for key in pairs(barriers.placed()) do assert.truthy(key:find('^turn1:'), key) end
+  end)
+
+  it('plans the checkpoints when there\'s no route map', function()
+    barriers.update(route, false, p(0, -100), 0.1, 1, false, function() return nil end)
+    assert.equal(3, barriers.count())
+    for key in pairs(barriers.placed()) do assert.truthy(key:find('^2:'), key) end
   end)
 
   it('plans again after a rebase, moving them', function()

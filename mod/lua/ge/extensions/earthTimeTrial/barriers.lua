@@ -25,6 +25,11 @@
 -- seconds (a removed or moved barrier would otherwise leave its old collision
 -- behind).
 --
+-- Where the turns are: with the route's map (the line its first clean run
+-- drove), every turn of it sharper than TURN_MIN, at a checkpoint or between
+-- two, where it met the roads; without one, each checkpoint, the turn worked
+-- out from the checkpoints either side.
+--
 -- Only checkpoints within RANGE m of the car get barriers (less if the
 -- level's visible distance is shorter); the road graph only holds the roads
 -- BeamNG.Earth has streamed in, so a junction further off may have none yet.
@@ -42,6 +47,10 @@ M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
 M.STRAIGHT_ON = 30     -- degrees: a road this near straight on is one; with none, a row goes at the head of the T
+M.CORNER_JOIN = 25     -- m: bends of the route's map this close together, the same way, are one turn
+M.CORNER_BEND = 5      -- degrees: a bend of the map's line smaller than this is the line's wobble, not a turn
+M.CORNER_REACH = 30    -- m before and after a turn: the way the route arrives and leaves, for planning it
+M.CORNER_AT = 15       -- m: a turn this near a checkpoint is called "at" it in the log
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -396,6 +405,88 @@ function M.candidates(cps, circuit, carPos, range, keep, had)
   return list
 end
 
+-- The turns of the route's map: line, its points in game coordinates
+-- ({x, y, z}, simplified: the corners of the line kept). A turn is a run of
+-- bends the same way, each CORNER_BEND or more, no more than CORNER_JOIN m
+-- apart (a corner driven round in two or three bends), adding up to TURN_MIN
+-- or more. Returns a list of { pos (where the lines before and after it
+-- meet), inx, iny, outx, outy (unit: the line's way before and after), turn
+-- (degrees, positive right) }.
+function M.corners(line)
+  local P = {}
+  for _, p in ipairs(line or {}) do
+    local q = P[#P]
+    if not q or dist2d(p, q) > 0.5 then P[#P + 1] = p end
+  end
+  local out = {}
+  if #P < 3 then return out end
+  local seg = {}
+  for i = 1, #P - 1 do
+    local ux, uy = unit(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y)
+    seg[i] = { x = ux, y = uy }
+  end
+  local groups = {}
+  for i = 2, #P - 1 do
+    local b = M.signedAngle(seg[i - 1].x, seg[i - 1].y, seg[i].x, seg[i].y)
+    if math.abs(b) >= M.CORNER_BEND then
+      local g = groups[#groups]
+      if g and (b > 0) == (g.sum > 0) and dist2d(P[g.last], P[i]) <= M.CORNER_JOIN then
+        g.sum, g.last = g.sum + b, i
+        if math.abs(b) > g.most then g.most, g.at = math.abs(b), i end
+      else
+        groups[#groups + 1] = { sum = b, first = i, last = i, most = math.abs(b), at = i }
+      end
+    end
+  end
+  for _, g in ipairs(groups) do
+    if math.abs(g.sum) >= M.TURN_MIN then
+      local a, b = seg[g.first - 1], seg[g.last]
+      local pa, pb = P[g.first], P[g.last]
+      -- where the line before (pa along a) meets the line after (pb along b)
+      local pos = P[g.at]
+      local den = a.x * b.y - a.y * b.x
+      if math.abs(den) > 1e-6 then
+        local t = ((pb.x - pa.x) * b.y - (pb.y - pa.y) * b.x) / den
+        local q = { x = pa.x + a.x * t, y = pa.y + a.y * t, z = P[g.at].z or 0 }
+        if dist2d(q, P[g.at]) <= M.CORNER_JOIN then pos = q end
+      end
+      out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
+                        turn = g.sum }
+    end
+  end
+  return out
+end
+
+-- The turns to plan for, from corners (M.corners), as M.candidates gives
+-- checkpoints: { i (a key: 'turn1', ...), cp, prev, next, label }. Each is
+-- named after the checkpoint nearest it (cps, as M.candidates takes them).
+function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
+  local list = {}
+  for k, c in ipairs(corners) do
+    local key = 'turn' .. k
+    local d = carPos and dist2d(c.pos, carPos) or 0
+    if d <= range or (had and had[key] and d <= range + keep) then
+      local near, nd = nil, nil
+      for i = 1, #cps do
+        if cps[i] then
+          local e = dist2d(cps[i].pos, c.pos)
+          if not nd or e < nd then near, nd = i, e end
+        end
+      end
+      local label = 'turn'
+      if near then
+        local name = M.label(near, #cps, circuit)
+        label = nd <= M.CORNER_AT and ('turn at ' .. name) or string.format('turn %d m from %s', math.floor(nd + 0.5), name)
+      end
+      local r = M.CORNER_REACH
+      list[#list + 1] = { i = key, label = label, cp = { pos = c.pos, width = near and cps[near].width or nil },
+                          prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
+                          next = { x = c.pos.x + c.outx * r, y = c.pos.y + c.outy * r } }
+    end
+  end
+  return list
+end
+
 -- A yaw (degrees clockwise from +y) as the quaternion the game's setPosRot
 -- takes: { x, y, z, w }. The game's quatFromDir is used when it's there (as
 -- for the camera); this is the fallback. (The engine turns the other way to
@@ -656,13 +747,17 @@ end
 -- Each frame. cps: the route's checkpoints in game coordinates (a list of
 -- {pos, width}, false where unknown), or nil for none (barriers go);
 -- circuit; carPos; dt (real s); epoch: the origin's (geo.originEpoch), so a
--- rebase plans again at once; rebasing: hold everything while the world moves.
-function M.update(cps, circuit, carPos, dt, epoch, rebasing)
+-- rebase plans again at once; rebasing: hold everything while the world
+-- moves; line: a function giving the route's map in game coordinates (a list
+-- of {x, y, z}), or nil when there's none, called when planning.
+local labels = {}     -- plan key -> its name in the log
+local source = nil    -- what the turns came from last ('map' or 'checkpoints')
+function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
   if rebasing then return end
   clock = clock + (dt or 0)
   drawDebug()
   if not cps then
-    if active then debug('off (no run or route being made)'); active, status, noneSaid = false, {}, false end
+    if active then debug('off (no run or route being made)'); active, status, noneSaid, source = false, {}, false, nil end
     if next(plans) or next(objs) then
       plans, planPos = {}, {}
       sync()
@@ -694,7 +789,26 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
       local had = {}
       for i, list in pairs(plans) do if #list > 0 then had[i] = true end end
       local fresh, seen, dumped = {}, {}, false
-      local cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
+      local pts = nil
+      if line then
+        local okL, l = pcall(line)
+        if okL and type(l) == 'table' and #l >= 2 then pts = l elseif not okL then warn('reading the route map', l) end
+      end
+      local cands
+      if pts then
+        local corners = M.corners(pts)
+        cands = M.cornerCandidates(corners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
+        if source ~= 'map' then
+          source = 'map'
+          debug(string.format('turns from the route map: %d turn(s) of %d deg or more', #corners, M.TURN_MIN), true)
+        end
+      else
+        cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
+        if source ~= 'checkpoints' then
+          source = 'checkpoints'
+          debug('turns from the checkpoints (no route map)', true)
+        end
+      end
       for _, c in ipairs(cands) do
         local ok, list, why = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
         if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
@@ -707,7 +821,8 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
           list = old
           why = why .. ' (keeping its ' .. #list .. ')'
         end
-        local label = M.label(c.i, #cps, circuit)
+        local label = c.label or ('checkpoint ' .. M.label(c.i, #cps, circuit))
+        labels[c.i] = label
         if list then
           for _, b in ipairs(list) do b.label = label end
           fresh[c.i] = list
@@ -716,7 +831,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
         seen[c.i] = true
         if status[c.i] ~= why then
           status[c.i] = why
-          debug(string.format('checkpoint %s (%.0f m away): %s', label,
+          debug(string.format('%s (%.0f m away): %s', label,
             carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
           if M.DEBUG then
             local okD, errD = pcall(dumpCheckpoint, label, c, graph, why)
@@ -725,7 +840,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing)
         end
       end
       for i in pairs(status) do
-        if not seen[i] then status[i] = nil; debug(string.format('checkpoint %s: out of range', M.label(i, #cps, circuit))) end
+        if not seen[i] then status[i] = nil; debug(string.format('%s: out of range', labels[i] or tostring(i))) end
       end
       if #cands == 0 and not noneSaid then
         noneSaid = true
@@ -763,6 +878,7 @@ function M.clear(rebuild)
   for key in pairs(objs) do removeKey(key) end
   counts.made, counts.moved, counts.removed = 0, 0, 0
   status, active, noneSaid = {}, false, false
+  labels, source = {}, nil
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end

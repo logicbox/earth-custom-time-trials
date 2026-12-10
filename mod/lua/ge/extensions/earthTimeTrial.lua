@@ -2238,6 +2238,28 @@ local function rampOn()
   return st.route and st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish')
 end
 
+-- A route's map (the line its first clean run drove) in game coordinates,
+-- for the barriers to find its turns: a function they call when planning
+-- (nil without a map, or before the world is there). The last route's is
+-- kept (not a new function each frame).
+local lineRoute, lineFn = nil, nil
+local function barrierLine(route)
+  if route == lineRoute and lineFn then return lineFn end
+  local f = function()
+    local t = route and routeStore.routeTrace(route)
+    if not t then return nil end
+    local out = {}
+    for i, q in ipairs(t.points) do
+      local g = geo.toGame(q[1], q[2], 0)
+      if not g then return nil end
+      out[i] = g
+    end
+    return out
+  end
+  lineRoute, lineFn = route, f
+  return f
+end
+
 -- The way the route arrives at a checkpoint (cp, its game frame, and the
 -- frame of the checkpoint before), as a gate faces: a gate's heading; else
 -- the checkpoint's own saved heading (the car's, placed from the car); or,
@@ -2534,7 +2556,17 @@ update = function(dtReal, dtSim, _dtRaw)
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
         st.recorder.form and st.recorder.form.circuit or false, preview, settings.get('debugCylinders'))
-      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing())
+      -- (an edited route's map, until the edit changes its course)
+      local ed = st.recorder.editing
+      if ed and ed.original and not ed.barrierLine then
+        ed.barrierLine = function()
+          local form = st.recorder.form
+          if st.recorder:changesCourse(ed.original, form and form.circuit or false) then return nil end
+          return barrierLine(ed.original)()
+        end
+      end
+      local line = ed and ed.barrierLine
+      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line)
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
@@ -2596,7 +2628,7 @@ update = function(dtReal, dtSim, _dtRaw)
     updateFinishRamp(veh, pos)
     local cps = {}
     for i = 1, #st.session.route.checkpoints do cps[i] = st.session:checkpointFrame(i) or false end
-    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing())
+    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(st.session.route))
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0
