@@ -24,6 +24,7 @@ local transfer = require('earthTimeTrial/transfer')
 local settings = require('earthTimeTrial/settings')
 local renderer = require('earthTimeTrial/renderer')
 local raceMarkers = require('earthTimeTrial/raceMarkers')
+local barriers = require('earthTimeTrial/barriers')   -- (experimental)
 local finishRamp = require('earthTimeTrial/finishRamp')
 local cutscene = require('earthTimeTrial/cutscene')
 local minimapMarks = require('earthTimeTrial/minimapMarks')
@@ -2466,6 +2467,8 @@ end
 
 update = function(dtReal, dtSim, _dtRaw)
   if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
+  -- barriers: only during a run and while making a route
+  if st.mode ~= 'recording' and st.mode ~= 'run' then barriers.update(nil, false, nil, dtReal) end
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -2527,6 +2530,7 @@ update = function(dtReal, dtSim, _dtRaw)
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
         st.recorder.form and st.recorder.form.circuit or false, preview, settings.get('debugCylinders'))
+      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing())
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
@@ -2586,6 +2590,9 @@ update = function(dtReal, dtSim, _dtRaw)
       { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
         arrows = settings.get('useArrows'), flagLift = rampOn() and finishRamp.height() or nil })
     updateFinishRamp(veh, pos)
+    local cps = {}
+    for i = 1, #st.session.route.checkpoints do cps[i] = st.session:checkpointFrame(i) or false end
+    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing())
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0
@@ -2684,6 +2691,7 @@ function M.onClientEndMission()
   endCutscene(false)   -- or with the UI hidden)
   raceMarkers.clear()
   finishRamp.clear()
+  barriers.clear(false)   -- (the level's objects go with it: no collision rebuild)
 end
 
 function M.onExtensionUnloaded()
@@ -2691,6 +2699,7 @@ function M.onExtensionUnloaded()
   endCutscene(false)   -- or with the UI hidden)
   raceMarkers.clear()
   finishRamp.clear()
+  barriers.clear(true)
   if st.frozenVehId then
     local veh = vehicleById(st.frozenVehId)
     if veh then setFreeze(veh, false) end
