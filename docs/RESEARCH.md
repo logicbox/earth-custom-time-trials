@@ -193,6 +193,23 @@ us, beyond the table in DESIGN.md section 3.1:
   though it crosses the circle round it.
 - **[game]** The game can drop a node from the graph while a search grid
   made earlier still lists it: look a node up again before using it.
+- **[game]** In BeamNG.Earth's graph a link's value (`nodes[a].links[b]`)
+  is a table: `oneWay` (boolean), `inNode` and `outNode` (the node ids at
+  its two ends; a one-way link runs from `inNode` to `outNode`), `lanes`
+  (such as `'++'` or `'+++'`), `speedLimit` and sometimes `posted` (m/s),
+  `drivability`, `rough`, `rumble`, and `inRadius` / `outRadius`. Node ids
+  are strings (such as `'n91b46877ea10'`); nodes have no other fields than
+  `pos`, `radius` and `links`.
+- **[game]** A roundabout is a closed loop of one-way links. One near
+  Borehamwood (Hertfordshire) was 176 m round, a ring of 21 nodes going
+  clockwise, its sharpest bend at a node 36°; another was 97 m round, 21
+  nodes, 27°.
+- **[game]** Each road off that roundabout was two one-way carriageways,
+  joining the ring at separate nodes a few metres apart. Where the two
+  meet further out, they and the ring make longer one-way loops (218 and
+  231 m) with fewer nodes than the ring itself, each with a U-turn of 100°
+  to 157° at a node. To find the ring, take the shortest loop by length, not
+  by nodes, and the shorter of loops that share roads.
 
 ### The route map
 
