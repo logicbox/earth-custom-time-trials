@@ -223,12 +223,29 @@ us, beyond the table in DESIGN.md section 3.1:
   231 m) with fewer nodes than the ring itself, each with a U-turn of 100°
   to 157° at a node. To find the ring, take the shortest loop by length, not
   by nodes, and the shorter of loops that share roads.
+- **[game]** Links' `drivability` seen: 1, 0.9, 0.8 and 0.4 (San
+  Francisco, Campania; what sets each isn't known), and 0.2 on a dirt track off a made road near
+  Vesuvius, the road itself 0.9. There the made road bent back about 118°
+  while the route went on onto the track, so by angle alone the made road
+  looked like a road off, not the way a driver would run on: a sharp drop in
+  drivability marks the turn instead.
+- **[game]** A road can bend through a junction node, with a side road off
+  it (San Francisco): the roads in and out of the node within about 45° of
+  straight through it. Read as the head of a T, it got a row straight ahead,
+  past the side road's mouth, blocking nothing; the side road off the
+  outside of the bend is the one to block.
+- **[game]** A route that crosses itself (a figure of eight in San
+  Francisco) can share a stretch of road through a busy junction on both
+  passes. Barriers planned for one pass then block the other.
 
 ### The route map
 
 What the mod's own route map (`trace.lua`: the line a route's first clean
 run drove) is like, for finding a route's turns.
 
+- **[guess]** Simplifying to 2 m (since the route-map change from 4 m)
+  should keep a turn at a junction that 4 m smoothed into the bends either
+  side of it. Not yet confirmed in game.
 - **[game]** Simplified to 4 m, the line keeps the corners of the roads. A
   corner driven round shows as two or three bends 10 to 20 m apart, and a
   long bend on a winding road as bends 30 to 40 m apart. Added up, they
@@ -415,6 +432,12 @@ run drove) is like, for finding a route's turns.
   solid) and give `quatFromDir(forward, up)` an up tilted by the slope: up =
   its length (sloped) crossed with its facing (level). Not yet confirmed in
   game.
+- **[game]** The first barrier of a row by a bank beside the road (San
+  Francisco) floated above the road.
+- **[guess]** One of its ground readings (under its middle or an end)
+  caught the bank, and its height and tilt followed it. Where the readings
+  aren't a plain slope, standing it level at the lowest of them should keep
+  it down. Not yet confirmed in game.
 - **[game]** With 27 arrow barriers placed, each `be:reloadCollision()`
   took under 0.01 s and caused no hitch.
 - **[source]** Race and signage models in West Coast USA

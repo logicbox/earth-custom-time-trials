@@ -603,6 +603,7 @@ the run's `state`).
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
 │    ├── trace          records the route map on a clean run     │
+│    ├── barriers       blocks wrong turns with barriers (exp.)  │
 │    ├── transfer       routes as JSON: export, check an import  │
 │    ├── settings       the player's settings (JSON)             │
 │    ├── turnHint       the turn after the next checkpoint       │
@@ -687,6 +688,12 @@ Route file:
     "points": [[43.977201, 7.389512], [43.976955, 7.389844]],
     "heights": [1598.4, 1597.9],
     "checkpoints": [0.2201, 0.5003, 0.7398]
+  },
+  "barriers": {
+    "planner": 1, "madeAt": "2026-11-19T16:20:00Z",
+    "sets": [
+      { "cp": 2, "type": "onward", "lat": 43.97012, "lon": 7.39352, "alt": 1520.1, "heading": 241.5, "count": 3 }
+    ]
   }
 }
 ```
@@ -742,11 +749,26 @@ Route file:
     are in m; a map without `descent` (recorded before it was kept) has it
     worked out from `heights` when shown; `minAlt` and `maxAlt` are the
     smoothed altitude's lowest and highest.
-- `format` lets us migrate old files later.
+- `barriers` is the plan of the barriers along the route map (section
+  6.11), once a clean run has made one. It's only kept with the map: an edit
+  that changes the course drops it with the map. `planner` is the version
+  of the planner that made it (`barriers.PLANNER`); a plan by any other
+  version is ignored and made again by the next clean run. Each of `sets` is
+  one row of barriers:
+  - `cp` is the checkpoint nearest it (1 is the start), so rows can be
+    found and edited by checkpoint later.
+  - `type` is why it's there (`barriers.ROW_TYPES`, section 6.11), for
+    filtering later.
+  - `lat`, `lon` and `alt` are the row's middle, `heading` the compass
+    direction its arrows point (the barriers lie along it), and `count` how
+    many barriers it has, each `barriers.LENGTH` long, end to end.
+- `format` lets us migrate old files later. A new field that's optional
+  (`trace`, `barriers`) doesn't change it: a file without one reads as
+  having none.
 
 Exported route (Edit Route's Export; `transfer.lua`): the route file less
-what belongs to one game only (`id`, `lastDriven`), and without `trace`
-unless **Include the route map** was ticked. Import takes the same (a route
+what belongs to one game only (`id`, `lastDriven`), and without `trace` and
+`barriers` unless **Include the route map** was ticked. Import takes the same (a route
 file as it is too: its `id` and `lastDriven` are dropped) and checks it as
 strictly as it would be saved, refusing anything unknown, missing or out of
 range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; `cpType` 1 (1 if missing); at
@@ -757,7 +779,13 @@ least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
 `createdWith` with only `mod`, `game` and `earth`, as text; and a `trace`
 with its required fields, 2 to 20,000 `[lat, lon]` points, 2 to 1,000
 heights, and no more checkpoint fractions (0 to 1) than there are
-checkpoints between its start and end. The route gets a new id, and a name no route has
+checkpoints between its start and end; and `barriers` only with a `trace`:
+a whole `planner` from 1, an optional `madeAt` as text, and at most 2,000
+`sets`, each with a `cp` that's one of the route's checkpoints, a known
+`type`, `lat`, `lon` and `alt` in range as for a checkpoint, a `heading`
+(wrapped into 0..360) and a whole `count` from 1 to 20. An older version
+of the mod refuses an export with `barriers` (an unknown field); one
+without the map still imports. The route gets a new id, and a name no route has
 already (the case doesn't count): taken, it gets the next count after the
 highest there is, " (2)", " (3)" and so on, replacing a count it already
 ends in rather than adding another ("Turini (2)" comes in as "Turini (3)",
@@ -1191,8 +1219,10 @@ again, or a circuit stopped before its first lap is done; nor if it's under
 
 At the end it's boiled down:
 - the line simplified with Douglas–Peucker in local metres: no point within
-  4 m of the line between its neighbours (a twisty 15 km road comes to a
-  couple of hundred points, a straight to two)
+  2 m of the line between its neighbours (`trace.SIMPLIFY`; 4 m before,
+  which could smooth a junction's turn away: maps recorded then keep their
+  4 m line until recorded again). A twisty 15 km road comes to a few
+  hundred points, a straight to two.
 - the altitude smoothed over 50 m either side, so bumps don't count as
   climbs: the climb is its rises added up and the descent its falls, and
   it's kept at 100 evenly
@@ -1265,6 +1295,104 @@ on, looking at it. Then normal speed and the car's camera come back (also
 on Restart, Close or the route closing). All in real seconds. Circuits
 have neither.
 
+### 6.11 Barriers (experimental)
+
+With **Enable Barriers** (section 7). At a turn where the way on isn't
+clear, rows of the game's concrete arrow barrier
+(`/art/shapes/race/s_concrete_arrow_barrier.dae`, RESEARCH.md, Props) stand
+across the roads a driver could run on into, their arrows pointing the way
+the route goes: with a route loaded (before Start too, so they're seen on
+the way to it) and while making or editing one. `barriers.lua`: the planning is pure Lua on plain
+tables (tested, `tests/barriers_spec.lua`, with real roads in
+`tests/barriersRoads.lua`), the game's parts (the road graph, the objects,
+the collision rebuild, the ground) coming in through `setGame`; its
+constants are at the top for tuning.
+
+**Where the turns are.** With the route map (section 6.9), every turn of
+its line of at least `TURN_MIN` (45°): bends of the line within
+`CORNER_JOIN` (40 m) of each other, the same way, are one turn. Without a
+map, each checkpoint, its turn worked out from the checkpoints either side.
+A turn's junction is found on BeamNG.Earth's road graph by shape, not by its
+links (RESEARCH.md, The road graph): a node with three or more roads near
+the line, else the bend itself; the roads leaving it are where the graph's
+pieces near it cross a circle `ARM_RADIUS` (18 m) round it, grouped by
+direction, and only those joined to the road the route drives.
+
+**What's blocked**, each row across a road's mouth, `MOUTH_GAP` past the
+widest road's edge, at most `MAX_PER_ROAD` (6) barriers, each a row
+`type` (`barriers.ROW_TYPES`):
+- `onward`: the road straight on (within `STRAIGHT_ON`, 30°).
+- `bendExit`: roads between straight on and the road taken: the outside
+  of a hairpin or sharp bend. Roads further round the other way than
+  `FAR_SIDE` (40°) are left open: nobody runs on into them.
+- `tHead`: with no road straight on, a row straight ahead past the far side
+  of the road turned onto (the head of a T).
+- `bendSide`: where the roads in and out run within `BEND_THROUGH` (45°)
+  of straight through the junction (a bend through it, not a T), no head
+  row; instead a row across a side road off the outside of the bend, if it
+  leaves within `SIDE_MAX` (115°) of straight on.
+- `offTrack`: turning onto a road `ROUGHER` (0.3) less drivable than the
+  one arrived on (a dirt track off a made road), the roads about as drivable
+  as the one arrived on are blocked whatever their angle, their arrows
+  pointing to the track.
+- `bigJunction`: junctions of a turn within `BIG_JUNCTION` (30 m) of each
+  other are one big junction, with one long row of up to `MAX_LONG` (8)
+  straight ahead past the turn instead.
+- Roundabouts (a closed loop of one-way roads, round enough and at most
+  `RING_MAX` 500 m round): `ringArm` across each road off that the route
+  passes, `ringPast` across the ring past where the route leaves it and
+  `ringBehind` behind where it joins.
+
+Rows are left out where they'd be on the route's own line, on top of
+another row, or more than `MAX_ROWS` (3) at a turn; and a turn where another
+part of the route (more than `OTHER_GAP`, 150 m, along it) passes within
+`CROSS_NEAR` (25 m) gets none: the route crosses itself there, and
+barriers would block its other part.
+
+**Standing them.** Barriers are `TSStatic` objects, each on the ground
+(`be:getSurfaceHeightBelow`, measured once, when it's made), tilted to
+follow the ground along it, or level at the lowest of its three
+measurements where the ground isn't a plain slope or is steeper than
+`TILT_MAX` (15°). A static made mid-game is only solid after
+`be:reloadCollision()`, which rebuilds the whole world's collision, so
+changes are batched into one rebuild once nothing has changed for
+`REBUILD_AFTER` (0.5 s); a new barrier where one stood before waits for it
+(RESEARCH.md, Props). Only turns within `RANGE` (900 m) of the car have
+barriers, kept until `RANGE_KEEP` (100 m) further; the graph only holds the
+roads near the car. Planned again every `PLAN_EVERY` (1 s), and at once after a rebase,
+keeping a plan made with the car nearer.
+
+**A route's stored plan.** Working the turns out each time costs time
+and depends on which roads have loaded, so a route keeps its plan, in its
+route file as `barriers` (section 5.3), made by its first clean run with
+a map. From GO on a run with barriers on and no plan by the current
+planner (`barriers.PLANNER`; raised when a change moves or adds barriers),
+each turn and roundabout is planned once, with the car within `SAVE_NEAR`
+(200 m) of it, so its roads are there; on the run recording the map
+(section 6.9), from the map so far, once `SETTLED` (100 m) of it has been
+driven past the turn. Each row is kept relative to the checkpoint nearest
+it, so a rebase moves it with the checkpoints. At the clean run's end (a
+sprint's finish, a circuit's first lap; after the map's saved) the plan is
+checked against the whole map: rows where the route crosses itself are
+left out, and if every turn of the map was planned (one needing no
+barriers counts), the rows are saved as sets, their positions and the way
+their arrows point in lat, lon and compass degrees. Otherwise nothing is
+saved, barriers are planned as they're driven, and the next clean run tries
+again. A reset, cancel or restart drops the plan being kept.
+
+A route with a plan stands its sets as they are within range, planning
+nothing; editing it too, until the edit changes the course (which drops
+the plan with the map). With **Enable Barriers** off, nothing is planned,
+kept or stood, and a route's plan is left in its file, unused.
+
+`beamng.log` says what happened at each turn as it changes (its turn,
+roads, rows and why), where the plan came from, and whether a run's plan
+was stored. With **Debug Barriers** (a dev setting, section 7) the same
+show on screen, each barrier's arrows and its turn's label are drawn over
+it, and the roads round each turn and checkpoint near the car are saved to
+`settings/earthTimeTrial/barriers_debug.json`, to replay a turn outside the
+game.
+
 ## 7. Settings
 
 Saved in `settings/earthTimeTrial/settings.json` (missing or unreadable values
@@ -1277,8 +1405,9 @@ at first. Those aren't settings and aren't in the dialog
 settings dialog in the app's panel, like the one for making a route:
 
 Set into the panel like the timer's screen (the same dark inset face,
-shading, rim, lip and glare), in three sections, **Driving**,
-**Checkpoints** and **Creation**, a line under each but the last, each setting's grey note
+shading, rim, lip and glare), in four sections, **Driving**,
+**Checkpoints**, **Props** and **Creation** (and **Dev** in a dev build),
+a line under each but the last, each setting's grey note
 wrapping to fit:
 
 - Driving: **Enable GPS route for next checkpoint** (on; the GPS follows
@@ -1314,9 +1443,19 @@ wrapping to fit:
   it and isn't taken). Checkpoints added from then on (Add from vehicle, Add
   from GPS, on Create or Edit Route) get this width; ones already placed
   keep theirs.
+- Props: **Enable Barriers**, marked *Experimental* in yellow, with
+  "Concrete barriers across wrong turns" below in smaller grey (on):
+  `barriers`. Barriers across the roads off a route's turns (section 6.11);
+  off, none are planned or stood, and routes' stored plans are ignored.
 - Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)
+- Dev, only in a dev build (any version but a release's plain X.Y.Z;
+  `settings.DEV_KEYS`, read as off in a release): **Place Ramp at Finish
+  when Editing** (off): `devRampWhenEditing`, the Metal Ramp on a sprint's
+  finish while making a route; and **Debug Barriers**, with "Labels, arrows,
+  on-screen notes and barriers_debug.json" below (off): `devBarrierDebug`
+  (section 6.11). `beamng.log`'s barrier lines are written either way.
 
 **Save** (left) is enabled only when something differs from what's saved; it
 saves and leaves the panel open. There's no Close: it's a tab like the
@@ -1339,7 +1478,7 @@ earth-custom-time-trials/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  raceMarkers.lua  minimapMarks.lua  settings.lua
-      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua  cutscene.lua
+      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua  cutscene.lua  barriers.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
@@ -1360,6 +1499,7 @@ earth-custom-time-trials/
     trace_spec.lua
     transfer_spec.lua
     cutscene_spec.lua
+    barriers_spec.lua  barriersRoads.lua   # barriersRoads: real roads from the game, for the specs
   tools/
     build.py                            # zips mod/ into dist/
   CHANGELOG.md                          # what's new in each release
