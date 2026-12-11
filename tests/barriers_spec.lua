@@ -603,6 +603,28 @@ describe('barriers.update', function()
     assert.equal(1, said)
   end)
 
+  it('saves the roads round each checkpoint near the car, with what the game gives on links (debugging)', function()
+    local saved
+    local realWrite = rawget(_G, 'jsonWriteFile')
+    _G.jsonWriteFile = function(_, data) saved = data end
+    -- the game's links can be tables: one-way and so on
+    g.nodes.J.links.N1 = { oneWay = true, drivability = 1 }
+    local ok, err = pcall(barriers.update, route, false, p(0, -90), 0.1, 1)
+    _G.jsonWriteFile = realWrite
+    assert(ok, err)
+    assert.is_not_nil(saved, 'the dump written')
+    local e = saved.checkpoints['checkpoint ' .. barriers.label(2, 3, false)]
+    assert.is_not_nil(e, 'the middle checkpoint, 90 m off, saved')
+    assert.is_nil(saved.checkpoints['checkpoint ' .. barriers.label(1, 3, false)], 'the start, 210 m off, not yet')
+    local found = false
+    for _, n in ipairs(e.nodes) do
+      for _, d in ipairs(n.data or {}) do
+        if d.oneWay == true and d.drivability == 1 then found = true end
+      end
+    end
+    assert.is_true(found, 'the link\'s one-way saved')
+  end)
+
   it('plans again after a rebase, moving them', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     local shifted = {}

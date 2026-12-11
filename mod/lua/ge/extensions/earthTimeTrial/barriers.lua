@@ -81,6 +81,7 @@ M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it 
 M.FLIP = false         -- turn every barrier round (if the model's arrows turn out the other way)
 M.DUMP_FILE = 'settings/earthTimeTrial/barriers_debug.json'
 M.DUMP_RADIUS = 120    -- m round each checkpoint: the graph saved
+M.DUMP_NEAR = 200      -- m: every checkpoint this near the car has the roads round it saved too (once)
 
 -- ---------------------------------------------------------------------------
 -- Pure planning
@@ -1028,6 +1029,7 @@ end
 M.version = nil   -- the mod's version, for the log (set by the extension)
 
 local dump = {}   -- label -> what was saved for it (DUMP_FILE)
+local cpDumped = {} -- checkpoint index -> its roads saved (DUMP_NEAR)
 
 local function r1(v) return math.floor((v or 0) * 10 + 0.5) / 10 end
 
@@ -1055,8 +1057,29 @@ local function dumpCheckpoint(label, c, graph, why)
       if not nd then goto continue end
       local links = {}
       for l in pairs(graph.index.adj[id] or {}) do links[#links + 1] = keep[l] and sid(l) or ('out:' .. sid(l)) end
-      e.nodes[#e.nodes + 1] = { id = sid(id), x = r1(nd.pos.x - c.cp.pos.x), y = r1(nd.pos.y - c.cp.pos.y),
-                                z = r1((nd.pos.z or 0) - (c.cp.pos.z or 0)), r = r1(nd.radius), links = links }
+      local entry = { id = sid(id), x = r1(nd.pos.x - c.cp.pos.x), y = r1(nd.pos.y - c.cp.pos.y),
+                      z = r1((nd.pos.z or 0) - (c.cp.pos.z or 0)), r = r1(nd.radius), links = links }
+      -- what else the game gives: the node's other plain fields, and each
+      -- link it lists that's a table (one-way and so on), as { to, ... }
+      for k, v in pairs(nd) do
+        local t = type(v)
+        if k ~= 'pos' and k ~= 'radius' and k ~= 'links' and (t == 'number' or t == 'string' or t == 'boolean') then
+          entry.extra = entry.extra or {}
+          entry.extra[tostring(k)] = v
+        end
+      end
+      for l, v in pairs(nd.links or {}) do
+        if type(v) == 'table' then
+          local d = { to = keep[l] and sid(l) or ('out:' .. sid(l)) }
+          for k, w in pairs(v) do
+            local t = type(w)
+            if t == 'number' or t == 'string' or t == 'boolean' then d[tostring(k)] = w end
+          end
+          entry.data = entry.data or {}
+          entry.data[#entry.data + 1] = d
+        end
+      end
+      e.nodes[#e.nodes + 1] = entry
       ::continue::
     end
   end
@@ -1105,7 +1128,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
   clock = clock + (dt or 0)
   drawDebug()
   if not cps then
-    if active then debug('off (no run or route being made)'); active, status, noneSaid, source = false, {}, false, nil end
+    if active then debug('off (no run or route being made)'); active, status, noneSaid, source, cpDumped = false, {}, false, nil, {} end
     if next(plans) or next(objs) then
       plans, planPos = {}, {}
       sync()
@@ -1232,6 +1255,20 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
       elseif #cands > 0 then noneSaid = false end
       plans = fresh
       for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
+      -- (debugging) the roads round each checkpoint near the car, turn or
+      -- not, once each
+      if M.DEBUG and graph and carPos then
+        for i = 1, #cps do
+          local cp = cps[i]
+          if cp and not cpDumped[i] and dist2d(cp.pos, carPos) <= M.DUMP_NEAR then
+            local prev = (cps[i - 1] or cp).pos
+            local nxt = (cps[i + 1] or cp).pos
+            local okD, errD = pcall(dumpCheckpoint, 'checkpoint ' .. M.label(i, #cps, circuit),
+              { cp = cp, prev = prev, next = nxt }, graph, 'the roads round the checkpoint')
+            if okD then cpDumped[i], dumped = true, true else warn('saving the roads', errD) end
+          end
+        end
+      end
       if dumped then writeDump() end
       sync()
     end
@@ -1256,6 +1293,7 @@ function M.clear(rebuild)
   counts.dzLo, counts.dzHi = nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
+  cpDumped, dump = {}, {}
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end
