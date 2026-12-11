@@ -83,6 +83,9 @@ M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers 
 M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
 M.GROUND_REACH = 5     -- m below it the ground may be (further: the measurement isn't trusted)
 M.REGROUND_MOVE = 4    -- m: a barrier moved further (its plan changed) has its ground measured again
+M.TILT_INSET = 0.4     -- m in from each end of a barrier: where the ground is measured for its tilt
+M.TILT_MAX = 15        -- degrees: a slope along a barrier steeper than this isn't trusted (it stands level)
+M.TILT_BEND = 0.15     -- m: the ground under its middle this far off the line between its ends: not a slope
 M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it on screen (M.say), draw
                        -- each barrier's arrow direction over it and save the roads round each checkpoint
                        -- (DUMP_FILE)
@@ -1194,11 +1197,21 @@ function M.yawQuat(yaw)
   return { 0, 0, math.sin(h), math.cos(h) }
 end
 
-local function gameRot(yaw)
+-- tilt: degrees its length (the model's x) rises towards +x, following
+-- the ground along it; its facing (the model's y) stays level.
+local function gameRot(yaw, tilt)
   local qfd, v3 = rawget(_G, 'quatFromDir'), rawget(_G, 'vec3')
   if qfd and v3 then
     local r = math.rad(yaw)
-    local ok, q = pcall(qfd, v3(math.sin(r), math.cos(r), 0), v3(0, 0, 1))
+    local fx, fy = math.sin(r), math.cos(r)   -- its facing, level
+    local ux, uy, uz = 0, 0, 1
+    if tilt and tilt ~= 0 then
+      -- its length, sloped: X; up is X x Y (Y its facing, level)
+      local t = math.rad(tilt)
+      local xx, xy, xz = math.cos(r) * math.cos(t), -math.sin(r) * math.cos(t), math.sin(t)
+      ux, uy, uz = -xz * fy, xz * fx, xx * fy - xy * fx
+    end
+    local ok, q = pcall(qfd, v3(fx, fy, 0), v3(ux, uy, uz))
     if ok and q then return { q.x, q.y, q.z, q.w } end
   end
   return M.yawQuat(yaw)
@@ -1246,13 +1259,13 @@ local function gameMake(b)
     local e = o:getWorldBox():getExtents()
     if e and e.x and e.x > 0.5 then length = e.x end
   end)
-  local q = gameRot(b.yaw)
+  local q = gameRot(b.yaw, b.tilt)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
   return o, length
 end
 
 local function gameMove(o, b)
-  local q = gameRot(b.yaw)
+  local q = gameRot(b.yaw, b.tilt)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
 end
 
@@ -1348,18 +1361,45 @@ end
 
 -- How far below (negative) or above a barrier's planned height the ground
 -- is, or 0 when it can't be measured.
-local function ground(b)
-  local ok, h = pcall(game.ground, b.x, b.y, b.z)
-  if ok and type(h) == 'number' then return h - b.z end
-  return 0
+local function groundAt(x, y, z)
+  local ok, h = pcall(game.ground, x, y, z)
+  if ok and type(h) == 'number' then return h end
+  return nil
 end
 
--- b, as made or moved: at its planned height plus dz.
-local function onGround(b, dz)
-  if not dz or dz == 0 then return b end
+-- How far below (negative) or above b's planned height the ground is (0
+-- when it can't be measured), and its tilt (degrees its length rises
+-- towards the model's +x, from the ground under its two ends, TILT_INSET in:
+-- 0 on a slope too steep, uneven or unmeasured).
+local function ground(b)
+  local hc = groundAt(b.x, b.y, b.z)
+  local dz, tilt = hc and (hc - b.z) or 0, 0
+  if b.ax then
+    local half = (length or M.LENGTH) / 2 - M.TILT_INSET
+    local h1 = groundAt(b.x - b.ax * half, b.y - b.ay * half, b.z)
+    local h2 = groundAt(b.x + b.ax * half, b.y + b.ay * half, b.z)
+    if h1 and h2 and half > 0.2 then
+      local t = deg(atan2(h2 - h1, 2 * half))
+      local even = not hc or math.abs(hc - (h1 + h2) / 2) <= M.TILT_BEND
+      if math.abs(t) <= M.TILT_MAX and even then
+        dz = (h1 + h2) / 2 - b.z
+        -- (the model's +x: along (ax, ay) or against it, as it's turned)
+        local r = math.rad(b.yaw or 0)
+        local side = math.cos(r) * b.ax - math.sin(r) * b.ay
+        tilt = side >= 0 and t or -t
+      end
+    end
+  end
+  return dz, tilt
+end
+
+-- b, as made or moved: at its planned height plus dz, tilted.
+local function onGround(b, dz, tilt)
+  if (not dz or dz == 0) and (not tilt or tilt == 0) then return b end
   local c = {}
   for k, v in pairs(b) do c[k] = v end
-  c.z = b.z + dz
+  c.z = b.z + (dz or 0)
+  c.tilt = tilt
   return c
 end
 
@@ -1377,12 +1417,13 @@ local function sync()
     if not e then
       -- stood on the ground (the road graph's heights are the road's, not
       -- always the ground's where a barrier stands)
-      local dz = ground(b)
+      local dz, tilt = ground(b)
       counts.dzLo = math.min(counts.dzLo or dz, dz)
       counts.dzHi = math.max(counts.dzHi or dz, dz)
-      local ok, o, len = pcall(game.make, onGround(b, dz))
+      counts.tiltMax = math.max(counts.tiltMax or 0, math.abs(tilt))
+      local ok, o, len = pcall(game.make, onGround(b, dz, tilt))
       if ok and o then
-        objs[key] = { obj = o, b = b, dz = dz, epoch = planEpoch }
+        objs[key] = { obj = o, b = b, dz = dz, tilt = tilt, epoch = planEpoch }
         counts.made = counts.made + 1
         dirty, quiet = true, 0
         if len and not length then
@@ -1393,9 +1434,9 @@ local function sync()
     elseif changed(e.b, b) then
       -- the same ground as when made (measuring again would find the barrier
       -- itself), unless its plan moved it well away in the same frame
-      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz = ground(b) end
+      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz, e.tilt = ground(b) end
       e.epoch = planEpoch
-      local ok, err = pcall(game.move, e.obj, onGround(b, e.dz))
+      local ok, err = pcall(game.move, e.obj, onGround(b, e.dz, e.tilt))
       if not ok then warn('moving one', err) end
       e.b = b
       counts.moved = counts.moved + 1
@@ -1403,12 +1444,12 @@ local function sync()
     end
   end
   if counts.made + counts.moved + counts.removed > 0 then
-    local onto = counts.dzLo and string.format(' (new ones stood %+.2f to %+.2f m from the road graph\'s height, onto the ground)',
-      counts.dzLo, counts.dzHi) or ''
+    local onto = counts.dzLo and string.format(' (new ones stood %+.2f to %+.2f m from the road graph\'s height, onto the ground, tilted up to %.0f deg)',
+      counts.dzLo, counts.dzHi, counts.tiltMax or 0) or ''
     debug(string.format('made %d, moved %d, removed %d: %d now%s', counts.made, counts.moved, counts.removed, M.count(), onto),
       counts.made + counts.removed > 0)
     counts.made, counts.moved, counts.removed = 0, 0, 0
-    counts.dzLo, counts.dzHi = nil, nil
+    counts.dzLo, counts.dzHi, counts.tiltMax = nil, nil, nil
   end
 end
 
@@ -1737,7 +1778,7 @@ function M.clear(rebuild)
   plans, planPos = {}, {}
   for key in pairs(objs) do removeKey(key) end
   counts.made, counts.moved, counts.removed = 0, 0, 0
-  counts.dzLo, counts.dzHi = nil, nil
+  counts.dzLo, counts.dzHi, counts.tiltMax = nil, nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
   cpDumped, dump, rings = {}, {}, {}

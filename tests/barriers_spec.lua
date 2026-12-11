@@ -667,7 +667,8 @@ describe('barriers.update', function()
     barriers.update(route, false, p(0, -100), 0.1, 1)
     assert.equal(3, #made)
     for _, o in ipairs(made) do assert.near(-0.5, o.b.z, 1e-6, 'half a metre down, on the ground') end
-    assert.equal(3, grounds)
+    local measured = grounds
+    assert.truthy(measured >= 3, 'measured when made')
     -- a rebase: the same barriers, moved; not measured again (it would find
     -- the barrier itself)
     for _, n in pairs(g.nodes) do n.pos = { x = n.pos.x + 10, y = n.pos.y, z = 0 } end
@@ -676,7 +677,7 @@ describe('barriers.update', function()
     for i, c in ipairs(route) do shifted[i] = cp(c.pos.x + 10, c.pos.y) end
     barriers.update(shifted, false, p(10, -100), 0.01, 2)
     assert.equal(3, #movedTo)
-    assert.equal(3, grounds)
+    assert.equal(measured, grounds, 'not measured again')
     for _, b in ipairs(movedTo) do assert.near(-0.5, b.z, 1e-6) end
   end)
 
@@ -755,6 +756,43 @@ describe('barriers.update', function()
       end
     end
     assert.is_true(found, 'the link\'s one-way saved')
+  end)
+
+  it('tilts them to follow the ground sloping along them', function()
+    local made = {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      move = function() end, remove = function() end, rebuild = function() end,
+      range = function() return barriers.RANGE end,
+      -- the ground rising 1 m in 10 to the east
+      ground = function(x, y, z) return x / 10 end,
+    })
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    assert.equal(3, #made)
+    local slope = math.deg(math.atan(1 / 10))
+    for _, o in ipairs(made) do
+      local b = o.b
+      -- the row across the road north runs east-west: tilted by the slope,
+      -- rising towards the model's +x if that's east
+      local r = math.rad(b.yaw)
+      local east = math.cos(r) > 0
+      assert.near(east and slope or -slope, b.tilt, 1e-6)
+      assert.near(b.x / 10, b.z, 1e-6, 'its middle on the ground')
+    end
+  end)
+
+  it('stands them level on ground too steep or uneven to trust', function()
+    local made = {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      move = function() end, remove = function() end, rebuild = function() end,
+      range = function() return barriers.RANGE end,
+      ground = function(x, y, z) return x end,   -- 45 degrees
+    })
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    for _, o in ipairs(made) do assert.is_true(o.b.tilt == nil or o.b.tilt == 0) end
   end)
 
   it('plans again after a rebase, moving them', function()
