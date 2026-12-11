@@ -202,6 +202,10 @@ us, beyond the table in DESIGN.md section 3.1:
   and their half widths). Not yet confirmed in game.
 - **[game]** The game can drop a node from the graph while a search grid
   made earlier still lists it: look a node up again before using it.
+- **[game]** Opening a route near a junction, the graph round it was still
+  filling in for several seconds: a row planned at once came out 5 barriers
+  wide, and 6 five seconds later. Something worked out from the roads as
+  soon as they appear can change as they finish loading.
 - **[game]** In BeamNG.Earth's graph a link's value (`nodes[a].links[b]`)
   is a table: `oneWay` (boolean), `inNode` and `outNode` (the node ids at
   its two ends; a one-way link runs from `inNode` to `outNode`), `lanes`
@@ -241,6 +245,10 @@ run drove) is like, for finding a route's turns.
 
 ### Vehicles
 
+- **[source]** The route map's points are converted to game coordinates
+  with no altitude (`geo.toGame(lat, lon, 0)`), so their height means
+  nothing: take heights from the road graph's nodes. A row that took its
+  height from a turn of the map stood about 130 m underground, out of sight.
 - **[game]** `veh:getSpawnWorldOOBB()` gives the car's bounding box:
   `getCenter()`, `getHalfExtents()`, `getAxis(i)`. The axes aren't
   necessarily numbered forward/right/up, so project them onto the car's
@@ -394,6 +402,11 @@ run drove) is like, for finding a route's turns.
   a few metres above. Once the prop's collision is built the search finds
   the prop itself, so measure once, when it's made, and keep that height
   when it's moved.
+- **[game]** A `TSStatic` moved or deleted keeps its collision where it
+  was until the next `be:reloadCollision()`. A barrier made just after
+  others had moved, before the rebuild, measured the ground on top of an old
+  one's collision and stood 1.1 m up. Make no new prop where one stood until
+  the collision has been rebuilt.
 - **[game]** Props stood level, each at the ground's height under its
   middle, step like stairs in a row on a sloping road: next to each other
   they're at different heights.
