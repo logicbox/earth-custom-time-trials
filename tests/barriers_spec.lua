@@ -401,6 +401,29 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     end
   end)
 
+  it('blocks the made road carrying on where the route leaves it for a dirt track, however sharply it bends', function()
+    -- as on the way up Vesuvius: down a made road from the north-west, the
+    -- route bending right onto a dirt track going on south; the made road
+    -- doubles back west-south-west
+    local g = graph({ A = { -80, 40 }, A1 = { -10, 5 }, J = { 0, 0 }, D = { 5, -100 }, W1 = { -12, -8 }, W = { -100, -20 } },
+      { { 'A', 'A1' }, { 'A1', 'J' }, { 'J', 'D' }, { 'J', 'W1' }, { 'W1', 'W' } }, 3)
+    local made, dirt = { drivability = 0.9 }, { drivability = 0.2 }
+    g.nodes.A.links.A1, g.nodes.A1.links.J, g.nodes.J.links.W1, g.nodes.W1.links.W = made, made, made, made
+    g.nodes.J.links.D = dirt
+    local line = { p(-80, 40), p(-10, 5), p(0, 0), p(5, -100) }
+    local list, why = planLine(line, g)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do
+      -- across the made road west of J, not the track
+      assert.truthy(b.x < -3 and b.y < 2 and b.y > -15, string.format('(%.1f, %.1f)', b.x, b.y))
+    end
+    -- the same, all made road: nothing (the road bending back is behind the turn)
+    g.nodes.J.links.D = made
+    g.index = nil
+    local none = planLine(line, g)
+    assert.equal(0, #none)
+  end)
+
   it('blocks nothing where another part of the route crosses the junction (a figure of eight)', function()
     -- a right turn at a crossroads; later the route comes back through it
     -- on a diagonal

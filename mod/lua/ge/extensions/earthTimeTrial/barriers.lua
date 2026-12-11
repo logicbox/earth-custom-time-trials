@@ -55,6 +55,8 @@ M.CORNER_PATH = 60     -- m: how much of the line round a turn is kept, to see w
 M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the stretch its junctions are looked for on
 M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
+M.ROUGHER = 0.3        -- drivability: a road left by this much rougher than the one arrived on (a dirt track)...
+M.SAME_ROAD = 0.1      -- ...and a road leaving this near as drivable as the one arrived on (it carrying on): that's blocked
 M.BEND_THROUGH = 45    -- degrees: roads in and out of a junction this near straight on there: a bend round it, not a T
 M.NEAR_DIR = 6         -- m from a junction's centre: where the way a road leaves it is taken (for BEND_THROUGH)
 M.SIDE_MAX = 115       -- degrees from straight on at most: a side road off the outside of such a bend that's blocked
@@ -142,7 +144,13 @@ function M.index(nodes)
   local floor = math.floor
   local function file(id, n, l, m)
     local p, q = n.pos, m.pos
-    local e = { a = p, b = q, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l }
+    -- (how drivable the game says it is, where its link says, at either
+    -- end: a dirt track low)
+    local data = n.links[l]
+    if type(data) ~= 'table' then data = m.links and m.links[id] end
+    if type(data) ~= 'table' then data = nil end
+    local e = { a = p, b = q, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l,
+                drive = data and tonumber(data.drivability) or nil }
     local ka = cellKey(floor(p.x / g), floor(p.y / g))
     local c = cells[ka]
     if not c then c = {}; cells[ka] = c end
@@ -525,7 +533,10 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- there), and out along it until the whole row is clear of the roads the
   -- route takes (a road leaving at a shallow angle is still in the road
   -- arrived on or left by a few metres out)
+  local blockedArm = {}
   local function block(r, a)
+    if blockedArm[r] then return end
+    blockedArm[r] = true
     blocked = blocked + 1
     local name = tostring(math.floor(a + 0.5))
     local function at(d)
@@ -626,6 +637,26 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       end
     end
     return true
+  end
+  -- leaving the road arrived on for a much rougher one (a dirt track off
+  -- a made road): that road carrying on, whichever way it goes (even
+  -- bending back sharply), is the way people go wrong
+  local function drive(r)
+    local best = nil
+    for _, q in ipairs(r.pts) do
+      if q.piece and q.piece.drive then best = math.max(best or 0, q.piece.drive) end
+    end
+    return best
+  end
+  local da, dl = drive(arrive), drive(leave)
+  if da and dl and da - dl >= M.ROUGHER then
+    for _, r in ipairs(found) do
+      if r ~= arrive and r ~= leave and not blockedArm[r] then
+        local dr = drive(r)
+        local a = M.signedAngle(fx, fy, r.x, r.y)
+        if dr and dr >= da - M.SAME_ROAD then block(r, a) end
+      end
+    end
   end
   local head = ''
   if not straight and across and bendThrough() then
