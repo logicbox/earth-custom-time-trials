@@ -106,6 +106,7 @@ M.LENGTH = 3           -- m, one barrier's length, until the model's own is meas
 M.MAX_PER_ROAD = 6     -- barriers in one row at most
 M.RANGE = 900          -- m from the car to a checkpoint (BeamNG.Earth drops road tiles past ~960 m)
 M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
+M.LOOK_AROUND = 300    -- m round a checkpoint looked at while making a route: barriers shown (the extension)
 M.PLAN_EVERY = 1       -- s between plans
 M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again

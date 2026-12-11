@@ -1536,6 +1536,7 @@ function M.lookAtCheckpoint(i)
     pcall(cam.setPosRot, 0, eye.x, eye.y, eye.z, rot.x, rot.y, rot.z, rot.w)
     look.cam = 'free'
   end
+  look.index = i   -- (barriers stood round it while looking, if it's far: see barrierFocus)
   st.lookCamera = look
   pushState()
 end
@@ -2353,6 +2354,20 @@ local function keepBarriers(pos)
   logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d)', route.id, #out, barriers.PLANNER))
 end
 
+-- Where the barriers are stood round while making a route: the car; or,
+-- while looking at a checkpoint (the eye) too far off for the car's range to
+-- show the barriers round it (barriers.LOOK_AROUND m), that checkpoint, so
+-- they're seen as a run would show them. (The road graph there may not have
+-- loaded: a route's stored plan doesn't need it.)
+local function barrierFocus(frames, carPos)
+  local look = st.lookCamera
+  local f = look and look.index and frames[look.index]
+  if not (f and f.pos and carPos) then return carPos end
+  local dx, dy = f.pos.x - carPos.x, f.pos.y - carPos.y
+  if math.sqrt(dx * dx + dy * dy) + barriers.LOOK_AROUND <= barriers.RANGE then return carPos end
+  return f.pos
+end
+
 -- The way the route arrives at a checkpoint (cp, its game frame, and the
 -- frame of the checkpoint before), as a gate faces: a gate's heading; else
 -- the checkpoint's own saved heading (the car's, placed from the car); or,
@@ -2689,8 +2704,8 @@ update = function(dtReal, dtSim, _dtRaw)
         end
       end
       local line = ed and ed.barrierLine
-      if settings.get('barriers') then barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line,
-        ed and ed.storedBarriers) end
+      if settings.get('barriers') then barriers.update(frames, circuit or false, barrierFocus(frames, carPos), dtReal,
+        geo.originEpoch(), geo.rebasing(), line, ed and ed.storedBarriers) end
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
