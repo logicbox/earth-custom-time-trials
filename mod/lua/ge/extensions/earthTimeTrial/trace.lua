@@ -21,7 +21,7 @@ local M = {}
 
 M.STEP = 10        -- m between samples
 M.JUMP = 50        -- m in one frame: a teleport or warp, not driving
-M.SIMPLIFY = 4     -- m: Douglas-Peucker tolerance
+M.SIMPLIFY = 2     -- m: Douglas-Peucker tolerance
 M.SMOOTH = 50      -- m either side the altitude is averaged over
 M.HEIGHTS = 100    -- points in the height graph
 M.MIN_LENGTH = 50  -- m: a shorter trace isn't kept
