@@ -59,6 +59,9 @@ M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets 
 M.LINE_CLEAR = 2.5     -- m: a row of a turn of the route's map with a barrier end nearer the line driven is left out
 M.ROW_OVERLAP = 2      -- m: a row with a barrier this near one of another row's is left out (they overlap)
 M.MAX_ROWS = 3         -- rows a turn may have at most (a big junction): those nearest the turn are kept
+M.BIG_JUNCTION = 30    -- m: two or more junctions of a turn with rows this near each other are one big junction
+M.MAX_LONG = 8         -- barriers in the one long row a big junction gets, at most
+M.LONG_REACH = 40      -- m straight ahead of the turn at most, for the long row to be clear of the route
 M.RING_MAX = 500       -- m round: a loop of one-way roads longer than this isn't a roundabout
 M.RING_ROUND = 0.03    -- how round a loop must be to be a roundabout: its area over its length squared (a circle 0.08)
 M.RING_NEAR = 4        -- m past a road's half width: the route's line this near a piece of a ring drives it
@@ -323,7 +326,7 @@ local function centreOf(nodes, adj, pieces, pos)
   return { x = pos.x, y = pos.y, z = pos.z or 0 }, 'checkpoint', 0
 end
 
-local pathArms, keepRows
+local pathArms, keepRows, makeRow, longRow
 -- The roads (of found, from arms) the line path comes in along and goes out
 -- along: where it first and last crosses the circle of radius r round c.
 -- Also the way the line goes where it comes in (fx, fy) and how far it
@@ -538,6 +541,49 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   return blocked, head
 end
 
+-- One long row for a turn through a big junction: square to the way the
+-- route arrives ((fx, fy)), straight ahead past the turn (cp.pos) on the
+-- line it arrives along, as far out as it needs to be clear of the line
+-- driven (cp.path) by LINE_CLEAR, as wide as the road surface there
+-- (pieces) up to MAX_LONG barriers, its arrows the way the route turns.
+longRow = function(cp, pieces, fx, fy, turn, len)
+  local ax, ay = fy, -fx   -- along the row
+  local function onRoad(q)
+    for _, e in ipairs(pieces) do
+      if M.segDist(e.a, e.b, q) <= math.max(e.ra, e.rb) then return true end
+    end
+    return false
+  end
+  local function nearLine(q)
+    local best = math.huge
+    for i = 1, #cp.path - 1 do best = math.min(best, M.segDist(cp.path[i], cp.path[i + 1], q)) end
+    return best
+  end
+  for d = M.MOUTH_MIN, M.LONG_REACH do
+    local c = { x = cp.pos.x + fx * d, y = cp.pos.y + fy * d, z = cp.pos.z or 0 }
+    -- the road surface across, either side of the line arrived along
+    local lo, hi = 0, 0
+    if onRoad(c) then
+      while lo > -M.MAX_LONG * len / 2 and onRoad({ x = c.x + ax * (lo - 1), y = c.y + ay * (lo - 1) }) do lo = lo - 1 end
+      while hi < M.MAX_LONG * len / 2 and onRoad({ x = c.x + ax * (hi + 1), y = c.y + ay * (hi + 1) }) do hi = hi + 1 end
+    else
+      lo, hi = -len, len   -- (off the road: a short row, as at the head of a T)
+    end
+    local mid = (lo + hi) / 2
+    local width = math.max(len, hi - lo)
+    local list = {}
+    makeRow(list, 'long', c.x + ax * mid, c.y + ay * mid, c.z, fx, fy, width, turn > 0, len)
+    local clear = true
+    for _, b in ipairs(list) do
+      for _, e in ipairs({ -len / 2, 0, len / 2 }) do
+        if nearLine({ x = b.x + b.ax * e, y = b.y + b.ay * e }) < M.LINE_CLEAR + 0.5 then clear = false end
+      end
+    end
+    if clear then return list end
+  end
+  return {}
+end
+
 -- Of a turn's barriers (list, from junctionRows), the rows to keep: none
 -- with a barrier end within LINE_CLEAR of the line driven (path), nor a
 -- barrier within ROW_OVERLAP of one in a row already kept, and MAX_ROWS at
@@ -646,9 +692,11 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
                                     or 'no junction node: round the turn' } }
     end
     local notes = {}
+    local withRows = {}   -- the centres that gave rows
     for n, ce in ipairs(centres) do
       local prefix = #centres > 1 and ('j' .. n .. '/') or ''
       local found = arms(nodes, adj, pieces, ce.c, M.ARM_RADIUS)
+      local before = #out
       local note
       if #found < 3 then
         note = string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, ce.where)
@@ -665,7 +713,22 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
           note = string.format('%d road(s) blocked%s, %d roads, %s', blocked, head, #found, ce.where)
         end
       end
+      if #out > before then withRows[#withRows + 1] = ce.c end
       notes[#notes + 1] = (#centres > 1 and ('junction ' .. n .. ': ') or '') .. note
+    end
+    -- two or more of its junctions with rows close together: one big
+    -- junction (its parts taken for junctions of their own give rows that
+    -- make little sense), given one long row instead
+    local big = false
+    for i = 1, #withRows do
+      for j = i + 1, #withRows do
+        if dist2d(withRows[i], withRows[j]) <= M.BIG_JUNCTION then big = true end
+      end
+    end
+    if big then
+      local long = longRow(cp, pieces, inx, iny, turn, len)
+      return long, string.format('turn %d deg (%s), a big junction (%s): one long row straight ahead, %d barrier(s)',
+        math.floor(turn + 0.5), dir, table.concat(notes, '; '), #long)
     end
     -- (a big junction, its parts taken for junctions of their own, can
     -- give rows on the route, rows over each other and too many: those
@@ -1109,7 +1172,7 @@ end
 -- A row of barriers centred at (px, py, pz) across direction (dx, dy) (the
 -- road's way, unit), width m wide; right: its arrows to the right of
 -- someone looking along (dx, dy), else to the left. Added to list.
-local function makeRow(list, key, px, py, pz, dx, dy, width, right, len)
+makeRow = function(list, key, px, py, pz, dx, dy, width, right, len)
   local ax, ay = dy, -dx
   local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
   local yx, yy = dx, dy

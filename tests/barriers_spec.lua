@@ -443,10 +443,20 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
     end
   end)
 
-  it('leaves out rows on the route, over each other or too many, at a big junction', function()
+  it('gives a big junction one long row straight ahead, off the route', function()
     local case = roads.bigJunction
     local list, why = plan(case)
-    assert.truthy(why:find('left out', 1, true), why)
+    assert.truthy(why:find('one long row straight ahead', 1, true), why)
+    assert.truthy(#list >= 3, why)
+    for _, b in ipairs(list) do assert.truthy(b.key:find('^long:'), b.key) end
+    -- square to the way the route arrives (from prev), arrows to the right (a right turn)
+    local fx, fy = -case.prev[1], -case.prev[2]
+    local l = math.sqrt(fx * fx + fy * fy)
+    fx, fy = fx / l, fy / l
+    for _, b in ipairs(list) do
+      assert.near(0, b.ax * fx + b.ay * fy, 1e-6)
+      assert.truthy(b.arx * fy - b.ary * fx > 0.9, 'arrows right')
+    end
     local rows = {}
     for _, b in ipairs(list) do
       rows[b.key:match('^(.*):%d+$')] = true
