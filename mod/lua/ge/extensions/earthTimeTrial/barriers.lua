@@ -121,9 +121,10 @@ M.TILT_BEND = 0.15     -- m: the ground under its middle this far off the line b
 M.SAVE_NEAR = 200      -- m: a turn is planned for keeping (a run's plan to store) only with the car this near
 M.SETTLED = 100        -- m of the map driven past a turn, while it's still being driven, before it's planned so
 M.REC_MATCH = 20       -- m: a kept turn this near one of the finished map's is the same turn
-M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it on screen (M.say), draw
-                       -- each barrier's arrow direction over it and save the roads round each checkpoint
-                       -- (DUMP_FILE)
+M.DEBUG = true         -- log every checkpoint's outcome as it changes (beamng.log)
+M.SHOW_DEBUG = false   -- and show it on screen (M.say), draw each barrier's arrow direction and its
+                       -- checkpoint's label over it, and save the roads round each checkpoint
+                       -- (DUMP_FILE): set by the extension (a dev setting)
 M.FLIP = false         -- turn every barrier round (if the model's arrows turn out the other way)
 M.DUMP_FILE = 'settings/earthTimeTrial/barriers_debug.json'
 M.DUMP_RADIUS = 120    -- m round each checkpoint: the graph saved
@@ -1711,7 +1712,7 @@ M.say = nil
 local function debug(msg, onScreen)
   if not M.DEBUG then return end
   info(msg)
-  if onScreen and M.say then pcall(M.say, 'Barriers: ' .. msg) end
+  if onScreen and M.SHOW_DEBUG and M.say then pcall(M.say, 'Barriers: ' .. msg) end
 end
 
 local status = {}     -- checkpoint index -> its last reason, so each change is logged once
@@ -1942,7 +1943,7 @@ end
 -- first of a row its checkpoint's label (debugging, each frame).
 local function drawDebug()
   local dd = rawget(_G, 'debugDrawer')
-  if not (M.DEBUG and dd and next(objs)) then return end
+  if not (M.SHOW_DEBUG and dd and next(objs)) then return end
   pcall(function()
     for _, e in pairs(objs) do
       local b = e.b
@@ -2164,7 +2165,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
             status[c.i] = base
             debug(string.format('%s (%.0f m away): %s', label,
               carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
-            if M.DEBUG then
+            if M.SHOW_DEBUG then
               local okD, errD = pcall(dumpCheckpoint, label, c, graph, why)
               if okD then dumped = true else warn('saving the roads', errD) end
             end
@@ -2189,7 +2190,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
         for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
         -- (debugging) the roads round each checkpoint near the car, turn or
         -- not, once each
-        if M.DEBUG and graph and carPos then
+        if M.SHOW_DEBUG and graph and carPos then
           for i = 1, #cps do
             local cp = cps[i]
             if cp and not cpDumped[i] and dist2d(cp.pos, carPos) <= M.DUMP_NEAR then

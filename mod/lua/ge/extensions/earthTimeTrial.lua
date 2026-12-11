@@ -2579,7 +2579,8 @@ function M.onExtensionLoaded()
   -- (experimental) barriers: say what they're doing on screen while debugging
   barriers.say = function(text) geo.notify(text, 6) end
   barriers.version = version.mod
-  logm('I', 'Barriers (experimental) built in, debug ' .. (barriers.DEBUG and 'on' or 'off'))
+  logm('I', 'Barriers (experimental) built in, debug ' .. (barriers.DEBUG and 'on' or 'off')
+    .. (settings.devGet('devBarrierDebug', DEV) and ' (shown, and the roads saved)' or ''))
 end
 
 -- A gate's heading as a unit game direction, or nil.
@@ -2606,6 +2607,7 @@ update = function(dtReal, dtSim, _dtRaw)
   if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
   -- barriers: only during a run and while making a route, and not with them
   -- off in the settings
+  barriers.SHOW_DEBUG = settings.devGet('devBarrierDebug', DEV) and true or false
   if (st.mode ~= 'recording' and st.mode ~= 'run') or not settings.get('barriers') then
     barriers.update(nil, false, nil, dtReal)
     barriers.recordStop()

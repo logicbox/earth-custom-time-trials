@@ -1002,6 +1002,7 @@ describe('barriers.update', function()
     local saved
     local realWrite = rawget(_G, 'jsonWriteFile')
     _G.jsonWriteFile = function(_, data) saved = data end
+    barriers.SHOW_DEBUG = true
     local ok, err = pcall(function()
       barriers.update(route, false, p(0, -100), 0.1, 1)
       local key = 'checkpoint ' .. barriers.label(2, 3, false)
@@ -1013,7 +1014,7 @@ describe('barriers.update', function()
       barriers.update(route, false, p(0, -400), barriers.PLAN_EVERY, 1)
       assert.equal(before, #saved.checkpoints[key].nodes)
     end)
-    _G.jsonWriteFile = realWrite
+    _G.jsonWriteFile, barriers.SHOW_DEBUG = realWrite, false
     assert(ok, err)
   end)
 
@@ -1023,8 +1024,13 @@ describe('barriers.update', function()
     _G.jsonWriteFile = function(_, data) saved = data end
     -- the game's links can be tables: one-way and so on
     g.nodes.J.links.N1 = { oneWay = true, drivability = 1 }
+    -- (only with the debugging shown: none written without)
+    barriers.update(route, false, p(0, -90), 0.1, 1)
+    assert.is_nil(saved, 'no dump with the debugging not shown')
+    barriers.clear()
+    barriers.SHOW_DEBUG = true
     local ok, err = pcall(barriers.update, route, false, p(0, -90), 0.1, 1)
-    _G.jsonWriteFile = realWrite
+    _G.jsonWriteFile, barriers.SHOW_DEBUG = realWrite, false
     assert(ok, err)
     assert.is_not_nil(saved, 'the dump written')
     local e = saved.checkpoints['checkpoint ' .. barriers.label(2, 3, false)]

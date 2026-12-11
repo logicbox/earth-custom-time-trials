@@ -19,6 +19,8 @@ M.DEFAULTS = {
   roadSnapGps = false,          -- move GPS checkpoints onto the nearest road's centre line (roadSnap.lua)
   -- dev builds only (DEV_KEYS): shown and read only in a dev build
   devRampWhenEditing = false,   -- the finish ramp (finishRamp.lua) on a sprint's finish while making a route
+  devBarrierDebug = false,      -- the barriers' debugging: on screen, their arrows and labels drawn, and the
+                                -- roads saved (barriers_debug.json); beamng.log's lines either way (barriers.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
@@ -33,7 +35,7 @@ M.DEFAULTS = {
 
 -- Settings for dev builds only: the settings panel shows them, and
 -- devGet reads them, only when isDevVersion says the build is one.
-M.DEV_KEYS = { devRampWhenEditing = true }
+M.DEV_KEYS = { devRampWhenEditing = true, devBarrierDebug = true }
 
 -- Is this a dev build? Any version but a plain X.Y.Z (a release's): a build
 -- past a tag (1.1.1-6-gabc1234, -dirty), or 0.0.0-dev unzipped from the repo.
