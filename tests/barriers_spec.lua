@@ -416,6 +416,9 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     for _, b in ipairs(list) do
       -- across the made road west of J, not the track
       assert.truthy(b.x < -3 and b.y < 2 and b.y > -15, string.format('(%.1f, %.1f)', b.x, b.y))
+      -- its arrows towards the track, south (the turn, right, would point
+      -- them north, looking west along the made road)
+      assert.truthy(b.ary < -0.5, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
     end
     -- the same, all made road: nothing (the road bending back is behind the turn)
     g.nodes.J.links.D = made

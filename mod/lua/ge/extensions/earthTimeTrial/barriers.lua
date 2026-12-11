@@ -474,7 +474,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- A row of barriers across direction (dx, dy) at dist m from the centre,
   -- as wide as pts (crossings of the road it stands across) spread; shift:
   -- m more sideways (to the right of (dx, dy)).
-  local function row(name, dx, dy, dist, pts, shift, at, dry)
+  local function row(name, dx, dy, dist, pts, shift, at, dry, way)
     local ax, ay = dy, -dx   -- across the row's road
     local lo, hi, sz = math.huge, -math.huge, 0
     for _, q in ipairs(pts) do
@@ -492,9 +492,10 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     -- turns, as seen from the junction (chevrons on a bend): from the -y
     -- side they point to +x, so +y goes along (dx, dy) for a right turn,
     -- else against it. (Not towards the road left on: for a road square to
-    -- that one, which side it's on is a toss-up.)
+    -- that one, which side it's on is a toss-up.) way, given: the sign to
+    -- use instead of the turn's.
     local yx, yy = dx, dy
-    if turn < 0 then yx, yy = -dx, -dy end
+    if (way or turn) < 0 then yx, yy = -dx, -dy end
     local yaw = deg(atan2(yx, yy))
     -- (the way its arrows point: the model's +x, to the right of its +y)
     local arx, ary = yy, -yx
@@ -534,7 +535,11 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- route takes (a road leaving at a shallow angle is still in the road
   -- arrived on or left by a few metres out)
   local blockedArm = {}
-  local function block(r, a)
+  -- (for a row across a road that can be anywhere round the junction: its
+  -- arrows towards the road left on, seen looking out along it (dx, dy),
+  -- not the way the whole turn goes: positive, to the right)
+  local function way(dx, dy) return M.signedAngle(dx, dy, leave.x, leave.y) end
+  local function block(r, a, toLeave)
     if blockedArm[r] then return end
     blockedArm[r] = true
     blocked = blocked + 1
@@ -556,11 +561,11 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local d = s
     while d < M.ARM_RADIUS - 1 do
       local dx, dy, m = at(d)
-      if clear(row(name, dx, dy, d, r.pts, nil, m, true)) then break end
+      if clear(row(name, dx, dy, d, r.pts, nil, m, true, toLeave and way(dx, dy))) then break end
       d = d + 1
     end
     local dx, dy, m = at(d)
-    row(name, dx, dy, d, r.pts, nil, m)
+    row(name, dx, dy, d, r.pts, nil, m, false, toLeave and way(dx, dy))
   end
   -- which way a road leaves the centre, near it: from the centre to its
   -- last node at least NEAR_DIR m out, followed in along the road itself
@@ -654,7 +659,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       if r ~= arrive and r ~= leave and not blockedArm[r] then
         local dr = drive(r)
         local a = M.signedAngle(fx, fy, r.x, r.y)
-        if dr and dr >= da - M.SAME_ROAD then block(r, a) end
+        if dr and dr >= da - M.SAME_ROAD then block(r, a, true) end
       end
     end
   end
