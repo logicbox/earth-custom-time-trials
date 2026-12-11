@@ -1,9 +1,10 @@
--- Real roads round turns of three routes, the Bosch Loop (Hollywood Hills),
--- Mulholland Drive and Le Bushey (BeamNG.Earth, from the barriers' debug
--- dumps), for the barrier tests. Metres, relative to each turn; nodes within 100 m of it as
+-- Real roads round turns of four routes, the Bosch Loop (Hollywood Hills),
+-- Mulholland Drive, Le Bushey and Get to Uncle Will's (BeamNG.Earth, from the
+-- barriers' debug dumps), for the barrier tests. Metres, relative to each turn; nodes within 100 m of it as
 -- { x, y, radius, links }, the links listed at both ends (as the dump saves
 -- them). turn, path, span, prev and next are the turn as
--- barriers.cornerCandidates gives it.
+-- barriers.cornerCandidates gives it. oneWay: the one-way links, as
+-- { from, to }.
 
 return {
   -- A right hairpin with a road leaving its apex on the outside (east)
@@ -348,5 +349,72 @@ return {
       [86] = { -0.1, 7.2, 2, links = { 79, 85 } },
       [87] = { -26.8, 54.7, 2, links = { 47 } },
     },
+  },
+  -- Get to Uncle Will's: a big roundabout (one-way links, clockwise), the
+  -- route joining it from the east and leaving it west; nodes within 130 m
+  -- of the ring's middle, relative to checkpoint 13; path: the route's line
+  roundabout = {
+    path = { { 120.8, 27.3 }, { 91.7, 18.2 }, { 49.0, -8.7 }, { -18.5, 0.9 }, { -48.7, -1.0 } },
+    nodes = {
+      [5] = { 55, -85.5, 6, links = { 15 } },
+      [7] = { 68.3, -2.6, 3.9, links = { 10, 33 } },
+      [8] = { 76, -17.1, 3.8, links = { 73, 10 } },
+      [9] = { 44.8, -8, 6.1, links = { 16, 10 } },
+      [10] = { 59.6, -9.6, 6.1, links = { 7, 8, 9 } },
+      [11] = { 17.6, -80.7, 6, links = { 41, 13 } },
+      [12] = { -59.4, -19.6, 6, links = { 13 } },
+      [13] = { -15.4, -54.8, 6, links = { 11, 12 } },
+      [14] = { -35.4, -14.1, 6, links = { 15 } },
+      [15] = { 20.7, -58.9, 6, links = { 14, 5 } },
+      [16] = { 22.8, -2.6, 6.1, links = { 18, 9, 32 } },
+      [17] = { 13.2, 10.4, 3.9, links = { 35, 18 } },
+      [18] = { 16.2, 5.6, 3.9, links = { 16, 17 } },
+      [22] = { 61.4, 31.8, 6.1, links = { 24, 26, 36 } },
+      [23] = { 35.1, 38.1, 5, links = { 24, 71, 37 } },
+      [24] = { 38, 37.4, 6.1, links = { 22, 23 } },
+      [25] = { 77.6, 29.7, 1.7, links = { 47, 26 } },
+      [26] = { 68.8, 31.2, 1.7, links = { 22, 25 } },
+      [27] = { 3.1, 40.4, 1.9, links = { 30, 68 } },
+      [28] = { -45.7, 81.1, 3.8, links = { 30 } },
+      [29] = { 14.1, 43.4, 3.8, links = { 30, 71 } },
+      [30] = { -1, 48.5, 3.8, links = { 27, 28, 29 } },
+      [31] = { 12.2, -2.6, 1.7, links = { 57, 32 } },
+      [32] = { 17.5, -3, 1.7, links = { 16, 31 } },
+      [33] = { 74.8, 4.8, 3.9, links = { 7, 77, 63 } },
+      [34] = { 11.7, 20.4, 3.9, links = { 64, 35, 65 } },
+      [35] = { 11.9, 14.1, 3.9, links = { 34, 17 } },
+      [36] = { 69.2, 24.6, 3.9, links = { 49, 22 } },
+      [37] = { 27.2, 36.5, 3.9, links = { 39, 23 } },
+      [38] = { 15.9, 28.5, 3.9, links = { 39, 42 } },
+      [39] = { 22.2, 34, 3.9, links = { 37, 38 } },
+      [41] = { 50.8, -106.4, 6, links = { 11 } },
+      [42] = { 14.1, 26.2, 3.9, links = { 64, 38 } },
+      [43] = { -7.3, 7.8, 3.3, links = { 70, 46 } },
+      [44] = { -4.3, 1, 1.7, links = { 50, 46 } },
+      [45] = { -67.8, -3.5, 3.3, links = { 46 } },
+      [46] = { -21, 4.1, 3.3, links = { 43, 44, 45 } },
+      [47] = { 86.1, 27.7, 1.7, links = { 66, 25 } },
+      [48] = { 75, 14, 3.9, links = { 49, 63 } },
+      [49] = { 72.4, 20.5, 3.9, links = { 48, 36 } },
+      [50] = { 3.4, -0.7, 1.7, links = { 44, 57 } },
+      [54] = { 88.1, 17.1, 3.3, links = { 56, 63 } },
+      [55] = { 101.5, 23.7, 4, links = { 56, 60, 66 } },
+      [56] = { 88.7, 17.5, 3.3, links = { 54, 55 } },
+      [57] = { 8.7, -2, 1.7, links = { 50, 31 } },
+      [60] = { 151.1, 31.5, 4, links = { 55 } },
+      [63] = { 75.9, 7.8, 3.9, links = { 54, 48, 33 } },
+      [64] = { 12.8, 23.7, 3.9, links = { 34, 67, 42 } },
+      [65] = { 3.2, 12.8, 3.3, links = { 34, 69 } },
+      [66] = { 94.1, 26, 1.7, links = { 55, 47 } },
+      [67] = { 8.2, 31.9, 1.9, links = { 64, 68 } },
+      [68] = { 6.5, 34.8, 1.9, links = { 67, 27 } },
+      [69] = { 1, 11.2, 3.3, links = { 70, 65 } },
+      [70] = { -0.4, 10.4, 3.3, links = { 69, 43 } },
+      [71] = { 21.2, 40.9, 3.8, links = { 23, 29 } },
+      [73] = { 95.6, -25.6, 3.8, links = { 8, 75, 77 } },
+      [75] = { 142.1, -60.3, 3.8, links = { 73 } },
+      [77] = { 83, -10.7, 1.9, links = { 73, 33 } },
+    },
+    oneWay = { { 10, 9 }, { 16, 18 }, { 16, 32 }, { 17, 35 }, { 18, 17 }, { 22, 26 }, { 22, 36 }, { 23, 24 }, { 24, 22 }, { 25, 47 }, { 26, 25 }, { 27, 30 }, { 29, 71 }, { 30, 29 }, { 31, 57 }, { 32, 31 }, { 33, 7 }, { 33, 77 }, { 34, 64 }, { 35, 34 }, { 36, 49 }, { 37, 23 }, { 38, 39 }, { 39, 37 }, { 42, 38 }, { 43, 70 }, { 44, 46 }, { 46, 43 }, { 47, 66 }, { 48, 63 }, { 49, 48 }, { 50, 44 }, { 54, 63 }, { 55, 56 }, { 56, 54 }, { 57, 50 }, { 63, 33 }, { 64, 42 }, { 64, 67 }, { 65, 34 }, { 66, 55 }, { 67, 68 }, { 68, 27 }, { 69, 65 }, { 7, 10 }, { 70, 69 }, { 71, 23 }, { 73, 8 }, { 77, 73 }, { 8, 10 }, { 9, 16 } },
   },
 }

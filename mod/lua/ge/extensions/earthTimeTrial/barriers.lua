@@ -56,6 +56,14 @@ M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the s
 M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
 M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets the other roads at least this square
+M.RING_MAX = 500       -- m round: a loop of one-way roads longer than this isn't a roundabout
+M.RING_ROUND = 0.03    -- how round a loop must be to be a roundabout: its area over its length squared (a circle 0.08)
+M.RING_NEAR = 4        -- m past a road's half width: the route's line this near a piece of a ring drives it
+M.RING_SEARCH = 25     -- m from the route's line: nodes looked at for roundabouts
+M.RING_STEP = 20       -- m between the points of the route's line looked round for roundabouts
+M.RING_PAST = 8        -- m along the ring past where the route leaves it (and behind where it joins): rows across it
+M.RING_CLEAR = 30      -- m along an arm at most, for its row to be clear of the ring
+M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -789,6 +797,392 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
   return list
 end
 
+-- ---------------------------------------------------------------------------
+-- Roundabouts
+-- ---------------------------------------------------------------------------
+-- A roundabout is a closed, roundish loop of one-way roads (the game's links
+-- carry oneWay, inNode and outNode). Where the route's line drives part of
+-- it, from where it joins to where it leaves (the way it went round, legal
+-- or not): rows across every other road leaving that part, across the ring
+-- past where the route leaves it, and across it behind where the route
+-- joins, the arrows the way the route goes round.
+
+-- Does the game's link between nodes a and b only run a -> b (true), only
+-- b -> a (false), or either way (nil)?
+local function oneWayTo(nodes, a, b)
+  local na, nb = nodes[a], nodes[b]
+  if not (na and nb) then return nil end
+  local v = (na.links or {})[b]
+  if type(v) ~= 'table' then v = (nb.links or {})[a] end
+  if type(v) ~= 'table' or not v.oneWay then return nil end
+  if v.inNode == a or v.outNode == b then return true end
+  if v.inNode == b or v.outNode == a then return false end
+  return nil
+end
+
+-- The shortest loop of one-way roads back to node s (by length, not by
+-- how many nodes: a longer way round can have fewer), as a list of node ids
+-- in the way it runs, or nil (none within RING_MAX m).
+local function loopThrough(nodes, adj, s)
+  local function succ(u)
+    local out = {}
+    for l in pairs(adj[u] or {}) do if oneWayTo(nodes, u, l) == true then out[#out + 1] = l end end
+    return out
+  end
+  local far, parent, done, open = { [s] = 0 }, {}, {}, { s }
+  local best, bestEnd = nil, nil
+  local visits = 0
+  while #open > 0 and visits < 300 do
+    -- the nearest open node (few enough for a plain search)
+    local bi = 1
+    for i = 2, #open do if far[open[i]] < far[open[bi]] then bi = i end end
+    local u = table.remove(open, bi)
+    if not done[u] then
+      done[u] = true
+      visits = visits + 1
+      if best and far[u] >= best then break end
+      for _, v in ipairs(succ(u)) do
+        local d = far[u] + dist2d(nodes[u].pos, nodes[v].pos)
+        if v == s then
+          if d <= M.RING_MAX and (not best or d < best) then best, bestEnd = d, u end
+        elseif d <= M.RING_MAX and (not far[v] or d < far[v]) and not done[v] then
+          far[v], parent[v] = d, u
+          open[#open + 1] = v
+        end
+      end
+    end
+  end
+  if not bestEnd then return nil end
+  local loop, k = {}, bestEnd
+  while k ~= s do table.insert(loop, 1, k); k = parent[k] end
+  table.insert(loop, 1, s)
+  return loop
+end
+
+-- Is a loop (node ids) a roundabout: six or more nodes, under RING_MAX m
+-- round, round enough, bending gradually (no sharper than RING_BEND at a
+-- node: one-way streets round a city block make a loop with square
+-- corners)? Its length, signed area (positive anticlockwise) and centre too.
+local function ringShape(nodes, loop)
+  local n, len, area, cx, cy = #loop, 0, 0, 0, 0
+  if n < 6 then return false end
+  for i = 1, n do
+    local a, b, c = nodes[loop[(i - 2) % n + 1]].pos, nodes[loop[i]].pos, nodes[loop[i % n + 1]].pos
+    local ux, uy = unit(b.x - a.x, b.y - a.y)
+    local vx, vy = unit(c.x - b.x, c.y - b.y)
+    if ux and vx and math.abs(M.signedAngle(ux, uy, vx, vy)) > M.RING_BEND then return false end
+  end
+  for i = 1, n do
+    local a, b = nodes[loop[i]].pos, nodes[loop[i % n + 1]].pos
+    len = len + dist2d(a, b)
+    area = area + (a.x * b.y - b.x * a.y) / 2
+    cx, cy = cx + a.x, cy + a.y
+  end
+  local ok = len <= M.RING_MAX and len > 0 and math.abs(area) / (len * len) >= M.RING_ROUND
+  return ok, len, area, { x = cx / n, y = cy / n }
+end
+
+-- How far along a line (a list of points) the point of it nearest q is, and
+-- how far q is from it.
+local function alongLine(line, q)
+  local best, at, run = nil, 0, 0
+  for i = 1, #line - 1 do
+    local a, b = line[i], line[i + 1]
+    local ex, ey = b.x - a.x, b.y - a.y
+    local l2 = ex * ex + ey * ey
+    local t = l2 > 1e-9 and math.max(0, math.min(1, ((q.x - a.x) * ex + (q.y - a.y) * ey) / l2)) or 0
+    local d = sqrt((a.x + t * ex - q.x) ^ 2 + (a.y + t * ey - q.y) ^ 2)
+    if not best or d < best then best, at = d, run + t * sqrt(l2) end
+    run = run + sqrt(l2)
+  end
+  return at, best or math.huge
+end
+
+-- The point d m along a line, and the line's way there (unit).
+local function pointAlong(line, d)
+  local run = 0
+  for i = 1, #line - 1 do
+    local a, b = line[i], line[i + 1]
+    local l = dist2d(a, b)
+    if run + l >= d or i == #line - 1 then
+      local t = l > 1e-9 and math.max(0, math.min(1, (d - run) / l)) or 0
+      local ux, uy = unit(b.x - a.x, b.y - a.y)
+      return { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y), z = (a.z or 0) + t * ((b.z or 0) - (a.z or 0)) }, ux or 0, uy or 1
+    end
+    run = run + l
+  end
+  return line[#line], 0, 1
+end
+
+-- The roundabouts the route's line (game coordinates) drives, near it within
+-- range m of the car (or all, without carPos). graph = { nodes, index }.
+-- A list of { key, nodes (the ring, the way it runs), along (m along the
+-- line where the route joins it), centre, radius }.
+function M.roundabouts(graph, line, carPos, range)
+  local nodes = graph and graph.nodes
+  if not (nodes and line and #line >= 2) then return {} end
+  graph.index = graph.index or M.index(nodes)
+  local index, adj = graph.index, graph.index.adj
+  -- (what each node led to, kept with the search grid: the graph changes with it)
+  index.rings = index.rings or { tried = {}, found = {} }
+  local cache = index.rings
+  local out, seen = {}, {}
+  local L = 0
+  for i = 1, #line - 1 do L = L + dist2d(line[i], line[i + 1]) end
+  local d = 0
+  while d <= L do
+    local q = pointAlong(line, d)
+    d = d + M.RING_STEP
+    if not carPos or dist2d(q, carPos) <= range + M.RING_SEARCH then
+      for _, e in ipairs(piecesNear(index, q, M.RING_SEARCH)) do
+        for _, id in ipairs({ e.ia, e.ib }) do
+          local n = nodes[id]
+          if n and not cache.tried[id] and dist2d(n.pos, q) <= M.RING_SEARCH then
+            cache.tried[id] = true
+            local loop = loopThrough(nodes, adj, id)
+            if loop then
+              local ok, len, area, centre = ringShape(nodes, loop)
+              if ok then
+                local ids = {}
+                for _, k in ipairs(loop) do ids[#ids + 1] = tostring(k) end
+                table.sort(ids)
+                local key = 'ring:' .. ids[1]
+                do
+                  local set = {}
+                  for _, k in ipairs(loop) do set[k] = true end
+                  -- (loops sharing roads: the shorter is the roundabout,
+                  -- the longer runs out along an arm and back)
+                  local keep = true
+                  for other, r in pairs(cache.found) do
+                    local shared = 0
+                    for _, k in ipairs(r.nodes) do if set[k] then shared = shared + 1 end end
+                    if shared >= 2 then
+                      if r.len <= len + 0.01 then keep = false else cache.found[other] = nil end
+                    end
+                  end
+                  if keep then cache.found[key] = { nodes = loop, len = len, area = area, centre = centre } end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  for key, r in pairs(cache.found) do
+    if not seen[key] then
+      seen[key] = true
+      -- where the route drives it: the pieces near the line
+      local n = #r.nodes
+      local used, any = {}, false
+      for i = 1, n do
+        local a, b = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
+        if a and b then
+          -- (by its middle: the pieces either side of where the route joins
+          -- and leaves share an end with the ones it drives)
+          local mid = { x = (a.pos.x + b.pos.x) / 2, y = (a.pos.y + b.pos.y) / 2 }
+          local _, near = alongLine(line, mid)
+          if near <= math.max(a.radius or 3, b.radius or 3) + M.RING_NEAR then used[i], any = true, true end
+        end
+      end
+      if any then
+        -- the longest run of driven pieces, round the loop
+        local bestStart, bestLen = nil, 0
+        for i = 1, n do
+          if used[i] and not used[(i - 2) % n + 1] then
+            local k = 0
+            while k < n and used[(i + k - 1) % n + 1] do k = k + 1 end
+            if k > bestLen then bestStart, bestLen = i, k end
+          end
+        end
+        if bestStart and bestLen < n then
+          local first = r.nodes[bestStart]
+          -- (piece i runs from node i to node i + 1: the run ends at the node after its last piece)
+          local last = r.nodes[(bestStart + bestLen - 1) % n + 1]
+          local aFirst = alongLine(line, nodes[first].pos)
+          local aLast = alongLine(line, nodes[last].pos)
+          local forward = aFirst <= aLast
+          -- the ring the way the route goes round it, from where it joins to
+          -- where it leaves: trimmed to the nodes whose roads off it the
+          -- line drives (a piece beside the road it leaves by can look driven)
+          local ring = {}
+          for _, k in ipairs(r.nodes) do ring[k] = true end
+          local way = {}
+          for k = 0, bestLen do way[#way + 1] = r.nodes[(bestStart + k - 1) % n + 1] end
+          if not forward then
+            local rev = {}
+            for i = #way, 1, -1 do rev[#rev + 1] = way[i] end
+            way = rev
+          end
+          local function armDriven(k)
+            for l in pairs(adj[k] or {}) do
+              if not ring[l] and nodes[l] then
+                local mid = { x = (nodes[k].pos.x + nodes[l].pos.x) / 2, y = (nodes[k].pos.y + nodes[l].pos.y) / 2 }
+                local _, dm = alongLine(line, mid)
+                if dm <= math.max(nodes[k].radius or 3, nodes[l].radius or 3) + M.RING_NEAR then return true end
+              end
+            end
+            return false
+          end
+          local i0, i1 = 1, #way
+          while i0 < i1 and not armDriven(way[i0]) do i0 = i0 + 1 end
+          while i1 > i0 and not armDriven(way[i1]) do i1 = i1 - 1 end
+          if i1 > i0 then
+            local t = {}
+            for i = i0, i1 do t[#t + 1] = way[i] end
+            way = t
+          end
+          out[#out + 1] = { key = key, nodes = r.nodes, len = r.len, area = r.area, centre = r.centre,
+                            radius = r.len / (2 * math.pi), way = way, forward = forward,
+                            along = alongLine(line, nodes[way[1]].pos) }
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- A row of barriers centred at (px, py, pz) across direction (dx, dy) (the
+-- road's way, unit), width m wide; right: its arrows to the right of
+-- someone looking along (dx, dy), else to the left. Added to list.
+local function makeRow(list, key, px, py, pz, dx, dy, width, right, len)
+  local ax, ay = dy, -dx
+  local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
+  local yx, yy = dx, dy
+  if not right then yx, yy = -dx, -dy end
+  local yaw = deg(atan2(yx, yy))
+  local arx, ary = yy, -yx
+  if M.FLIP then yaw, arx, ary = yaw + 180, -arx, -ary end
+  for k = 1, count do
+    local off = (k - (count + 1) / 2) * len
+    list[#list + 1] = { key = string.format('%s:%d', key, k), x = px + ax * off, y = py + ay * off, z = pz,
+                        yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay }
+  end
+end
+
+-- The barriers for a roundabout (from M.roundabouts) the route's line
+-- drives: a list of { key, x, y, z, yaw, ... }, and why (for the log).
+function M.planRoundabout(r, graph, line, length)
+  local nodes = graph and graph.nodes
+  if not nodes then return nil, 'no road graph' end
+  local adj = graph.index.adj
+  local len = length or M.LENGTH
+  local n, ring = #r.nodes, {}
+  for _, k in ipairs(r.nodes) do ring[k] = true end
+  for _, k in ipairs(r.nodes) do if not nodes[k] then return nil, 'roundabout: its roads not known' end end
+  -- the ring the way the route goes round it, from where it joins to where
+  -- it leaves (M.roundabouts)
+  local way = r.way
+  local function step(i, d) return r.nodes[(i - 1 + d) % n + 1] end
+  local idx = {}
+  for i, k in ipairs(r.nodes) do idx[k] = i end
+  local dir = r.forward and 1 or -1
+  -- going round clockwise (seen from above): the arrows point right looking out from the ring
+  local clockwise = (r.area < 0) == r.forward
+  local out = {}
+  -- (are both ends of each barrier clear of the ring's road?)
+  local function clearOfRing(list)
+    for _, b in ipairs(list) do
+      for _, e in ipairs({ -len / 2, len / 2 }) do
+        local q = { x = b.x + b.ax * e, y = b.y + b.ay * e }
+        for i = 1, n do
+          local a, c = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
+          if M.segDist(a.pos, c.pos, q) < math.max(a.radius or 3, c.radius or 3) + M.MOUTH_GAP then return false end
+        end
+      end
+    end
+    return true
+  end
+  -- a road off the ring: from ring node k through l, on along nodes with
+  -- two roads, as a line of points
+  local function armLine(k, l)
+    local pts, prev, cur = { nodes[k].pos, nodes[l].pos }, k, l
+    local run = dist2d(nodes[k].pos, nodes[l].pos)
+    while run < M.RING_CLEAR + 10 do
+      local nxt, cnt = nil, 0
+      for m in pairs(adj[cur] or {}) do
+        if m ~= prev then nxt = m; cnt = cnt + 1 end
+      end
+      if cnt ~= 1 or not nodes[nxt] or ring[nxt] then break end
+      run = run + dist2d(nodes[cur].pos, nodes[nxt].pos)
+      pts[#pts + 1] = nodes[nxt].pos
+      prev, cur = cur, nxt
+    end
+    return pts
+  end
+  local blocked = 0
+  for _, k in ipairs(way) do
+    for l in pairs(adj[k] or {}) do
+      if not ring[l] and nodes[l] then
+        -- the roads the route joins and leaves by: its line drives them
+        local a, b = nodes[k], nodes[l]
+        local mid = { x = (a.pos.x + b.pos.x) / 2, y = (a.pos.y + b.pos.y) / 2 }
+        local _, dm = alongLine(line, mid)
+        local _, dl = alongLine(line, b.pos)
+        local rad = math.max(a.radius or 3, b.radius or 3)
+        if math.min(dm, dl) > rad + M.RING_NEAR then
+          local pts = armLine(k, l)
+          local width = 2 * (b.radius or 3)
+          local d, list = (a.radius or 3) + M.MOUTH_GAP + 1, nil
+          repeat
+            local p, ux, uy = pointAlong(pts, d)
+            list = {}
+            makeRow(list, 'arm' .. tostring(l), p.x, p.y, p.z, ux, uy, width, clockwise, len)
+            d = d + 1
+          until clearOfRing(list) or d > M.RING_CLEAR
+          for _, e in ipairs(list) do out[#out + 1] = e end
+          blocked = blocked + 1
+        end
+      end
+    end
+  end
+  -- across the ring past where the route leaves it (arrows out, to the exit)
+  -- and behind where it joins (arrows in)
+  local function ringLine(from, d1)
+    local pts, k = { nodes[from].pos }, from
+    local run = 0
+    for _ = 1, n do
+      local nxt = step(idx[k], d1)
+      run = run + dist2d(nodes[k].pos, nodes[nxt].pos)
+      pts[#pts + 1] = nodes[nxt].pos
+      k = nxt
+      if run >= M.RING_CLEAR + 5 then break end
+    end
+    return pts
+  end
+  -- (are both ends of each barrier clear of the route's own road: its line,
+  -- by a road's half width and MOUTH_GAP?)
+  local function clearOfLine(list, rad)
+    for _, b in ipairs(list) do
+      for _, e in ipairs({ -len / 2, len / 2 }) do
+        local _, dq = alongLine(line, { x = b.x + b.ax * e, y = b.y + b.ay * e })
+        if dq < rad + M.MOUTH_GAP then return false end
+      end
+    end
+    return true
+  end
+  local c = r.centre
+  for _, it in ipairs({ { way[#way], dir, 1, 'past' }, { way[1], -dir, -1, 'behind' } }) do
+    local from, d1, outward, name = it[1], it[2], it[3], it[4]
+    local pts = ringLine(from, d1)
+    local w = 2 * (nodes[from].radius or 3)
+    -- on round the ring until clear of the road the route joins or leaves by
+    local d, list = M.RING_PAST, nil
+    repeat
+      local p, ux, uy = pointAlong(pts, d)
+      local ox, oy = unit(p.x - c.x, p.y - c.y)
+      ox, oy = (ox or 0) * outward, (oy or 0) * outward
+      local right = ox * uy - oy * ux > 0   -- ((ox, oy) . (uy, -ux))
+      list = {}
+      makeRow(list, name, p.x, p.y, p.z, ux, uy, w, right, len)
+      d = d + 1
+    until clearOfLine(list, nodes[from].radius or 3) or d > M.RING_CLEAR
+    for _, e in ipairs(list) do out[#out + 1] = e end
+  end
+  return out, string.format('roundabout, %.0f m round, gone round %s, %d road(s) off it blocked, %d barrier(s)', r.len,
+    clockwise and 'clockwise' or 'anticlockwise', blocked, #out)
+end
+
 -- A yaw (degrees clockwise from +y) as the quaternion the game's setPosRot
 -- takes: { x, y, z, w }. The game's quatFromDir is used when it's there (as
 -- for the camera); this is the fallback. (The engine turns the other way to
@@ -1030,6 +1424,7 @@ M.version = nil   -- the mod's version, for the log (set by the extension)
 
 local dump = {}   -- label -> what was saved for it (DUMP_FILE)
 local cpDumped = {} -- checkpoint index -> its roads saved (DUMP_NEAR)
+local rings = {}    -- roundabout key -> { along (m along the route's line), radius, ring (M.roundabouts) }
 
 local function r1(v) return math.floor((v or 0) * 10 + 0.5) / 10 end
 
@@ -1128,7 +1523,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
   clock = clock + (dt or 0)
   drawDebug()
   if not cps then
-    if active then debug('off (no run or route being made)'); active, status, noneSaid, source, cpDumped = false, {}, false, nil, {} end
+    if active then debug('off (no run or route being made)'); active, status, noneSaid, source, cpDumped, rings = false, {}, false, nil, {}, {} end
     if next(plans) or next(objs) then
       plans, planPos = {}, {}
       sync()
@@ -1169,7 +1564,59 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
       local cands
       if pts then
         local corners = M.corners(pts, circuit)
-        cands = M.cornerCandidates(corners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
+        -- roundabouts the line drives (kept by where along it they are,
+        -- so they stay planned when their roads stream out)
+        if graph then
+          local okR, found = pcall(M.roundabouts, graph, pts, carPos, range + M.RANGE_KEEP)
+          if okR then
+            for _, r in ipairs(found) do
+              local known = rings[r.key]
+              if not known then
+                debug(string.format('a roundabout %.0f m round on the route', r.len))
+                -- (the same one found again, its nodes renamed: the graph rebuilt after a rebase)
+                for other, k in pairs(rings) do
+                  if math.abs(k.along - r.along) < 2 * r.radius then rings[other] = nil end
+                end
+              end
+              rings[r.key] = { along = r.along, radius = r.radius, ring = r }
+            end
+          else warn('finding roundabouts', found) end
+        end
+        -- (a turn at a roundabout is the roundabout's)
+        local keepCorners = {}
+        for _, c in ipairs(corners) do
+          local near = false
+          for _, k in pairs(rings) do
+            local q = pointAlong(pts, k.along)
+            if dist2d(q, c.pos) <= 2 * k.radius + M.ARM_RADIUS then near = true end
+          end
+          if not near then keepCorners[#keepCorners + 1] = c end
+        end
+        cands = M.cornerCandidates(keepCorners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
+        for key, k in pairs(rings) do
+          local q, ux, uy = pointAlong(pts, k.along)
+          local dc = carPos and dist2d(q, carPos) or 0
+          if dc <= range or (had[key] and dc <= range + M.RANGE_KEEP) then
+            local nearC, nd = nil, nil
+            for i = 1, #cps do
+              if cps[i] then
+                local e = dist2d(cps[i].pos, q)
+                if not nd or e < nd then nearC, nd = i, e end
+              end
+            end
+            local label = 'roundabout'
+            if nearC then
+              local cname = M.label(nearC, #cps, circuit)
+              label = nd <= M.CORNER_AT + k.radius and ('roundabout at ' .. cname)
+                or string.format('roundabout %d m from %s', math.floor(nd + 0.5), cname)
+            end
+            local ring = k.ring
+            cands[#cands + 1] = { i = key, label = label, cp = { pos = q, width = nearC and cps[nearC].width or nil },
+                                  prev = { x = q.x - ux * M.CORNER_REACH, y = q.y - uy * M.CORNER_REACH },
+                                  next = { x = q.x + ux * M.CORNER_REACH, y = q.y + uy * M.CORNER_REACH },
+                                  plan = function(_, _, _, g, l) return M.planRoundabout(ring, g, pts, l) end }
+          end
+        end
         if source ~= 'map' then
           source = 'map'
           debug(string.format('turns from the route map: %d turn(s) of %d deg or more', #corners, M.TURN_MIN), true)
@@ -1182,7 +1629,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
         end
       end
       for _, c in ipairs(cands) do
-        local ok, list, why = pcall(M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
+        local ok, list, why = pcall(c.plan or M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
         if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
         -- roads not known there (yet), or none to block now where it had
         -- some: keep what it had (the graph streams in and out round the
@@ -1293,7 +1740,7 @@ function M.clear(rebuild)
   counts.dzLo, counts.dzHi = nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
-  cpDumped, dump = {}, {}
+  cpDumped, dump, rings = {}, {}, {}
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end

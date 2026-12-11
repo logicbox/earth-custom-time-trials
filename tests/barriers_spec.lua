@@ -450,6 +450,138 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
   end)
 end)
 
+describe('barriers.roundabouts and planRoundabout', function()
+  -- a roundabout: a ring of 8 nodes 25 m round the origin, one way
+  -- clockwise; two-way roads 100 m out north, east, south and west
+  local function roundabout()
+    local nodes = {}
+    local names = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
+    for k, name in ipairs(names) do
+      local a = math.rad((k - 1) * 45)   -- clockwise from north
+      nodes[name] = { pos = p(25 * math.sin(a), 25 * math.cos(a)), radius = 4, links = {} }
+    end
+    for k, name in ipairs(names) do
+      local nxt = names[k % 8 + 1]
+      nodes[name].links[nxt] = { oneWay = true, inNode = name, outNode = nxt }
+    end
+    for _, arm in ipairs({ { 'N', 0, 1 }, { 'E', 1, 0 }, { 'S', 0, -1 }, { 'W', -1, 0 } }) do
+      local id = arm[1] .. 'arm'
+      nodes[id] = { pos = p(arm[2] * 125, arm[3] * 125), radius = 4, links = {} }
+      nodes[arm[1]].links[id] = true
+    end
+    return { nodes = nodes }
+  end
+
+  it('finds the roundabout the route drives, and which way round', function()
+    -- in from the south, round past the west, out north: clockwise
+    local g = roundabout()
+    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
+    local list = barriers.roundabouts(g, line)
+    assert.equal(1, #list)
+    local r = list[1]
+    assert.equal('S', r.way[1], 'joins at the south')
+    assert.equal('N', r.way[#r.way], 'leaves at the north')
+    local _, why = barriers.planRoundabout(r, g, line, 3)
+    assert.truthy(why:find('clockwise', 1, true), why)
+    assert.truthy(why:find('1 road(s) off it blocked', 1, true), why)
+  end)
+
+  it('blocks the roads off it the route passes, and the ring past its exit and behind its entry', function()
+    local g = roundabout()
+    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list = barriers.planRoundabout(r, g, line, 3)
+    local rows = {}
+    for _, b in ipairs(list) do rows[b.key:match('^([^:]+)')] = rows[b.key:match('^([^:]+)')] or b end
+    assert.is_not_nil(rows.armWarm, 'the road west, passed')
+    assert.is_nil(rows.armEarm, 'not the road east: the route doesn\'t go that way round')
+    assert.is_nil(rows.armSarm, 'not the road joined by')
+    assert.is_nil(rows.armNarm, 'nor the one left by')
+    -- the road west: out past the ring's edge; clockwise, looking out
+    -- (west) the arrows point right (north)
+    local w = rows.armWarm
+    assert.truthy(w.x < -25, 'outside the ring')
+    assert.truthy(w.ary > 0.9, 'arrows north')
+    -- past the exit: round the ring towards the east, off the route's road
+    assert.is_not_nil(rows.past)
+    assert.truthy(rows.past.x > 0 and rows.past.y > 0, string.format('(%.1f, %.1f)', rows.past.x, rows.past.y))
+    -- behind the entry: round the ring the other way, towards the east too
+    assert.is_not_nil(rows.behind)
+    assert.truthy(rows.behind.x > 0 and rows.behind.y < 0, string.format('(%.1f, %.1f)', rows.behind.x, rows.behind.y))
+  end)
+
+  it('follows a route going round the wrong way (the quickest)', function()
+    -- in from the south, round past the east (against the one way), out north
+    local g = roundabout()
+    local line = { p(0, -125), p(0, -25), p(17.7, -17.7), p(25, 0), p(17.7, 17.7), p(0, 25), p(0, 125) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    assert.truthy(why:find('anticlockwise', 1, true), why)
+    local rows = {}
+    for _, b in ipairs(list) do rows[b.key:match('^([^:]+)')] = rows[b.key:match('^([^:]+)')] or b end
+    assert.is_not_nil(rows.armEarm, 'the road east, passed')
+    assert.is_nil(rows.armWarm)
+    -- anticlockwise: looking out (east) the arrows point left (north)
+    assert.truthy(rows.armEarm.ary > 0.9, 'arrows north')
+  end)
+
+  it('makes the barriers for a roundabout on a run, and plans no turn there besides', function()
+    local g = roundabout()
+    local made = {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      move = function() end, remove = function() end, rebuild = function() end,
+      range = function() return barriers.RANGE end,
+    })
+    barriers.reset()
+    barriers.clear()
+    -- in from the south, round past the west, out east: a right turn of 90
+    -- degrees overall, at the roundabout
+    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(17.7, 17.7), p(25, 0), p(125, 0) }
+    local cps = { cp(0, -125), cp(0, 25), cp(125, 0) }
+    barriers.update(cps, false, p(0, -60), 0.1, 1, false, function() return line end)
+    assert.truthy(barriers.count() > 0)
+    for key in pairs(barriers.placed()) do assert.truthy(key:find('^ring:'), key) end
+    barriers.setGame(nil)
+  end)
+
+  it('ignores a loop of one-way roads the route doesn\'t drive', function()
+    local g = roundabout()
+    local line = { p(-125, -60), p(125, -60) }   -- passing south of it
+    assert.equal(0, #barriers.roundabouts(g, line))
+  end)
+
+  it('finds the real roundabout on Get to Uncle Will\'s, not the longer loops out along its arms', function()
+    local case = require('barriersRoads').roundabout
+    local nodes = {}
+    for id, n in pairs(case.nodes) do
+      local links = {}
+      for _, l in ipairs(n.links) do links[l] = true end
+      nodes[id] = { pos = p(n[1], n[2]), radius = n[3], links = links }
+    end
+    for _, ow in ipairs(case.oneWay) do
+      local f, t = ow[1], ow[2]
+      if nodes[f].links[t] then nodes[f].links[t] = { oneWay = true, inNode = f, outNode = t }
+      else nodes[t].links[f] = { oneWay = true, inNode = f, outNode = t } end
+    end
+    local line = {}
+    for i, q in ipairs(case.path) do line[i] = p(q[1], q[2]) end
+    local g = { nodes = nodes }
+    local list = barriers.roundabouts(g, line)
+    assert.equal(1, #list)
+    local r = list[1]
+    assert.near(176, r.len, 2)
+    assert.equal(63, r.way[1], 'joins from the east')
+    assert.equal(16, r.way[#r.way], 'leaves west')
+    local rows, why = barriers.planRoundabout(r, g, line, 3.07)
+    assert.truthy(why:find('clockwise, 2 road(s) off it blocked', 1, true), why)
+    local keys = {}
+    for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = true end
+    assert.is_true(keys.arm77 and keys.arm8 and keys.past and keys.behind, why)
+  end)
+end)
+
 describe('barriers.cornerCandidates', function()
   local cps = { cp(0, -300), cp(0, 25), cp(300, 25) }
 
