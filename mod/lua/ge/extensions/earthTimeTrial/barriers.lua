@@ -56,6 +56,9 @@ M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the s
 M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
 M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets the other roads at least this square
+M.LINE_CLEAR = 2.5     -- m: a row of a turn of the route's map with a barrier end nearer the line driven is left out
+M.ROW_OVERLAP = 2      -- m: a row with a barrier this near one of another row's is left out (they overlap)
+M.MAX_ROWS = 3         -- rows a turn may have at most (a big junction): those nearest the turn are kept
 M.RING_MAX = 500       -- m round: a loop of one-way roads longer than this isn't a roundabout
 M.RING_ROUND = 0.03    -- how round a loop must be to be a roundabout: its area over its length squared (a circle 0.08)
 M.RING_NEAR = 4        -- m past a road's half width: the route's line this near a piece of a ring drives it
@@ -320,7 +323,7 @@ local function centreOf(nodes, adj, pieces, pos)
   return { x = pos.x, y = pos.y, z = pos.z or 0 }, 'checkpoint', 0
 end
 
-local pathArms
+local pathArms, keepRows
 -- The roads (of found, from arms) the line path comes in along and goes out
 -- along: where it first and last crosses the circle of radius r round c.
 -- Also the way the line goes where it comes in (fx, fy) and how far it
@@ -535,6 +538,59 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   return blocked, head
 end
 
+-- Of a turn's barriers (list, from junctionRows), the rows to keep: none
+-- with a barrier end within LINE_CLEAR of the line driven (path), nor a
+-- barrier within ROW_OVERLAP of one in a row already kept, and MAX_ROWS at
+-- most, nearest the turn (at). Returns the barriers kept and how many rows
+-- were left out.
+keepRows = function(list, path, at, len)
+  local rows, order = {}, {}
+  for _, b in ipairs(list) do
+    local name = b.key:match('^(.*):%d+$') or b.key
+    if not rows[name] then rows[name] = {}; order[#order + 1] = name end
+    table.insert(rows[name], b)
+  end
+  local function nearLine(q)
+    local best = math.huge
+    for i = 1, #path - 1 do best = math.min(best, M.segDist(path[i], path[i + 1], q)) end
+    return best
+  end
+  local function onLine(row)
+    for _, b in ipairs(row) do
+      for _, e in ipairs({ -len / 2, 0, len / 2 }) do
+        if nearLine({ x = b.x + (b.ax or 0) * e, y = b.y + (b.ay or 0) * e }) < M.LINE_CLEAR then return true end
+      end
+    end
+    return false
+  end
+  -- nearest the turn first
+  local function dist(name)
+    local d = math.huge
+    for _, b in ipairs(rows[name]) do d = math.min(d, dist2d(b, at)) end
+    return d
+  end
+  table.sort(order, function(a, b) return dist(a) < dist(b) end)
+  local kept, keptRows, dropped = {}, 0, 0
+  for _, name in ipairs(order) do
+    local row = rows[name]
+    local ok = keptRows < M.MAX_ROWS and not onLine(row)
+    if ok then
+      for _, b in ipairs(row) do
+        for _, k in ipairs(kept) do
+          if dist2d(b, k) < M.ROW_OVERLAP then ok = false end
+        end
+      end
+    end
+    if ok then
+      for _, b in ipairs(row) do kept[#kept + 1] = b end
+      keptRows = keptRows + 1
+    else
+      dropped = dropped + 1
+    end
+  end
+  return kept, dropped
+end
+
 -- The barriers for one checkpoint: cp = {pos, width; and for a turn of the
 -- route's map, path (its line round the turn) and turn (degrees, positive
 -- right)}, prevPos / nextPos the
@@ -611,8 +667,13 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
       end
       notes[#notes + 1] = (#centres > 1 and ('junction ' .. n .. ': ') or '') .. note
     end
-    return out, string.format('turn %d deg (%s), %s, %d barrier(s)', math.floor(turn + 0.5), dir,
-      table.concat(notes, '; '), #out)
+    -- (a big junction, its parts taken for junctions of their own, can
+    -- give rows on the route, rows over each other and too many: those
+    -- are left out)
+    local kept, dropped = keepRows(out, cp.path, cp.pos, len)
+    local left = dropped > 0 and string.format(', %d row(s) left out (on the route, over another or too many)', dropped) or ''
+    return kept, string.format('turn %d deg (%s), %s, %d barrier(s)%s', math.floor(turn + 0.5), dir,
+      table.concat(notes, '; '), #kept, left)
   end
 
   -- a checkpoint: the junction at it; the road arrived on points back the

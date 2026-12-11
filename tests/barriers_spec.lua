@@ -443,6 +443,34 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
     end
   end)
 
+  it('leaves out rows on the route, over each other or too many, at a big junction', function()
+    local case = roads.bigJunction
+    local list, why = plan(case)
+    assert.truthy(why:find('left out', 1, true), why)
+    local rows = {}
+    for _, b in ipairs(list) do
+      rows[b.key:match('^(.*):%d+$')] = true
+      -- none on the line driven
+      for _, e in ipairs({ -1.5, 0, 1.5 }) do
+        local q = p(b.x + b.ax * e, b.y + b.ay * e)
+        local near = math.huge
+        for i = 1, #case.path - 1 do
+          near = math.min(near, barriers.segDist(p(case.path[i][1], case.path[i][2]), p(case.path[i + 1][1], case.path[i + 1][2]), q))
+        end
+        assert.truthy(near >= barriers.LINE_CLEAR, string.format('%s %.1f m off the line', b.key, near))
+      end
+      -- none over another row's
+      for _, o in ipairs(list) do
+        if o.key:match('^(.*):%d+$') ~= b.key:match('^(.*):%d+$') then
+          assert.truthy(math.sqrt((b.x - o.x) ^ 2 + (b.y - o.y) ^ 2) >= barriers.ROW_OVERLAP, b.key .. ' over ' .. o.key)
+        end
+      end
+    end
+    local n = 0
+    for _ in pairs(rows) do n = n + 1 end
+    assert.truthy(n <= barriers.MAX_ROWS, n .. ' rows')
+  end)
+
   it('blocks nothing on a bend with no junction, a road running alongside it', function()
     local list, why = plan(roads.bend)
     assert.equal(0, #list, why)
