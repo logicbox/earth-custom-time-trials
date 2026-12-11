@@ -191,6 +191,15 @@ us, beyond the table in DESIGN.md section 3.1:
 - **[game]** A road can run alongside a bend, on its outside, and only join
   the road further on at a shallow angle. Near the bend it isn't a junction,
   though it crosses the circle round it.
+- **[game]** A big, wide junction (several lanes each way, a checkpoint
+  11 m wide across it) is several nodes with three or more roads, within
+  about 30 m of each other, joined by short pieces. Taking each for a
+  junction of its own gave rows on the route's line, rows on top of each
+  other and a row past the turn.
+- **[guess]** Better for such a junction: one long row square to the way
+  the route arrives, straight ahead past the turn, as wide as the road
+  surface there (found by testing points across against the graph's pieces
+  and their half widths). Not yet confirmed in game.
 - **[game]** The game can drop a node from the graph while a search grid
   made earlier still lists it: look a node up again before using it.
 - **[game]** In BeamNG.Earth's graph a link's value (`nodes[a].links[b]`)
