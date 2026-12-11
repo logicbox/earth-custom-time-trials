@@ -124,6 +124,7 @@ describe('barriers.planCheckpoint', function()
     assert.truthy(why:find('head of the T', 1, true), why)
     -- 8 m wide road arrived on, 3 m barriers: three across it, straight ahead
     assert.equal(3, #head)
+    for _, b in ipairs(head) do assert.equal('tHead', b.type) end
     local xs = {}
     for _, b in ipairs(head) do
       assert.near(math.max(barriers.MOUTH_MIN, 4 + barriers.MOUTH_GAP), b.y, 1e-6, 'past the far side')
@@ -215,6 +216,39 @@ describe('barriers.planCheckpoint', function()
     -- roads, but none near it (not streamed in there yet)
     local g = graph({ A = { 5000, 5000 }, B = { 5100, 5000 } }, { { 'A', 'B' } })
     assert.is_nil(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3))
+  end)
+end)
+
+describe('barriers.toSets and fromSets', function()
+  it('keeps a plan as one set per row, and stands the same barriers from them', function()
+    -- the head of a T: a row of three, and the road east
+    local g = graph({ J = { 0, 0 }, S = { 0, -100 }, E = { 100, 0 }, W = { -100, 0 }, N = { 0, 100 } },
+      { { 'J', 'S' }, { 'J', 'E' }, { 'J', 'W' }, { 'J', 'N' } })
+    local list = barriers.planCheckpoint(cp(0, 0), p(0, -300), p(-300, 0), g, 3)
+    assert.truthy(#list > 0)
+    local sets = barriers.toSets(list, 4)
+    local rows = {}
+    for _, b in ipairs(list) do rows[b.key:match('^(.*):%d+$')] = true end
+    assert.equal(count(rows), #sets, 'one set per row')
+    for _, st in ipairs(sets) do
+      assert.equal(4, st.cp)
+      assert.truthy(barriers.ROW_TYPES[st.type], tostring(st.type))
+    end
+    local again = barriers.fromSets(sets, 3)
+    assert.equal(#list, #again)
+    -- each planned barrier stood again: the same place and way round
+    for _, b in ipairs(list) do
+      local found = false
+      for _, a in ipairs(again) do
+        if math.abs(a.x - b.x) < 1e-6 and math.abs(a.y - b.y) < 1e-6 then
+          found = true
+          assert.near(b.yaw % 360, a.yaw % 360, 1e-6)
+          assert.near(b.arx, a.arx, 1e-6); assert.near(b.ary, a.ary, 1e-6)
+          assert.equal(b.type, a.type)
+        end
+      end
+      assert.is_true(found, string.format('(%.1f, %.1f)', b.x, b.y))
+    end
   end)
 end)
 
@@ -394,6 +428,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     assert.truthy(#list > 0, why)
     for _, b in ipairs(list) do
       assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T')
+      assert.equal('bendSide', b.type)
       -- across the side road (along J to S), out from J
       local ux, uy = 34 / 100, 94 / 100
       local along, off = b.x * ux + b.y * uy, b.x * uy - b.y * ux
@@ -416,6 +451,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     for _, b in ipairs(list) do
       -- across the made road west of J, not the track
       assert.truthy(b.x < -3 and b.y < 2 and b.y > -15, string.format('(%.1f, %.1f)', b.x, b.y))
+      assert.equal('offTrack', b.type)
       -- its arrows towards the track, south (the turn, right, would point
       -- them north, looking west along the made road)
       assert.truthy(b.ary < -0.5, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
@@ -476,6 +512,7 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
       assert.truthy(math.sqrt((b.x - 12.3) ^ 2 + (b.y - 1.7) ^ 2) < 4, string.format('(%.1f, %.1f)', b.x, b.y))
       -- square to it (it heads about 77 degrees there), arrows to the right
       assert.near(77, b.yaw, 5)
+      assert.equal('bendExit', b.type, 'off the outside of the hairpin')
       assert.truthy(b.ary < -0.9, 'arrows south, to the right looking along it')
     end
   end)
@@ -485,6 +522,7 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
     assert.truthy(why:find('turn -77 deg (left), 1 road(s) blocked', 1, true), why)
     assert.equal(2, #list, why)
     for _, b in ipairs(list) do assert.truthy(b.arx > 0.9, 'arrows east: to the left looking south down it') end
+    for _, b in ipairs(list) do assert.equal('onward', b.type) end
   end)
 
   it('stands no row at the head of a T on a bend where a side road joins at a shallow angle', function()
@@ -522,7 +560,7 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
     local list, why = plan(case)
     assert.truthy(why:find('one long row straight ahead', 1, true), why)
     assert.truthy(#list >= 3, why)
-    for _, b in ipairs(list) do assert.truthy(b.key:find('^long:'), b.key) end
+    for _, b in ipairs(list) do assert.truthy(b.key:find('^long:'), b.key); assert.equal('bigJunction', b.type) end
     -- square to the way the route arrives (from prev), arrows to the right (a right turn)
     local fx, fy = -case.prev[1], -case.prev[2]
     local l = math.sqrt(fx * fx + fy * fy)
@@ -620,6 +658,8 @@ describe('barriers.roundabouts and planRoundabout', function()
     -- behind the entry: round the ring the other way, towards the east too
     assert.is_not_nil(rows.behind)
     assert.truthy(rows.behind.x > 0 and rows.behind.y < 0, string.format('(%.1f, %.1f)', rows.behind.x, rows.behind.y))
+    -- each row's kind
+    assert.equal('ringArm', w.type); assert.equal('ringPast', rows.past.type); assert.equal('ringBehind', rows.behind.type)
   end)
 
   it('follows a route going round the wrong way (the quickest)', function()
@@ -756,6 +796,65 @@ describe('barriers.update', function()
     barriers.update(cps, false, p(0, -100), 0.1, 1, false, line)
     assert.equal(3, barriers.count(), 'straight on, three barriers')
     for key in pairs(barriers.placed()) do assert.truthy(key:find('^turn1:'), key) end
+  end)
+
+  it('stands a stored plan as it is, planning nothing, and only the sets within range', function()
+    local planned = false
+    g = { nodes = setmetatable({}, { __index = function() planned = true end }) }
+    local sets = {
+      { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 },
+      { cp = 3, type = 'tHead', x = 300, y = barriers.RANGE + 50, z = 0, arx = 0, ary = 1, count = 2 },
+    }
+    barriers.update(route, false, p(0, -100), 0.1, 1, false, nil, function() return sets end)
+    assert.is_false(planned, 'the road graph not looked at')
+    assert.equal(3, barriers.count(), 'the near set\'s three; the far one out of range')
+    local xs = {}
+    for key, b in pairs(barriers.placed()) do
+      assert.truthy(key:find('^cp2:set1:'), key)
+      assert.near(8, b.y, 1e-6)
+      xs[#xs + 1] = b.x
+    end
+    table.sort(xs)
+    assert.near(-3, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(3, xs[3], 1e-6)
+  end)
+
+  it('keeps a plan on a run, each turn once the map\'s driven past it, moved with a rebase', function()
+    -- the route: north up x = 0, right at the crossroads, east; the map
+    -- grows as it's driven
+    local cps = { cp(0, -300), cp(40, 0), cp(300, 0) }
+    local driven = { p(0, -300), p(0, -150) }
+    local line = function() return driven end
+    barriers.recordStart()
+    barriers.record(cps, false, p(0, -150), 1, line, false)
+    driven = { p(0, -300), p(0, 0), p(50, 0) }
+    barriers.record(cps, false, p(50, 0), 1, line, false)
+    -- the turn not yet settled: the map only 50 m past it; more driven
+    driven = { p(0, -300), p(0, 0), p(50, 0), p(50 + barriers.SETTLED + 10, 0) }
+    barriers.record(cps, false, p(150, 0), 1, line, false)
+    -- the origin moves 10 m east before the finish: the checkpoints given there
+    local shifted = { cp(10, -300), cp(50, 0), cp(310, 0) }
+    local whole = function() return { p(10, -300), p(10, 0), p(310, 0) } end
+    local sets, complete, missing = barriers.recordFinish(shifted, false, p(310, 0), whole)
+    assert.is_true(complete, tostring(missing))
+    assert.equal(1, #sets, 'the row straight on')
+    local st = sets[1]
+    assert.equal('onward', st.type)
+    assert.equal(2, st.cp, 'kept against the nearest checkpoint')
+    assert.near(10, st.x, 1e-6, 'moved with the origin'); assert.truthy(st.y > 4)
+    assert.equal(3, st.count)
+    assert.is_false(barriers.recording())
+  end)
+
+  it('leaves out of a kept plan the rows where the route crosses itself, and says a turn not planned', function()
+    local cps = { cp(0, -300), cp(40, 0), cp(300, 300) }
+    -- right at the crossroads, then later back through it on a diagonal
+    local whole = function() return { p(0, -300), p(0, 0), p(300, 0), p(300, 300), p(-300, -300) } end
+    barriers.recordStart()
+    local sets, complete, missing = barriers.recordFinish(cps, false, p(0, -50), whole)
+    assert.equal(0, #sets)
+    -- (the far corners, 300 m off, weren't planned: the car was never near)
+    assert.is_false(complete)
+    assert.truthy(missing >= 1)
   end)
 
   it('plans the checkpoints when there\'s no route map', function()

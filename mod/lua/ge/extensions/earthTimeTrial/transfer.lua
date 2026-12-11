@@ -4,7 +4,8 @@
 --
 -- An exported route is its route file's content (routeStore, section 5.3 of
 -- the design), less what belongs to this game only (its id, lastDriven), and
--- with its route map (trace) only if asked for.
+-- with its route map (trace), and the barriers planned along it, only if
+-- asked for.
 --
 -- An imported route must have that shape exactly: anything unknown or out of
 -- range is an error, naming what and where ("Checkpoint 2: lat must be a
@@ -12,6 +13,7 @@
 -- id; its estimatedDistance is worked out again (the map's length, or the
 -- straight lines between its checkpoints), not taken on trust.
 
+local barriersMod = require('earthTimeTrial/barriers')
 local recorderMod = require('earthTimeTrial/recorder')
 local routeStore = require('earthTimeTrial/routeStore')
 
@@ -22,14 +24,19 @@ M.NAME_MAX = 80        -- characters
 M.ALT_MAX = 9000       -- m either way
 M.TRACE_POINTS_MAX = 20000
 M.HEIGHTS_MAX = 1000
+M.SETS_MAX = 2000
+M.SET_COUNT_MAX = 20   -- barriers in one set
 
 -- The keys each part may have (true: required).
 local ROUTE_KEYS = { format = true, name = true, type = true, checkpoints = true, cpType = false,
                      createdAt = false, createdWith = false, estimatedDistance = false, trace = false,
+                     barriers = false,
                      id = false, lastDriven = false }   -- (a route file pasted as it is: these are dropped)
 local CHECKPOINT_KEYS = { lat = true, lon = true, alt = false, heading = false, width = false, needsAlt = false }
 local TRACE_KEYS = { length = true, points = true, heights = true, checkpoints = true, climb = true, minAlt = true,
                      maxAlt = true, descent = false, recordedAt = false }
+local BARRIERS_KEYS = { planner = true, madeAt = false, sets = true }
+local SET_KEYS = { cp = true, type = true, lat = true, lon = true, alt = true, heading = true, count = true }
 local CREATED_WITH_KEYS = { mod = false, game = false, earth = false }
 
 local function isNumber(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
@@ -81,6 +88,8 @@ function M.toExport(route, withMap)
     estimatedDistance = route.estimatedDistance,
     checkpoints = cps,
     trace = (withMap and type(route.trace) == 'table') and copy(route.trace) or nil,
+    barriers = (withMap and type(route.trace) == 'table' and type(route.barriers) == 'table')
+      and copy(route.barriers) or nil,
   }
 end
 
@@ -150,6 +159,44 @@ local function checkTrace(t, between)
   return copy(t)
 end
 
+-- The barriers planned along a route map: their sets. cps: how many
+-- checkpoints the route has (a set's cp is one of them).
+local function checkBarriers(b, cps)
+  local where = 'Barriers: '
+  if type(b) ~= 'table' or isList(b) and next(b) ~= nil then return nil, where .. 'must be an object' end
+  local err = checkKeys(b, BARRIERS_KEYS, where)
+  if err then return nil, err end
+  if not isNumber(b.planner) or b.planner < 1 or b.planner % 1 ~= 0 then
+    return nil, where .. 'planner must be a whole number from 1'
+  end
+  if b.madeAt ~= nil and type(b.madeAt) ~= 'string' then return nil, where .. 'madeAt must be text' end
+  if not isList(b.sets) or #b.sets > M.SETS_MAX then
+    return nil, where .. 'sets must be a list of at most ' .. M.SETS_MAX
+  end
+  for i, st in ipairs(b.sets) do
+    local at = where .. 'set ' .. i .. ': '
+    if type(st) ~= 'table' or isList(st) and next(st) ~= nil then return nil, at .. 'must be an object' end
+    err = checkKeys(st, SET_KEYS, at)
+    if err then return nil, err end
+    if not isNumber(st.cp) or st.cp % 1 ~= 0 or st.cp < 1 or st.cp > cps then
+      return nil, at .. 'cp must be a checkpoint, 1 to ' .. cps
+    end
+    if not barriersMod.ROW_TYPES[st.type] then return nil, at .. 'unknown type ' .. tostring(st.type) end
+    if not isNumber(st.lat) or st.lat < -90 or st.lat > 90 then return nil, at .. 'lat must be a number from -90 to 90' end
+    if not isNumber(st.lon) or st.lon < -180 or st.lon > 180 then return nil, at .. 'lon must be a number from -180 to 180' end
+    if not isNumber(st.alt) or math.abs(st.alt) > M.ALT_MAX then
+      return nil, at .. 'alt must be a number from ' .. -M.ALT_MAX .. ' to ' .. M.ALT_MAX
+    end
+    if not isNumber(st.heading) then return nil, at .. 'heading must be a number' end
+    if not isNumber(st.count) or st.count % 1 ~= 0 or st.count < 1 or st.count > M.SET_COUNT_MAX then
+      return nil, at .. 'count must be a whole number from 1 to ' .. M.SET_COUNT_MAX
+    end
+  end
+  local out = copy(b)
+  for _, st in ipairs(out.sets) do st.heading = st.heading % 360 end
+  return out
+end
+
 -- Check an imported route (the table the app made of its JSON). Returns the
 -- route to save (no id yet), or nil and the first thing wrong with it.
 function M.validate(data)
@@ -202,6 +249,12 @@ function M.validate(data)
     trace, err = checkTrace(data.trace, circuit and #cps - 1 or #cps - 2)
     if not trace then return nil, err end
   end
+  local planned
+  if data.barriers ~= nil then
+    if not trace then return nil, 'Barriers: only with a route map' end
+    planned, err = checkBarriers(data.barriers, #cps)
+    if not planned then return nil, err end
+  end
 
   -- how long it is: the map's length, or the straight lines between its checkpoints
   local estimate
@@ -222,6 +275,7 @@ function M.validate(data)
     estimatedDistance = math.floor(estimate + 0.5),
     checkpoints = cps,
     trace = trace,
+    barriers = planned,
   }
 end
 

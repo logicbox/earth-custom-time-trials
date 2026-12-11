@@ -15,6 +15,8 @@ local function route(extra)
     trace = { recordedAt = '2026-11-19T16:20:00Z', length = 1500, climb = 12, descent = 120, minAlt = 1490, maxAlt = 1610,
               points = { { 43.9772, 7.3895 }, { 43.9701, 7.3934 }, { 43.9650, 7.3990 } },
               heights = { 1607, 1550, 1500 }, checkpoints = { 0.5 } },
+    barriers = { planner = 1, madeAt = '2026-11-19T16:20:00Z',
+                 sets = { { cp = 2, type = 'bendExit', lat = 43.9702, lon = 7.3935, alt = 1550, heading = 30, count = 3 } } },
   }
   for k, v in pairs(extra or {}) do r[k] = v end
   return r
@@ -33,8 +35,11 @@ describe('export', function()
     assert.is_nil(e.id); assert.is_nil(e.lastDriven); assert.is_nil(e.trace)
     assert.equal('Col de Turini', e.name); assert.equal(3, #e.checkpoints); assert.equal(1, e.format)
     assert.is_true(e.checkpoints[2].needsAlt)
+    assert.is_nil(e.barriers)
     local m = transfer.toExport(route(), true)
     assert.equal(1500, m.trace.length)
+    assert.equal('bendExit', m.barriers.sets[1].type)
+    assert.is_nil(transfer.toExport(route({ trace = false }), true).barriers)   -- not without its map
   end)
 
   it('doesn\'t share tables with the route', function()
@@ -52,8 +57,9 @@ describe('import', function()
     assert.equal('Col de Turini', r.name); assert.equal('sprint', r.type); assert.is_nil(r.id)
     assert.equal(1500, r.estimatedDistance)   -- the map's length
     assert.equal(3, #r.trace.points); assert.is_true(r.checkpoints[2].needsAlt); assert.is_nil(r.checkpoints[2].alt)
+    assert.equal(1, #r.barriers.sets); assert.equal(3, r.barriers.sets[1].count)
     local plain = transfer.validate(transfer.toExport(route(), false))
-    assert.is_nil(plain.trace)
+    assert.is_nil(plain.trace); assert.is_nil(plain.barriers)
     assert.truthy(plain.estimatedDistance > 0 and plain.estimatedDistance ~= 812)   -- worked out again
   end)
 
@@ -131,5 +137,12 @@ describe('import', function()
     rejects(function(d) d.trace.checkpoints = { 0.2, 0.4 } end, 'Route map: checkpoints must be a list of at most 1 fractions')
     rejects(function(d) d.trace.minAlt = 2000 end, 'Route map: minAlt and maxAlt must be numbers, the lowest first')
     rejects(function(d) d.trace.length = 0 end, 'Route map: length must be a number above 0')
+    rejects(function(d) d.trace = nil end, 'Barriers: only with a route map')
+    rejects(function(d) d.barriers.planner = 0 end, 'Barriers: planner must be a whole number from 1')
+    rejects(function(d) d.barriers.sets[1].cp = 4 end, 'Barriers: set 1: cp must be a checkpoint, 1 to 3')
+    rejects(function(d) d.barriers.sets[1].type = 'wall' end, 'Barriers: set 1: unknown type wall')
+    rejects(function(d) d.barriers.sets[1].count = 0 end, 'Barriers: set 1: count must be a whole number from 1 to ' .. transfer.SET_COUNT_MAX)
+    rejects(function(d) d.barriers.sets[1].x = 1 end, 'Barriers: set 1: unknown field "x"')
+    rejects(function(d) d.barriers.sets[1].heading = nil end, 'Barriers: set 1: missing "heading"')
   end)
 end)

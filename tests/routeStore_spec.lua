@@ -122,6 +122,17 @@ describe('routes', function()
     assert.is_nil(store.routeTrace({ trace = { length = 1 } }))   -- no points
   end)
 
+  it('keeps the barriers planned along a route map, while their planner is the current one', function()
+    local r = route('abcd0001', 'A')
+    assert.is_nil(store.routeBarriers(r, 1))
+    store.setBarriers(r, { { cp = 2, type = 'onward', lat = 1, lon = 2, alt = 3, heading = 90, count = 3 } }, 1)
+    store.saveRoute(r)
+    local b = store.routeBarriers(store.loadRoute('abcd0001'), 1)
+    assert.equal(1, #b.sets); assert.equal('onward', b.sets[1].type); assert.truthy(b.madeAt)
+    local none, why = store.routeBarriers(store.loadRoute('abcd0001'), 2)   -- a newer planner: planned again
+    assert.is_nil(none); assert.equal('planned by version 1', why)
+  end)
+
   -- TEMP migration (remove later)
   it('moves route maps from their own files into their route files', function()
     store.saveRoute(route('abcd0001', 'A'))

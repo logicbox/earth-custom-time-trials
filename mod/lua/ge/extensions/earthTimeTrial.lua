@@ -989,6 +989,7 @@ function M.saveRoute(name, circuit, cpType)
   if t then
     route.trace = t
     if t.length then route.estimatedDistance = math.floor(t.length + 0.5) end
+    route.barriers = saved.barriers   -- (planned along the map: kept, or cleared, with it)
   end
   local ok, serr = routeStore.saveRoute(route)
   if not ok then
@@ -2260,6 +2261,98 @@ local function barrierLine(route)
   return f
 end
 
+-- A route's stored barriers (the sets a clean run planned, if by this
+-- planner) in game coordinates, for the barriers to stand instead of
+-- planning: a function they call (nil without a current plan). Worked out
+-- again after a rebase.
+local storedRoute, storedFn = nil, nil
+local function storedBarriers(route)
+  if route == storedRoute and storedFn then return storedFn end
+  local cache, cacheEpoch, cacheOf = nil, nil, nil
+  local f = function()
+    local b = routeStore.routeBarriers(route, barriers.PLANNER)
+    if not b then return nil end
+    local epoch = geo.originEpoch()
+    if cache and cacheEpoch == epoch and cacheOf == b then return cache end
+    local out = {}
+    for i, st in ipairs(b.sets) do
+      local g = geo.toGame(st.lat, st.lon, st.alt)
+      local d = geo.headingToGame(st.lat, st.lon, st.alt, st.heading)
+      if not g or not d then return nil end
+      out[i] = { cp = st.cp, type = st.type, x = g.x, y = g.y, z = g.z, arx = d.x, ary = d.y, count = st.count }
+    end
+    cache, cacheEpoch, cacheOf = out, epoch, b
+    return out
+  end
+  storedRoute, storedFn = route, f
+  return f
+end
+
+-- Keeping a plan of the barriers on a run (barriers.record): the map so far,
+-- on the run recording it (its samples, in game coordinates, converted as
+-- they come and again after a rebase).
+local keptLine = { trace = nil, epoch = nil, pts = {} }
+local function mapSoFar()
+  local t = st.trace
+  if not t then return nil end
+  local epoch = geo.originEpoch()
+  if keptLine.trace ~= t or keptLine.epoch ~= epoch then keptLine = { trace = t, epoch = epoch, pts = {} } end
+  local pts = keptLine.pts
+  for i = #pts + 1, #t.samples do
+    local q = t.samples[i]
+    local g = geo.toGame(q[1], q[2], q[3])
+    if not g then return nil end
+    pts[i] = g
+  end
+  return pts
+end
+
+-- The run's checkpoints in game coordinates (false where not yet known).
+local function runFrames()
+  local cps = {}
+  for i = 1, #st.session.route.checkpoints do cps[i] = st.session:checkpointFrame(i) or false end
+  return cps
+end
+
+-- Where the car is now (nil without one).
+local function carPos()
+  local veh = playerVehicle()
+  return veh and (carState(veh)) or nil
+end
+
+-- A clean run's end (after its map's saved, if it recorded one): the plan
+-- of the barriers kept along the way, stored with the route if every turn
+-- of its map was planned (else they're planned as they're driven, as
+-- before, and the next clean run tries again).
+local function keepBarriers(pos)
+  if not barriers.recording() then return end
+  local route = st.route
+  if not routeStore.routeTrace(route) then barriers.recordStop(); return end
+  local sets, complete, missing = barriers.recordFinish(runFrames(), st.session.circuit, pos, barrierLine(route))
+  if not sets then return end
+  if not complete then
+    logm('I', string.format('Route %s: barriers not stored (%d turn(s) not planned)', route.id, missing))
+    return
+  end
+  local out = {}
+  for i, q in ipairs(sets) do
+    local lat, lon, alt = geo.toGeo(q)
+    local lat2, lon2 = geo.toGeo({ x = q.x + 10 * q.arx, y = q.y + 10 * q.ary, z = q.z })
+    if not lat or not lat2 then
+      logm('W', 'Route ' .. route.id .. ': barriers not stored (positions not converted)')
+      return
+    end
+    out[i] = { cp = q.cp, type = q.type, lat = lat, lon = lon, alt = alt,
+               heading = geo.bearing(lat, lon, lat2, lon2), count = q.count }
+  end
+  routeStore.setBarriers(route, out, barriers.PLANNER)
+  if not routeStore.saveRoute(route) then
+    logm('W', 'Route ' .. route.id .. ': could not save its barriers')
+    return
+  end
+  logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d)', route.id, #out, barriers.PLANNER))
+end
+
 -- The way the route arrives at a checkpoint (cp, its game frame, and the
 -- frame of the checkpoint before), as a gate faces: a gate's heading; else
 -- the checkpoint's own saved heading (the car's, placed from the car); or,
@@ -2335,7 +2428,13 @@ local function handleEvents()
       st.runExpanded = true   -- show the result (the player's own choice is kept for the next run)
       -- a sprint's finish ends the map's trace; a circuit stopped before its
       -- first lap was done has none
-      if st.route.type ~= 'circuit' then finishTrace() else st.trace = nil end
+      if st.route.type ~= 'circuit' then
+        finishTrace()
+        keepBarriers(carPos())
+      else
+        st.trace = nil
+      end
+      barriers.recordStop()   -- (a circuit's plan is kept at its first lap)
       onFinished()
       clearRunGps()
       -- (a sprint, with cutscenes: slow motion, then the side-on shot)
@@ -2362,8 +2461,10 @@ local function handleEvents()
     elseif e.event == 'lap' then
       onLap(e)
       if st.trace then finishTrace() end   -- the map is one lap
+      keepBarriers(carPos())                 -- (so is the plan of its barriers)
     elseif e.event == 'reset' then
       st.trace = nil   -- not a clean run: no map from it
+      barriers.recordStop()
       -- the penalty (already on the clock) takes the timer's place for as
       -- long as a checkpoint's delta would; the next checkpoint's replaces it
       if e.penalty and e.penalty > 0 then st.deltaFlash = { penalty = e.penalty, left = DELTA_SHOW } end
@@ -2373,12 +2474,14 @@ local function handleEvents()
       finishRamp.clear()
       clearRunGps()
       st.trace = nil
+      barriers.recordStop()
     elseif e.event == 'restart' then
       endHold()
       restoreCamera()
       finishRamp.clear()
       clearRunGps()
       st.trace = nil
+      barriers.recordStop()
     elseif e.event == 'staged' then
       endHold()   -- (Start: the countdown's own hold from here)
       -- a new run starts as the player last left the times (opened or folded
@@ -2405,6 +2508,9 @@ local function handleEvents()
         st.trace = traceMod.new()
         st.trace:add(tracePose())
       end
+      -- no stored plan of the barriers (or one by an older planner): keep
+      -- one on this run (stored if it's clean)
+      if not routeStore.routeBarriers(st.route, barriers.PLANNER) then barriers.recordStart() else barriers.recordStop() end
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against
       refreshVehicle()
@@ -2564,9 +2670,16 @@ update = function(dtReal, dtSim, _dtRaw)
           if st.recorder:changesCourse(ed.original, form and form.circuit or false) then return nil end
           return barrierLine(ed.original)()
         end
+        -- (and its stored barriers, as long)
+        ed.storedBarriers = function()
+          local form = st.recorder.form
+          if st.recorder:changesCourse(ed.original, form and form.circuit or false) then return nil end
+          return storedBarriers(ed.original)()
+        end
       end
       local line = ed and ed.barrierLine
-      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line)
+      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line,
+        ed and ed.storedBarriers)
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
@@ -2626,9 +2739,15 @@ update = function(dtReal, dtSim, _dtRaw)
       { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
         arrows = settings.get('useArrows'), flagLift = rampOn() and finishRamp.height() or nil })
     updateFinishRamp(veh, pos)
-    local cps = {}
-    for i = 1, #st.session.route.checkpoints do cps[i] = st.session:checkpointFrame(i) or false end
-    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(st.session.route))
+    local cps = runFrames()
+    local route = st.session.route
+    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
+      storedBarriers(route))
+    -- keeping a plan: from the map so far on the run recording it, else the map
+    if barriers.recording() and st.session.state == 'running' and not geo.rebasing() then
+      if st.trace then barriers.record(cps, st.session.circuit, pos, dtReal, mapSoFar, false)
+      else barriers.record(cps, st.session.circuit, pos, dtReal, barrierLine(route), true) end
+    end
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then
       st.altTimer = 0

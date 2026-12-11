@@ -10,7 +10,10 @@
 -- time the mod runs, or after it's deleted).
 --
 -- A route's map (trace.lua), once a clean run has recorded it, is kept in its
--- route file, as `trace`.
+-- route file, as `trace`; and the barriers planned along it (barriers.lua),
+-- as `barriers`: { planner, madeAt, sets = { {cp, type, lat, lon, alt,
+-- heading, count}, ... } }, each set a row of barriers keyed to the
+-- checkpoint nearest it, its heading the compass way its arrows point.
 --
 -- File access goes through a small backend (BeamNG's jsonReadFile /
 -- jsonWriteFile / FS by default) so tests can swap in an in-memory one.
@@ -58,6 +61,22 @@ end
 
 local function routePath(id) return M.ROOT .. 'routes/' .. id .. '.json' end
 local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
+-- A route's barriers (the sets a clean run planned), if made by this planner
+-- version; else nil and why not (for the log).
+function M.routeBarriers(route, planner)
+  local b = type(route) == 'table' and route.barriers
+  if b == nil then return nil, 'none yet' end
+  if type(b) ~= 'table' or type(b.sets) ~= 'table' then return nil, 'unreadable' end
+  if b.planner ~= planner then return nil, 'planned by version ' .. tostring(b.planner) end
+  return b
+end
+
+-- Give a route its barriers' sets, as planned now by that planner version.
+-- The caller saves the route.
+function M.setBarriers(route, sets, planner)
+  route.barriers = { planner = planner, madeAt = M.isoNow(), sets = sets }
+end
+
 -- TEMP migration (remove later): where route maps used to be kept
 local function tracePath(id) return M.ROOT .. 'traces/' .. id .. '.json' end
 

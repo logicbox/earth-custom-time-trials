@@ -44,6 +44,21 @@
 local M = {}
 
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
+-- The planner's version: a plan a route keeps (its sets) made by an older one
+-- is planned again. Raise it when a change moves or adds barriers.
+M.PLANNER = 1
+-- The kinds of row (a planned barrier's type, and a stored set's): why it's there
+M.ROW_TYPES = {
+  onward = true,       -- across a road at a junction that runs on straight ahead
+  bendExit = true,     -- across a road off between straight on and the turn (the outside of a hairpin or sharp bend)
+  tHead = true,        -- at the head of a T, nothing carrying on straight ahead
+  bendSide = true,     -- across a side road off the outside of a bend running through a junction
+  offTrack = true,     -- across the made road carrying on where the route turns onto a rougher one
+  bigJunction = true,  -- the one long row across a big junction
+  ringArm = true,      -- across a roundabout's road off, that the route passes
+  ringPast = true,     -- across the ring past where the route leaves it
+  ringBehind = true,   -- across the ring behind where the route joins it
+}
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
 M.STRAIGHT_ON = 30     -- degrees: a road this near straight on is one; with none, a row goes at the head of the T
@@ -103,6 +118,9 @@ M.NEAR_SLACK = 50      -- m: a newer plan made no further than this beyond a kep
 M.TILT_INSET = 0.4     -- m in from each end of a barrier: where the ground is measured for its tilt
 M.TILT_MAX = 15        -- degrees: a slope along a barrier steeper than this isn't trusted (it stands level)
 M.TILT_BEND = 0.15     -- m: the ground under its middle this far off the line between its ends: not a slope
+M.SAVE_NEAR = 200      -- m: a turn is planned for keeping (a run's plan to store) only with the car this near
+M.SETTLED = 100        -- m of the map driven past a turn, while it's still being driven, before it's planned so
+M.REC_MATCH = 20       -- m: a kept turn this near one of the finished map's is the same turn
 M.DEBUG = true         -- log every checkpoint's outcome as it changes, show it on screen (M.say), draw
                        -- each barrier's arrow direction over it and save the roads round each checkpoint
                        -- (DUMP_FILE)
@@ -474,7 +492,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- A row of barriers across direction (dx, dy) at dist m from the centre,
   -- as wide as pts (crossings of the road it stands across) spread; shift:
   -- m more sideways (to the right of (dx, dy)).
-  local function row(name, dx, dy, dist, pts, shift, at, dry, way)
+  local function row(name, dx, dy, dist, pts, shift, at, dry, way, kind)
     local ax, ay = dy, -dx   -- across the row's road
     local lo, hi, sz = math.huge, -math.huge, 0
     for _, q in ipairs(pts) do
@@ -504,7 +522,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     for k = 1, count do
       local off = (k - (count + 1) / 2) * len
       list[#list + 1] = { key = string.format('%s%s:%d', prefix, name, k), x = px + ax * off, y = py + ay * off, z = pz,
-                          yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay }
+                          yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay, type = kind }
     end
     return list
   end
@@ -539,8 +557,11 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- arrows towards the road left on, seen looking out along it (dx, dy),
   -- not the way the whole turn goes: positive, to the right)
   local function way(dx, dy) return M.signedAngle(dx, dy, leave.x, leave.y) end
-  local function block(r, a, toLeave)
+  local function block(r, a, toLeave, kind)
     if blockedArm[r] then return end
+    -- (what kind of row: straight on, or a road off between straight on
+    -- and the turn, the outside of a hairpin or sharp bend)
+    kind = kind or (math.abs(a) <= M.STRAIGHT_ON and 'onward' or 'bendExit')
     blockedArm[r] = true
     blocked = blocked + 1
     local name = tostring(math.floor(a + 0.5))
@@ -561,11 +582,11 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local d = s
     while d < M.ARM_RADIUS - 1 do
       local dx, dy, m = at(d)
-      if clear(row(name, dx, dy, d, r.pts, nil, m, true, toLeave and way(dx, dy))) then break end
+      if clear(row(name, dx, dy, d, r.pts, nil, m, true, toLeave and way(dx, dy), kind)) then break end
       d = d + 1
     end
     local dx, dy, m = at(d)
-    row(name, dx, dy, d, r.pts, nil, m, false, toLeave and way(dx, dy))
+    row(name, dx, dy, d, r.pts, nil, m, false, toLeave and way(dx, dy), kind)
   end
   -- which way a road leaves the centre, near it: from the centre to its
   -- last node at least NEAR_DIR m out, followed in along the road itself
@@ -638,7 +659,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
         -- bearing back the way the route came, joining at a shallow angle
         -- from behind, isn't one to run on into)
         local far = M.signedAngle(-ix, -iy, r.x, r.y)
-        if a * turn < 0 and math.abs(a) <= M.SIDE_MAX and math.abs(far) <= M.SIDE_MAX then block(r, a) end
+        if a * turn < 0 and math.abs(a) <= M.SIDE_MAX and math.abs(far) <= M.SIDE_MAX then block(r, a, false, 'bendSide') end
       end
     end
     return true
@@ -659,7 +680,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       if r ~= arrive and r ~= leave and not blockedArm[r] then
         local dr = drive(r)
         local a = M.signedAngle(fx, fy, r.x, r.y)
-        if dr and dr >= da - M.SAME_ROAD then block(r, a, true) end
+        if dr and dr >= da - M.SAME_ROAD then block(r, a, true, 'offTrack') end
       end
     end
   end
@@ -677,7 +698,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       local t = -((q.x - c.x) * nx + (q.y - c.y) * ny) / fn
       pts[#pts + 1] = { x = q.x + fx * t, y = q.y + fy * t, z = q.z, radius = q.radius / fn }
     end
-    row('T', nx, ny, s, pts, s * fa / fn)
+    row('T', nx, ny, s, pts, s * fa / fn, nil, false, nil, 'tHead')
     head = ', a row at the head of the T'
   end
   return blocked, head
@@ -728,7 +749,7 @@ longRow = function(cp, pieces, fx, fy, turn, len)
     local mid = (lo + hi) / 2
     local width = math.max(len, hi - lo)
     local list = {}
-    makeRow(list, 'long', c.x + ax * mid, c.y + ay * mid, c.z, fx, fy, width, turn > 0, len)
+    makeRow(list, 'long', c.x + ax * mid, c.y + ay * mid, c.z, fx, fy, width, turn > 0, len, 'bigJunction')
     local clear = true
     for _, b in ipairs(list) do
       for _, e in ipairs({ -len / 2, 0, len / 2 }) do
@@ -938,6 +959,52 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     turn > 0 and 'right' or 'left', blocked, head, #out, #found, where)
 end
 
+-- A plan (a list of barriers, as planCheckpoint gives) as sets: one per
+-- row, { cp, type, x, y, z (its middle), arx, ary (the way its arrows
+-- point, unit: its barriers stand in a line that way), count }. cp: the
+-- checkpoint (index) they're for.
+function M.toSets(list, cp)
+  local rows, order = {}, {}
+  for _, b in ipairs(list or {}) do
+    local name = b.key:match('^(.*):%d+$') or b.key
+    if not rows[name] then rows[name] = {}; order[#order + 1] = name end
+    table.insert(rows[name], b)
+  end
+  local out = {}
+  for _, name in ipairs(order) do
+    local row = rows[name]
+    local x, y, z = 0, 0, 0
+    for _, b in ipairs(row) do x, y, z = x + b.x, y + b.y, z + (b.z or 0) end
+    local n = #row
+    local arx, ary = unit(row[1].arx or 1, row[1].ary or 0)
+    out[#out + 1] = { cp = cp, type = row[1].type, x = x / n, y = y / n, z = z / n, arx = arx, ary = ary, count = n }
+  end
+  return out
+end
+
+-- Sets (as toSets gives) as barriers to stand: each set's count, len m
+-- apart along the way its arrows point, either side of its middle; keys
+-- prefix .. the set's number .. ':' .. the barrier's.
+function M.fromSets(sets, len, prefix)
+  len = len or M.LENGTH
+  local out = {}
+  for i, st in ipairs(sets or {}) do
+    local arx, ary = unit(st.arx or 1, st.ary or 0)
+    if arx then
+      -- (the model's +x is the way its arrows point: see junctionRows' row)
+      local yaw = deg(atan2(-ary, arx))
+      local n = math.max(1, math.floor(st.count or 1))
+      for k = 1, n do
+        local off = (k - (n + 1) / 2) * len
+        out[#out + 1] = { key = string.format('%s%d:%d', prefix or 'set', i, k), x = st.x + arx * off, y = st.y + ary * off,
+                          z = st.z or 0, yaw = yaw, arx = arx, ary = ary, ax = arx, ay = ary, first = k == 1,
+                          type = st.type, cp = st.cp }
+      end
+    end
+  end
+  return out
+end
+
 -- The checkpoints to plan for: cps (a list of {pos, width}, or false where a
 -- position isn't known), circuit, the car's position. A sprint's start and
 -- finish have no turn; a circuit's checkpoints wrap round. Within range m of
@@ -1071,7 +1138,8 @@ function M.corners(line, closed)
         if apart(S[i]) > M.OTHER_GAP and apart(S[i + 1]) > M.OTHER_GAP then others[#others + 1] = { P[i], P[i + 1] } end
       end
       out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
-                        turn = g.sum, path = path, span = span, others = others }
+                        turn = g.sum, path = path, span = span, others = others,
+                        along = S[g.last], total = total }
     end
   end
   return out
@@ -1099,7 +1167,8 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
         label = nd <= M.CORNER_AT and ('turn at ' .. name) or string.format('turn %d m from %s', math.floor(nd + 0.5), name)
       end
       local r = M.CORNER_REACH
-      list[#list + 1] = { i = key, label = label, cp = { pos = c.pos, width = near and cps[near].width or nil,
+      list[#list + 1] = { i = key, label = label, near = near, corner = c,
+                          cp = { pos = c.pos, width = near and cps[near].width or nil,
                                                          path = c.path, turn = c.turn, span = c.span,
                                                          others = c.others },
                           prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
@@ -1357,7 +1426,7 @@ end
 -- A row of barriers centred at (px, py, pz) across direction (dx, dy) (the
 -- road's way, unit), width m wide; right: its arrows to the right of
 -- someone looking along (dx, dy), else to the left. Added to list.
-makeRow = function(list, key, px, py, pz, dx, dy, width, right, len)
+makeRow = function(list, key, px, py, pz, dx, dy, width, right, len, kind)
   local ax, ay = dy, -dx
   local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
   local yx, yy = dx, dy
@@ -1368,7 +1437,7 @@ makeRow = function(list, key, px, py, pz, dx, dy, width, right, len)
   for k = 1, count do
     local off = (k - (count + 1) / 2) * len
     list[#list + 1] = { key = string.format('%s:%d', key, k), x = px + ax * off, y = py + ay * off, z = pz,
-                        yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay }
+                        yaw = yaw, arx = arx, ary = ary, first = k == 1, ax = ax, ay = ay, type = kind }
   end
 end
 
@@ -1439,7 +1508,7 @@ function M.planRoundabout(r, graph, line, length)
           repeat
             local p, ux, uy = pointAlong(pts, d)
             list = {}
-            makeRow(list, 'arm' .. tostring(l), p.x, p.y, p.z, ux, uy, width, clockwise, len)
+            makeRow(list, 'arm' .. tostring(l), p.x, p.y, p.z, ux, uy, width, clockwise, len, 'ringArm')
             d = d + 1
           until clearOfRing(list) or d > M.RING_CLEAR
           for _, e in ipairs(list) do out[#out + 1] = e end
@@ -1486,7 +1555,7 @@ function M.planRoundabout(r, graph, line, length)
       ox, oy = (ox or 0) * outward, (oy or 0) * outward
       local right = ox * uy - oy * ux > 0   -- ((ox, oy) . (uy, -ux))
       list = {}
-      makeRow(list, name, p.x, p.y, p.z, ux, uy, w, right, len)
+      makeRow(list, name, p.x, p.y, p.z, ux, uy, w, right, len, it[4] == 'past' and 'ringPast' or 'ringBehind')
       d = d + 1
     until clearOfLine(list, nodes[from].radius or 3) or d > M.RING_CLEAR
     for _, e in ipairs(list) do out[#out + 1] = e end
@@ -1895,10 +1964,13 @@ end
 -- circuit; carPos; dt (real s); epoch: the origin's (geo.originEpoch), so a
 -- rebase plans again at once; rebasing: hold everything while the world
 -- moves; line: a function giving the route's map in game coordinates (a list
--- of {x, y, z}), or nil when there's none, called when planning.
+-- of {x, y, z}), or nil when there's none, called when planning; stored: a
+-- function giving the route's stored plan as sets in game coordinates
+-- (toSets'), or nil: with one, those are stood instead of planning.
 local labels = {}     -- plan key -> its name in the log
-local source = nil    -- what the turns came from last ('map' or 'checkpoints')
-function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
+local source = nil    -- what the turns came from last ('map', 'checkpoints' or 'stored')
+local storedSaid = nil -- how many stored sets were in range, last logged
+function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
   if rebasing then return end
   clock = clock + (dt or 0)
   drawDebug()
@@ -1935,169 +2007,203 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
       end
       local had = {}
       for i, list in pairs(plans) do if #list > 0 then had[i] = true end end
-      local fresh, seen, dumped = {}, {}, false
-      local pts = nil
-      if line then
-        local okL, l = pcall(line)
-        if okL and type(l) == 'table' and #l >= 2 then pts = l elseif not okL then warn('reading the route map', l) end
+      -- a stored plan: its sets in range stood as they are, nothing planned
+      local sets = nil
+      if stored then
+        local okS, ss = pcall(stored)
+        if okS and type(ss) == 'table' then sets = ss elseif not okS then warn('reading the stored plan', ss) end
       end
-      local cands
-      if pts then
-        local corners = M.corners(pts, circuit)
-        -- roundabouts the line drives (kept by where along it they are,
-        -- so they stay planned when their roads stream out)
-        if graph then
-          local okR, found = pcall(M.roundabouts, graph, pts, carPos, range + M.RANGE_KEEP)
-          if okR then
-            for _, r in ipairs(found) do
-              local known = rings[r.key]
-              if not known then
-                debug(string.format('a roundabout %.0f m round on the route', r.len))
-                -- (the same one found again, its nodes renamed: the graph rebuilt after a rebase)
-                for other, k in pairs(rings) do
-                  if math.abs(k.along - r.along) < 2 * r.radius then rings[other] = nil end
+      if sets then
+        if source ~= 'stored' then
+          source = 'stored'
+          debug(string.format('the route\'s stored plan: %d set(s) of barriers', #sets), true)
+        end
+        local fresh, near = {}, 0
+        for n, st in ipairs(sets) do
+          local d = carPos and dist2d(st, carPos) or 0
+          local key = 'cp' .. tostring(st.cp or 0)
+          if d <= range or (had[key] and d <= range + M.RANGE_KEEP) then
+            near = near + 1
+            fresh[key] = fresh[key] or {}
+            local label = st.cp and ('checkpoint ' .. M.label(st.cp, #cps, circuit)) or 'stored'
+            for _, b in ipairs(M.fromSets({ st }, length)) do
+              b.key = 'set' .. n .. b.key:match(':%d+$')   -- (its number among all the sets)
+              b.label = label
+              table.insert(fresh[key], b)
+            end
+          end
+        end
+        if near ~= storedSaid then
+          storedSaid = near
+          debug(string.format('%d stored set(s) within range', near))
+        end
+        plans = fresh
+        sync()
+      else
+        local fresh, seen, dumped = {}, {}, false
+        local pts = nil
+        if line then
+          local okL, l = pcall(line)
+          if okL and type(l) == 'table' and #l >= 2 then pts = l elseif not okL then warn('reading the route map', l) end
+        end
+        local cands
+        if pts then
+          local corners = M.corners(pts, circuit)
+          -- roundabouts the line drives (kept by where along it they are,
+          -- so they stay planned when their roads stream out)
+          if graph then
+            local okR, found = pcall(M.roundabouts, graph, pts, carPos, range + M.RANGE_KEEP)
+            if okR then
+              for _, r in ipairs(found) do
+                local known = rings[r.key]
+                if not known then
+                  debug(string.format('a roundabout %.0f m round on the route', r.len))
+                  -- (the same one found again, its nodes renamed: the graph rebuilt after a rebase)
+                  for other, k in pairs(rings) do
+                    if math.abs(k.along - r.along) < 2 * r.radius then rings[other] = nil end
+                  end
+                end
+                rings[r.key] = { along = r.along, radius = r.radius, ring = r }
+              end
+            else warn('finding roundabouts', found) end
+          end
+          -- (a turn at a roundabout is the roundabout's)
+          local keepCorners = {}
+          for _, c in ipairs(corners) do
+            local near = false
+            for _, k in pairs(rings) do
+              local q = pointAlong(pts, k.along)
+              if dist2d(q, c.pos) <= 2 * k.radius + M.ARM_RADIUS then near = true end
+            end
+            if not near then keepCorners[#keepCorners + 1] = c end
+          end
+          cands = M.cornerCandidates(keepCorners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
+          for key, k in pairs(rings) do
+            local q, ux, uy = pointAlong(pts, k.along)
+            local dc = carPos and dist2d(q, carPos) or 0
+            if dc <= range or (had[key] and dc <= range + M.RANGE_KEEP) then
+              local nearC, nd = nil, nil
+              for i = 1, #cps do
+                if cps[i] then
+                  local e = dist2d(cps[i].pos, q)
+                  if not nd or e < nd then nearC, nd = i, e end
                 end
               end
-              rings[r.key] = { along = r.along, radius = r.radius, ring = r }
-            end
-          else warn('finding roundabouts', found) end
-        end
-        -- (a turn at a roundabout is the roundabout's)
-        local keepCorners = {}
-        for _, c in ipairs(corners) do
-          local near = false
-          for _, k in pairs(rings) do
-            local q = pointAlong(pts, k.along)
-            if dist2d(q, c.pos) <= 2 * k.radius + M.ARM_RADIUS then near = true end
-          end
-          if not near then keepCorners[#keepCorners + 1] = c end
-        end
-        cands = M.cornerCandidates(keepCorners, cps, circuit, carPos, range, M.RANGE_KEEP, had)
-        for key, k in pairs(rings) do
-          local q, ux, uy = pointAlong(pts, k.along)
-          local dc = carPos and dist2d(q, carPos) or 0
-          if dc <= range or (had[key] and dc <= range + M.RANGE_KEEP) then
-            local nearC, nd = nil, nil
-            for i = 1, #cps do
-              if cps[i] then
-                local e = dist2d(cps[i].pos, q)
-                if not nd or e < nd then nearC, nd = i, e end
+              local label = 'roundabout'
+              if nearC then
+                local cname = M.label(nearC, #cps, circuit)
+                label = nd <= M.CORNER_AT + k.radius and ('roundabout at ' .. cname)
+                  or string.format('roundabout %d m from %s', math.floor(nd + 0.5), cname)
               end
+              local ring = k.ring
+              cands[#cands + 1] = { i = key, label = label, cp = { pos = q, width = nearC and cps[nearC].width or nil },
+                                    prev = { x = q.x - ux * M.CORNER_REACH, y = q.y - uy * M.CORNER_REACH },
+                                    next = { x = q.x + ux * M.CORNER_REACH, y = q.y + uy * M.CORNER_REACH },
+                                    plan = function(_, _, _, g, l) return M.planRoundabout(ring, g, pts, l) end }
             end
-            local label = 'roundabout'
-            if nearC then
-              local cname = M.label(nearC, #cps, circuit)
-              label = nd <= M.CORNER_AT + k.radius and ('roundabout at ' .. cname)
-                or string.format('roundabout %d m from %s', math.floor(nd + 0.5), cname)
+          end
+          if source ~= 'map' then
+            source = 'map'
+            debug(string.format('turns from the route map: %d turn(s) of %d deg or more', #corners, M.TURN_MIN), true)
+          end
+        else
+          cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
+          if source ~= 'checkpoints' then
+            source = 'checkpoints'
+            debug('turns from the checkpoints (no route map)', true)
+          end
+        end
+        for _, c in ipairs(cands) do
+          local ok, list, why = pcall(c.plan or M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
+          if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
+          -- roads not known there (yet), or none to block now where it had
+          -- some: keep what it had (the graph streams in and out round the
+          -- car), unless the checkpoint itself moved (edited)
+          -- or a plan made with the car nearer: the roads round the car are
+          -- the most complete, and further off some can be missing (a
+          -- crossroads seen as a T)
+          local old, pp = plans[c.i], planPos[c.i]
+          if pp and pp.epoch ~= epoch then
+            -- planned before the origin moved: the plan, moved with the
+            -- checkpoint into the new frame (it keeps how near the car was)
+            local dx, dy, dz = c.cp.pos.x - pp.x, c.cp.pos.y - pp.y, (c.cp.pos.z or 0) - (pp.z or 0)
+            if old then
+              local moved = {}
+              for k, b in ipairs(old) do
+                local nb = {}
+                for f, v in pairs(b) do nb[f] = v end
+                nb.x, nb.y, nb.z = b.x + dx, b.y + dy, b.z + dz
+                moved[k] = nb
+              end
+              old = moved
             end
-            local ring = k.ring
-            cands[#cands + 1] = { i = key, label = label, cp = { pos = q, width = nearC and cps[nearC].width or nil },
-                                  prev = { x = q.x - ux * M.CORNER_REACH, y = q.y - uy * M.CORNER_REACH },
-                                  next = { x = q.x + ux * M.CORNER_REACH, y = q.y + uy * M.CORNER_REACH },
-                                  plan = function(_, _, _, g, l) return M.planRoundabout(ring, g, pts, l) end }
+            pp = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = pp.d, epoch = epoch }
+            planPos[c.i] = pp
           end
-        end
-        if source ~= 'map' then
-          source = 'map'
-          debug(string.format('turns from the route map: %d turn(s) of %d deg or more', #corners, M.TURN_MIN), true)
-        end
-      else
-        cands = M.candidates(cps, circuit, carPos, range, M.RANGE_KEEP, had)
-        if source ~= 'checkpoints' then
-          source = 'checkpoints'
-          debug('turns from the checkpoints (no route map)', true)
-        end
-      end
-      for _, c in ipairs(cands) do
-        local ok, list, why = pcall(c.plan or M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
-        if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
-        -- roads not known there (yet), or none to block now where it had
-        -- some: keep what it had (the graph streams in and out round the
-        -- car), unless the checkpoint itself moved (edited)
-        -- or a plan made with the car nearer: the roads round the car are
-        -- the most complete, and further off some can be missing (a
-        -- crossroads seen as a T)
-        local old, pp = plans[c.i], planPos[c.i]
-        if pp and pp.epoch ~= epoch then
-          -- planned before the origin moved: the plan, moved with the
-          -- checkpoint into the new frame (it keeps how near the car was)
-          local dx, dy, dz = c.cp.pos.x - pp.x, c.cp.pos.y - pp.y, (c.cp.pos.z or 0) - (pp.z or 0)
-          if old then
-            local moved = {}
-            for k, b in ipairs(old) do
-              local nb = {}
-              for f, v in pairs(b) do nb[f] = v end
-              nb.x, nb.y, nb.z = b.x + dx, b.y + dy, b.z + dz
-              moved[k] = nb
+          local same = pp and dist2d(pp, c.cp.pos) <= M.KEEP_MOVE
+          local d = carPos and dist2d(c.cp.pos, carPos) or 0
+          local base = why   -- (what's logged as a change: not whether an older plan was kept)
+          if old and (list == nil or (#list == 0 and #old > 0 and same)) then
+            list = old
+            why = why .. ' (keeping its ' .. #list .. ')'
+          elseif old and same and list ~= nil and d > (pp.d or math.huge) + M.NEAR_SLACK then
+            list = old
+            why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, pp.d)
+          end
+          local label = c.label or ('checkpoint ' .. M.label(c.i, #cps, circuit))
+          labels[c.i] = label
+          if list then
+            for _, b in ipairs(list) do b.label = label end
+            fresh[c.i] = list
+            if list ~= old or not planPos[c.i] then
+              planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = d, epoch = epoch }
             end
-            old = moved
           end
-          pp = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = pp.d, epoch = epoch }
-          planPos[c.i] = pp
-        end
-        local same = pp and dist2d(pp, c.cp.pos) <= M.KEEP_MOVE
-        local d = carPos and dist2d(c.cp.pos, carPos) or 0
-        local base = why   -- (what's logged as a change: not whether an older plan was kept)
-        if old and (list == nil or (#list == 0 and #old > 0 and same)) then
-          list = old
-          why = why .. ' (keeping its ' .. #list .. ')'
-        elseif old and same and list ~= nil and d > (pp.d or math.huge) + M.NEAR_SLACK then
-          list = old
-          why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, pp.d)
-        end
-        local label = c.label or ('checkpoint ' .. M.label(c.i, #cps, circuit))
-        labels[c.i] = label
-        if list then
-          for _, b in ipairs(list) do b.label = label end
-          fresh[c.i] = list
-          if list ~= old or not planPos[c.i] then
-            planPos[c.i] = { x = c.cp.pos.x, y = c.cp.pos.y, z = c.cp.pos.z or 0, d = d, epoch = epoch }
+          seen[c.i] = true
+          if status[c.i] ~= base then
+            status[c.i] = base
+            debug(string.format('%s (%.0f m away): %s', label,
+              carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
+            if M.DEBUG then
+              local okD, errD = pcall(dumpCheckpoint, label, c, graph, why)
+              if okD then dumped = true else warn('saving the roads', errD) end
+            end
           end
         end
-        seen[c.i] = true
-        if status[c.i] ~= base then
-          status[c.i] = base
-          debug(string.format('%s (%.0f m away): %s', label,
-            carPos and dist2d(c.cp.pos, carPos) or 0, tostring(why)), true)
-          if M.DEBUG then
-            local okD, errD = pcall(dumpCheckpoint, label, c, graph, why)
-            if okD then dumped = true else warn('saving the roads', errD) end
+        for i in pairs(status) do
+          if not seen[i] then status[i] = nil; debug(string.format('%s: out of range', labels[i] or tostring(i))) end
+        end
+        if #cands == 0 and not noneSaid then
+          noneSaid = true
+          local nearest = nil
+          for i = 1, #cps do
+            if cps[i] and carPos then
+              local d = dist2d(cps[i].pos, carPos)
+              if not nearest or d < nearest then nearest = d end
+            end
+          end
+          debug(string.format('no checkpoint that can have barriers within %d m (nearest checkpoint %s)', math.floor(range),
+            nearest and string.format('%.0f m', nearest) or 'unknown'), true)
+        elseif #cands > 0 then noneSaid = false end
+        plans = fresh
+        for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
+        -- (debugging) the roads round each checkpoint near the car, turn or
+        -- not, once each
+        if M.DEBUG and graph and carPos then
+          for i = 1, #cps do
+            local cp = cps[i]
+            if cp and not cpDumped[i] and dist2d(cp.pos, carPos) <= M.DUMP_NEAR then
+              local prev = (cps[i - 1] or cp).pos
+              local nxt = (cps[i + 1] or cp).pos
+              local okD, errD = pcall(dumpCheckpoint, 'checkpoint ' .. M.label(i, #cps, circuit),
+                { cp = cp, prev = prev, next = nxt }, graph, 'the roads round the checkpoint')
+              if okD then cpDumped[i], dumped = true, true else warn('saving the roads', errD) end
+            end
           end
         end
+        if dumped then writeDump() end
+        sync()
       end
-      for i in pairs(status) do
-        if not seen[i] then status[i] = nil; debug(string.format('%s: out of range', labels[i] or tostring(i))) end
-      end
-      if #cands == 0 and not noneSaid then
-        noneSaid = true
-        local nearest = nil
-        for i = 1, #cps do
-          if cps[i] and carPos then
-            local d = dist2d(cps[i].pos, carPos)
-            if not nearest or d < nearest then nearest = d end
-          end
-        end
-        debug(string.format('no checkpoint that can have barriers within %d m (nearest checkpoint %s)', math.floor(range),
-          nearest and string.format('%.0f m', nearest) or 'unknown'), true)
-      elseif #cands > 0 then noneSaid = false end
-      plans = fresh
-      for i in pairs(planPos) do if not fresh[i] then planPos[i] = nil end end
-      -- (debugging) the roads round each checkpoint near the car, turn or
-      -- not, once each
-      if M.DEBUG and graph and carPos then
-        for i = 1, #cps do
-          local cp = cps[i]
-          if cp and not cpDumped[i] and dist2d(cp.pos, carPos) <= M.DUMP_NEAR then
-            local prev = (cps[i - 1] or cp).pos
-            local nxt = (cps[i + 1] or cp).pos
-            local okD, errD = pcall(dumpCheckpoint, 'checkpoint ' .. M.label(i, #cps, circuit),
-              { cp = cp, prev = prev, next = nxt }, graph, 'the roads round the checkpoint')
-            if okD then cpDumped[i], dumped = true, true else warn('saving the roads', errD) end
-          end
-        end
-      end
-      if dumped then writeDump() end
-      sync()
     end
   end
   if dirty then
@@ -2114,6 +2220,160 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
   end
 end
 
+-- ---------------------------------------------------------------------------
+-- Keeping a plan: on a run, each turn planned once, with the car near it (its
+-- roads all there), to be stored with the route and stood from then on
+-- (update's stored) instead of planning each time.
+-- ---------------------------------------------------------------------------
+
+local rec = nil   -- { entries = { { cp, rel (from that checkpoint), sets (rel), kind, radius } }, left }
+
+-- Start keeping a plan (a run begins); stop (nil: none kept).
+function M.recordStart() rec = { entries = {}, left = 0 } end
+function M.recordStop() rec = nil end
+function M.recording() return rec ~= nil end
+
+-- (checkpoint near: the one nearest pos)
+local function nearestCp(cps, pos)
+  local best, bd = nil, nil
+  for i = 1, #cps do
+    if cps[i] then
+      local d = dist2d(cps[i].pos, pos)
+      if not bd or d < bd then best, bd = i, d end
+    end
+  end
+  return best
+end
+
+-- One pass: the turns and roundabouts of the line pts (game coordinates)
+-- near the car not yet kept, planned and kept. Kept relative to their
+-- checkpoint, so a rebase (the checkpoints given in the new frame) moves
+-- them with it. final: pts is the whole map (else the map so far, its end
+-- still being driven: only turns SETTLED m back from its end).
+local function recordPass(cps, circuit, carPos, pts, final)
+  local graph = game.graph()
+  if not (graph and carPos and pts and #pts >= 2) then return end
+  graph.index = graph.index or M.index(graph.nodes)
+  local len = length or M.LENGTH
+  local total = 0
+  for i = 2, #pts do total = total + dist2d(pts[i - 1], pts[i]) end
+  local function at(e)
+    local c = cps[e.cp]
+    return c and { x = c.pos.x + e.rel.x, y = c.pos.y + e.rel.y } or nil
+  end
+  local function known(pos)
+    for _, e in ipairs(rec.entries) do
+      local q = at(e)
+      if q and dist2d(q, pos) <= M.REC_MATCH + (e.radius or 0) then return true end
+    end
+    return false
+  end
+  local function keep(near, pos, list, kind, radius)
+    local c = cps[near]
+    if not c then return end
+    local sets = M.toSets(list, near)
+    for _, st in ipairs(sets) do st.x, st.y, st.z = st.x - c.pos.x, st.y - c.pos.y, st.z - (c.pos.z or 0) end
+    rec.entries[#rec.entries + 1] = { cp = near, rel = { x = pos.x - c.pos.x, y = pos.y - c.pos.y }, sets = sets,
+                                      kind = kind, radius = radius }
+  end
+  -- roundabouts (planned whole, once the route's left them)
+  local ringsNear = {}
+  local okR, found = pcall(M.roundabouts, graph, pts, carPos, M.SAVE_NEAR)
+  if okR then
+    for _, rg in ipairs(found) do
+      local q = pointAlong(pts, rg.along)
+      ringsNear[#ringsNear + 1] = { q = q, radius = rg.radius }
+      if (final or total - rg.along >= rg.len + M.SETTLED) and dist2d(q, carPos) <= M.SAVE_NEAR and not known(q) then
+        local near = nearestCp(cps, q)
+        -- (kept with none too: looked at, so the turn's counted as planned)
+        if near then keep(near, q, M.planRoundabout(rg, graph, pts, len) or {}, 'ring', rg.radius) end
+      end
+    end
+  else warn('finding roundabouts to keep', found) end
+  for _, c in ipairs(M.corners(pts, final and circuit)) do
+    local atRing = false
+    for _, k in ipairs(ringsNear) do
+      if dist2d(k.q, c.pos) <= 2 * k.radius + M.ARM_RADIUS then atRing = true end
+    end
+    if not atRing and (final or c.along + M.SETTLED <= total) and dist2d(c.pos, carPos) <= M.SAVE_NEAR
+        and not known(c.pos) then
+      local cand = M.cornerCandidates({ c }, cps, final and circuit, nil, 1e9, 0)[1]
+      if cand and cand.near then
+        local ok, list = pcall(M.planCheckpoint, cand.cp, cand.prev, cand.next, graph, len)
+        if not ok then warn('planning a turn to keep', list)
+        else keep(cand.near, c.pos, list or {}, 'turn') end   -- (none too: it's been looked at)
+      else
+        local near = nearestCp(cps, c.pos)
+        if near then keep(near, c.pos, {}, 'turn') end
+      end
+    end
+  end
+end
+
+-- Each frame while keeping a plan: line, a function giving the map so far
+-- (or the whole map: final) in game coordinates.
+function M.record(cps, circuit, carPos, dt, line, final)
+  if not rec or not cps then return end
+  rec.left = rec.left - (dt or 0)
+  if rec.left > 0 then return end
+  rec.left = M.PLAN_EVERY
+  local ok, pts = pcall(line)
+  if not ok then warn('reading the map to keep a plan', pts); return end
+  local ok2, err = pcall(recordPass, cps, circuit, carPos, pts, final)
+  if not ok2 then warn('keeping a plan', err) end
+end
+
+-- The run's end (clean): the turns left planned with the whole map (line),
+-- rows where another part of the route crosses a turn left out, and the
+-- plan kept as sets (toSets', in game coordinates now); also whether every
+-- turn of the map was planned (complete), and how many weren't. Stops
+-- keeping.
+function M.recordFinish(cps, circuit, carPos, line)
+  if not rec then return nil, false, 0 end
+  local ok, pts = pcall(line)
+  if not ok or type(pts) ~= 'table' or #pts < 2 then rec = nil; return nil, false, 0 end
+  local okP, err = pcall(recordPass, cps, circuit, carPos, pts, true)
+  if not okP then warn('keeping a plan', err) end
+  local entries = rec.entries
+  rec = nil
+  local function at(e)
+    local c = cps[e.cp]
+    return c and { x = c.pos.x + e.rel.x, y = c.pos.y + e.rel.y } or nil
+  end
+  -- each of the whole map's turns: kept? and where another part of the
+  -- route passes it
+  local missing = 0
+  local others = {}   -- entry -> the other parts of the route round its turn
+  for _, c in ipairs(M.corners(pts, circuit)) do
+    local best, bd = nil, nil
+    for _, e in ipairs(entries) do
+      local q = at(e)
+      if q then
+        local d = dist2d(q, c.pos) - (e.radius and (2 * e.radius + M.ARM_RADIUS) or 0)
+        if d <= M.REC_MATCH and (not bd or d < bd) then best, bd = e, d end
+      end
+    end
+    if not best then missing = missing + 1
+    elseif best.kind == 'turn' then others[best] = c.others end
+  end
+  local out = {}
+  for _, e in ipairs(entries) do
+    local c = cps[e.cp]
+    if c then
+      for _, st in ipairs(e.sets) do
+        local q = { cp = st.cp, type = st.type, x = c.pos.x + st.x, y = c.pos.y + st.y, z = (c.pos.z or 0) + st.z,
+                    arx = st.arx, ary = st.ary, count = st.count }
+        local crossed = false
+        for _, sg in ipairs(others[e] or {}) do
+          if M.segDist(sg[1], sg[2], q) <= M.CROSS_NEAR then crossed = true; break end
+        end
+        if not crossed then out[#out + 1] = q end
+      end
+    else missing = missing + 1 end
+  end
+  return out, missing == 0, missing
+end
+
 -- Remove every barrier. rebuild: also rebuild the collision now (not when
 -- the level is ending: its objects go with it).
 function M.clear(rebuild)
@@ -2122,8 +2382,9 @@ function M.clear(rebuild)
   counts.made, counts.moved, counts.removed = 0, 0, 0
   counts.dzLo, counts.dzHi, counts.tiltMax, counts.by = nil, nil, nil, nil
   status, active, noneSaid = {}, false, false
-  labels, source = {}, nil
+  labels, source, storedSaid = {}, nil, nil
   cpDumped, dump, rings, stale = {}, {}, {}, {}
+  rec = nil
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end
