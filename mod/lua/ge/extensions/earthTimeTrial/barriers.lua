@@ -55,6 +55,9 @@ M.CORNER_PATH = 60     -- m: how much of the line round a turn is kept, to see w
 M.BEND_MARGIN = 20     -- m before a turn's first bend and after its last: the stretch its junctions are looked for on
 M.OPPOSITE = 40        -- degrees: a road this near straight across from the road taken is the rest of that road
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
+M.BEND_THROUGH = 45    -- degrees: roads in and out of a junction this near straight on there: a bend round it, not a T
+M.NEAR_DIR = 6         -- m from a junction's centre: where the way a road leaves it is taken (for BEND_THROUGH)
+M.SIDE_MAX = 115       -- degrees from straight on at most: a side road off the outside of such a bend that's blocked
 M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets the other roads at least this square
 M.LINE_CLEAR = 2.5     -- m: a row of a turn of the route's map with a barrier end nearer the line driven is left out
 M.OTHER_GAP = 150      -- m along the route's map before or after a turn: past this, its line is another part of the route
@@ -515,7 +518,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- straight on (to STRAIGHT_ON either way), or between it and the road
   -- left on; not the side road across from the turn (beyond FAR_SIDE)
   local reach = math.max(math.abs(inner), M.STRAIGHT_ON)
-  local straight, across = false, nil
+  local straight, across = false, false
   -- a row across road r (a of found), a degrees from straight on: where
   -- the road itself is, s m from the centre, square to it there (not along
   -- its way at ARM_RADIUS: a road curving or meeting at a slant isn't
@@ -548,7 +551,37 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local dx, dy, m = at(d)
     row(name, dx, dy, d, r.pts, nil, m)
   end
-  local done = {}
+  -- which way a road leaves the centre, near it: from the centre to its
+  -- last node at least NEAR_DIR m out, followed in along the road itself
+  -- (not through a junction onto another); the way it crosses ARM_RADIUS,
+  -- a road curving, can be well off
+  local function nearDir(r)
+    local sx, sy = 0, 0
+    for _, q in ipairs(r.pts) do
+      local e = q.piece
+      local a, b = nodes and nodes[e.ia], nodes and nodes[e.ib]
+      if a and b then
+        -- (in: the end nearer the centre)
+        local cur, prev = e.ia, e.ib
+        if dist2d(b.pos, c) < dist2d(a.pos, c) then cur, prev = e.ib, e.ia end
+        local pick = nodes[prev].pos
+        for _ = 1, 64 do
+          local n = nodes[cur]
+          if dist2d(n.pos, c) < M.NEAR_DIR then break end
+          pick = n.pos
+          local nxt, k = nil, 0
+          for l in pairs(adj[cur] or {}) do k = k + 1; if l ~= prev then nxt = l end end
+          if k ~= 2 or not nodes[nxt] then break end
+          prev, cur = cur, nxt
+        end
+        local ux, uy = unit(pick.x - c.x, pick.y - c.y)
+        if ux then sx, sy = sx + ux, sy + uy end
+      end
+    end
+    local dx, dy = unit(sx, sy)
+    if dx then return dx, dy end
+    return r.x, r.y
+  end
   for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
     if r ~= arrive and r ~= leave then
@@ -558,13 +591,12 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       if r.x * -leave.x + r.y * -leave.y >= math.cos(math.rad(M.OPPOSITE))
           and r.x * arrive.x + r.y * arrive.y <= math.cos(math.rad(M.T_STEM))
           and leave.x * arrive.x + leave.y * arrive.y <= math.cos(math.rad(M.T_STEM)) then
-        across = { r = r, a = a }
+        across = true
       end
       local outside = (turn > 0 and a < reach and a >= -M.FAR_SIDE) or (turn < 0 and a > -reach and a <= M.FAR_SIDE)
       if outside then
         if math.abs(a) <= M.STRAIGHT_ON then straight = true end
         block(r, a)
-        done[r] = true
       end
     end
   end
@@ -573,10 +605,32 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- along the far side of the road turned onto, past its edge, where the
   -- road arrived on would carry on across it (a T met at a slant: the row
   -- follows the road, not the approach)
+  -- (a T, as the route's map has it: but the roads arrived on and left
+  -- by nearly straight on from each other at the junction itself are a
+  -- bend the route runs round, the junction on it, the map cutting the
+  -- corner: no head of a T, the side road off the outside of the bend
+  -- blocked instead)
+  local function bendThrough()
+    local ix, iy = nearDir(arrive)
+    local ox, oy = nearDir(leave)
+    if math.abs(M.signedAngle(-ix, -iy, ox, oy)) >= M.BEND_THROUGH then return false end
+    for _, r in ipairs(found) do
+      if r ~= arrive and r ~= leave then
+        local rx, ry = nearDir(r)
+        local a = M.signedAngle(-ix, -iy, rx, ry)
+        -- (near the junction and out where it crosses ARM_RADIUS: one
+        -- bearing back the way the route came, joining at a shallow angle
+        -- from behind, isn't one to run on into)
+        local far = M.signedAngle(-ix, -iy, r.x, r.y)
+        if a * turn < 0 and math.abs(a) <= M.SIDE_MAX and math.abs(far) <= M.SIDE_MAX then block(r, a) end
+      end
+    end
+    return true
+  end
   local head = ''
-  if not straight and across then
-    -- (and the rest of the road turned onto, the other way off the T)
-    if not done[across.r] then block(across.r, across.a) end
+  if not straight and across and bendThrough() then
+    head = ', a bend through it'
+  elseif not straight and across then
     local nx, ny = leave.y, -leave.x   -- square to the road turned onto, ahead
     if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
     local fn = math.max(0.5, nx * fx + ny * fy)

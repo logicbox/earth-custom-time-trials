@@ -133,14 +133,8 @@ describe('barriers.planCheckpoint', function()
     end
     table.sort(xs)
     assert.near(-3, xs[1], 1e-6); assert.near(3, xs[3], 1e-6)
-    -- the rest of the road turned onto, east, is blocked too: a row
-    -- across it at its mouth
-    local east = byRoad(list)['90']
-    assert.is_not_nil(east, why)
-    for _, b in ipairs(east) do
-      assert.truthy(b.x >= barriers.MOUTH_MIN - 1e-6, 'east of the junction')
-      assert.near(0, b.ax, 1e-6)   -- (the row runs north-south, across the road)
-    end
+    -- the road east, across from the turn, stays open
+    assert.is_nil(byRoad(list)['90'])
   end)
 
   it('stands no row at the head when a road goes on straight', function()
@@ -387,6 +381,26 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
       assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T on a bend')
     end
   end)
+  it('blocks the side road off the outside of a bend through a junction the map makes look like a T', function()
+    -- the road arrived on (from the east) runs on nearly straight through J
+    -- before curving away south; a side road leaves J north-north-east, on
+    -- the outside of the bend. The map's line cuts the corner: a sharp left
+    -- turn, roads square at ARM_RADIUS, like the head of a T
+    local g = graph({ A = { 60, 0 }, J = { 0, 0 }, L1 = { -6, -1 }, L2 = { -10, -6 }, L3 = { -14, -20 }, L4 = { -20, -100 },
+      S = { 34, 94 } },
+      { { 'A', 'J' }, { 'J', 'L1' }, { 'L1', 'L2' }, { 'L2', 'L3' }, { 'L3', 'L4' }, { 'J', 'S' } }, 3)
+    local list, why = planLine({ p(60, 0), p(0, 0), p(-14, -20), p(-20, -100) }, g)
+    assert.truthy(why:find('a bend through it', 1, true), why)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do
+      assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T')
+      -- across the side road (along J to S), out from J
+      local ux, uy = 34 / 100, 94 / 100
+      local along, off = b.x * ux + b.y * uy, b.x * uy - b.y * ux
+      assert.truthy(along > 3 and math.abs(off) < 6, string.format('(%.1f, %.1f)', b.x, b.y))
+    end
+  end)
+
   it('blocks nothing where another part of the route crosses the junction (a figure of eight)', function()
     -- a right turn at a crossroads; later the route comes back through it
     -- on a diagonal
