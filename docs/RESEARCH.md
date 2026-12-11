@@ -385,6 +385,14 @@ run drove) is like, for finding a route's turns.
   a few metres above. Once the prop's collision is built the search finds
   the prop itself, so measure once, when it's made, and keep that height
   when it's moved.
+- **[game]** Props stood level, each at the ground's height under its
+  middle, step like stairs in a row on a sloping road: next to each other
+  they're at different heights.
+- **[guess]** To tilt a prop to the ground along it, measure the ground under
+  both its ends too (a little in from them, clear of a neighbour already
+  solid) and give `quatFromDir(forward, up)` an up tilted by the slope: up =
+  its length (sloped) crossed with its facing (level). Not yet confirmed in
+  game.
 - **[game]** With 27 arrow barriers placed, each `be:reloadCollision()`
   took under 0.01 s and caused no hitch.
 - **[source]** Race and signage models in West Coast USA
