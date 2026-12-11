@@ -200,8 +200,8 @@ us, beyond the table in DESIGN.md section 3.1:
   `drivability`, `rough`, `rumble`, and `inRadius` / `outRadius`. Node ids
   are strings (such as `'n91b46877ea10'`); nodes have no other fields than
   `pos`, `radius` and `links`.
-- **[game]** A roundabout is a closed loop of one-way links. One near
-  Borehamwood (Hertfordshire) was 176 m round, a ring of 21 nodes going
+- **[game]** A roundabout is a closed loop of one-way links. One in
+  England was 176 m round, a ring of 21 nodes going
   clockwise, its sharpest bend at a node 36°; another was 97 m round, 21
   nodes, 27°.
 - **[game]** Each road off that roundabout was two one-way carriageways,
