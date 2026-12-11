@@ -912,6 +912,11 @@
                ng-class="{ bad: settingsWidth.bad }" aria-label="Default checkpoint width"> {{ heightUnit() }}
           <span class="hint-inline" ng-if="settingsWidth.bad">{{ widthRange() }}</span></span></label>
       <div class="setting-sep"></div>
+      <div class="setting-group">Props</div>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.barriers"
+                    ng-change="settingChanged('barriers')"> Enable Barriers <span class="exp">Experimental</span>
+        <span class="hint">Concrete barriers across wrong turns</span></label>
+      <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
                     ng-change="settingChanged('roadSnapGps')"> Use Road Graph <span class="exp">Experimental</span>

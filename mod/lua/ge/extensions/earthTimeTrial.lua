@@ -2510,7 +2510,12 @@ local function handleEvents()
       end
       -- no stored plan of the barriers (or one by an older planner): keep
       -- one on this run (stored if it's clean)
-      if not routeStore.routeBarriers(st.route, barriers.PLANNER) then barriers.recordStart() else barriers.recordStop() end
+      -- (none with barriers off in the settings)
+      if settings.get('barriers') and not routeStore.routeBarriers(st.route, barriers.PLANNER) then
+        barriers.recordStart()
+      else
+        barriers.recordStop()
+      end
       -- the car as it is now (its setup may have changed since the route
       -- was loaded), and the records it's up against
       refreshVehicle()
@@ -2599,8 +2604,12 @@ end
 
 update = function(dtReal, dtSim, _dtRaw)
   if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
-  -- barriers: only during a run and while making a route
-  if st.mode ~= 'recording' and st.mode ~= 'run' then barriers.update(nil, false, nil, dtReal) end
+  -- barriers: only during a run and while making a route, and not with them
+  -- off in the settings
+  if (st.mode ~= 'recording' and st.mode ~= 'run') or not settings.get('barriers') then
+    barriers.update(nil, false, nil, dtReal)
+    barriers.recordStop()
+  end
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -2678,8 +2687,8 @@ update = function(dtReal, dtSim, _dtRaw)
         end
       end
       local line = ed and ed.barrierLine
-      barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line,
-        ed and ed.storedBarriers)
+      if settings.get('barriers') then barriers.update(frames, circuit or false, carPos, dtReal, geo.originEpoch(), geo.rebasing(), line,
+        ed and ed.storedBarriers) end
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
@@ -2741,8 +2750,8 @@ update = function(dtReal, dtSim, _dtRaw)
     updateFinishRamp(veh, pos)
     local cps = runFrames()
     local route = st.session.route
-    barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
-      storedBarriers(route))
+    if settings.get('barriers') then barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
+      storedBarriers(route)) end
     -- keeping a plan: from the map so far on the run recording it, else the map
     if barriers.recording() and st.session.state == 'running' and not geo.rebasing() then
       if st.trace then barriers.record(cps, st.session.circuit, pos, dtReal, mapSoFar, false)
