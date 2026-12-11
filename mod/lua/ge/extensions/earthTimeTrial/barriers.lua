@@ -89,6 +89,8 @@ M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers 
 M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
 M.GROUND_REACH = 5     -- m below it the ground may be (further: the measurement isn't trusted)
 M.REGROUND_MOVE = 4    -- m: a barrier moved further (its plan changed) has its ground measured again
+M.STALE_NEAR = 4.5     -- m: a new barrier this near where one stood before moving or going waits for the rebuild
+M.NEAR_SLACK = 50      -- m: a newer plan made no further than this beyond a kept one replaces it
 M.TILT_INSET = 0.4     -- m in from each end of a barrier: where the ground is measured for its tilt
 M.TILT_MAX = 15        -- degrees: a slope along a barrier steeper than this isn't trusted (it stands level)
 M.TILT_BEND = 0.15     -- m: the ground under its middle this far off the line between its ends: not a slope
@@ -1481,9 +1483,15 @@ local active = false  -- a route was given last frame
 local noneSaid = false -- 'no checkpoint in range' logged (until one is)
 local counts = { made = 0, moved = 0, removed = 0 }
 
+-- Where barriers stood before moving or going, since the collision was last
+-- rebuilt: their collision is still there, and the ground measured for a
+-- new barrier near one would be its top.
+local stale = {}
+
 local function removeKey(key)
   local e = objs[key]
   objs[key] = nil
+  if e and e.b then stale[#stale + 1] = { x = e.b.x, y = e.b.y } end
   if e and e.obj then
     local ok, err = pcall(game.remove, e.obj)
     if not ok then warn('removing one', err) end
@@ -1550,9 +1558,30 @@ local function sync()
   for key in pairs(objs) do
     if not want[key] then removeKey(key) end
   end
+  -- moves first (where they stood is then known: see stale)
   for key, b in pairs(want) do
     local e = objs[key]
-    if not e then
+    if e and changed(e.b, b) then
+      stale[#stale + 1] = { x = e.b.x, y = e.b.y }
+      -- the same ground as when made (measuring again would find the barrier
+      -- itself), unless its plan moved it well away in the same frame
+      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz, e.tilt = ground(b) end
+      e.epoch = planEpoch
+      local ok, err = pcall(game.move, e.obj, onGround(b, e.dz, e.tilt))
+      if not ok then warn('moving one', err) end
+      e.b = b
+      counts.moved = counts.moved + 1
+      dirty, quiet = true, 0
+    end
+  end
+  for key, b in pairs(want) do
+    local e = objs[key]
+    -- (not yet near where one stood till the collision's rebuilt: a later sync makes it)
+    local wait = false
+    for _, q in ipairs(stale) do
+      if dist2d(q, b) < M.STALE_NEAR then wait = true; break end
+    end
+    if not e and not wait then
       -- stood on the ground (the road graph's heights are the road's, not
       -- always the ground's where a barrier stands)
       local dz, tilt = ground(b)
@@ -1572,16 +1601,6 @@ local function sync()
           info(string.format('the model is %.2f m long', len))
         end
       elseif not ok then warn('making one', o) end
-    elseif changed(e.b, b) then
-      -- the same ground as when made (measuring again would find the barrier
-      -- itself), unless its plan moved it well away in the same frame
-      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz, e.tilt = ground(b) end
-      e.epoch = planEpoch
-      local ok, err = pcall(game.move, e.obj, onGround(b, e.dz, e.tilt))
-      if not ok then warn('moving one', err) end
-      e.b = b
-      counts.moved = counts.moved + 1
-      dirty, quiet = true, 0
     end
   end
   if counts.made + counts.moved + counts.removed > 0 then
@@ -1848,7 +1867,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
         if old and (list == nil or (#list == 0 and #old > 0 and same)) then
           list = old
           why = why .. ' (keeping its ' .. #list .. ')'
-        elseif old and same and list ~= nil and d > (pp.d or math.huge) then
+        elseif old and same and list ~= nil and d > (pp.d or math.huge) + M.NEAR_SLACK then
           list = old
           why = why .. string.format(' (keeping its %d, planned %.0f m away)', #list, pp.d)
         end
@@ -1913,7 +1932,10 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line)
       dirty = false
       local ok, err = pcall(game.rebuild)
       if not ok then warn('rebuilding the collision', err)
-      else debug(string.format('collision rebuilt (%d barrier(s))', M.count())) end
+      else
+        stale = {}
+        debug(string.format('collision rebuilt (%d barrier(s))', M.count()))
+      end
     end
   end
 end
@@ -1927,7 +1949,7 @@ function M.clear(rebuild)
   counts.dzLo, counts.dzHi, counts.tiltMax, counts.by = nil, nil, nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
-  cpDumped, dump, rings = {}, {}, {}
+  cpDumped, dump, rings, stale = {}, {}, {}, {}
   dirty = false
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end

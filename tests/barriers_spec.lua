@@ -735,11 +735,62 @@ describe('barriers.update', function()
     barriers.update(route, false, p(0, -400), barriers.PLAN_EVERY, 1)
     assert.equal(3, barriers.count(), 'the nearer plan kept')
     for key in pairs(barriers.placed()) do assert.falsy(key:find(':T:'), key) end
-    -- nearer again: planned afresh, now the head of the T
+    -- nearer again: planned afresh, now the head of the T (made once the
+    -- old row's collision is rebuilt: it stood near)
+    barriers.update(route, false, p(0, -50), barriers.PLAN_EVERY, 1)
+    barriers.update(route, false, p(0, -50), barriers.REBUILD_AFTER, 1)
     barriers.update(route, false, p(0, -50), barriers.PLAN_EVERY, 1)
     local heads = 0
     for key in pairs(barriers.placed()) do if key:find(':T:') then heads = heads + 1 end end
     assert.is_true(heads > 0)
+  end)
+
+  it('lets a newer plan from about as near replace a kept one (the roads round it filling in)', function()
+    -- the first plan, the road straight on not streamed in yet: a T
+    local saved = { N1 = g.nodes.N1, N = g.nodes.N, link = g.nodes.J.links.N1 }
+    g.nodes.N1, g.nodes.N = nil, nil
+    g.nodes.J.links.N1 = nil
+    g.index = nil
+    barriers.update(route, false, p(0, -50), 0.1, 1)
+    local heads = 0
+    for key in pairs(barriers.placed()) do if key:find(':T:') then heads = heads + 1 end end
+    assert.is_true(heads > 0, 'a T at first')
+    -- the road in now; the car a little further off (within NEAR_SLACK)
+    g.nodes.N1, g.nodes.N, g.nodes.J.links.N1 = saved.N1, saved.N, saved.link
+    g.index = nil
+    local d = 50 + barriers.NEAR_SLACK / 2
+    barriers.update(route, false, p(0, -d), barriers.PLAN_EVERY, 1)
+    barriers.update(route, false, p(0, -d), barriers.REBUILD_AFTER, 1)
+    barriers.update(route, false, p(0, -d), barriers.PLAN_EVERY, 1)
+    for key in pairs(barriers.placed()) do assert.falsy(key:find(':T:'), key) end
+    assert.equal(3, barriers.count(), 'straight on, three barriers')
+  end)
+
+  it('makes no barrier where one stood until the collision is rebuilt (its ground would be the old one\'s top)', function()
+    local grounds = {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      move = function() moved = moved + 1 end,
+      remove = function() removed = removed + 1 end,
+      rebuild = function() rebuilds = rebuilds + 1 end,
+      range = function() return barriers.RANGE end,
+      ground = function(x, y, z) grounds[#grounds + 1] = { x, y }; return z end,
+    })
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    assert.equal(3, barriers.count())
+    -- the junction moves 1.5 m east (the plan changes): the three move, and
+    -- a barrier now planned where one stood waits
+    for _, n in pairs(g.nodes) do n.pos = { x = n.pos.x + 1.5, y = n.pos.y, z = 0 } end
+    g.index = nil
+    local before = #made
+    -- (widen the road so a fourth barrier is planned)
+    for _, n in pairs(g.nodes) do n.radius = 6 end
+    barriers.update(route, false, p(0, -100), barriers.PLAN_EVERY, 1)
+    assert.equal(before, #made, 'none made next to where they stood')
+    barriers.update(route, false, p(0, -100), barriers.REBUILD_AFTER, 1)
+    barriers.update(route, false, p(0, -100), barriers.PLAN_EVERY, 1)
+    assert.truthy(#made > before, 'made once rebuilt')
   end)
 
   it('keeps the nearer plan across a rebase, moved into the new frame', function()
