@@ -386,13 +386,13 @@ end)
 describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive, Le Bushey)', function()
   local roads = require('barriersRoads')
 
-  -- plan one of barriersRoads' turns
-  local function plan(case)
+  -- plan one of barriersRoads' turns (its roads up at height z, if given)
+  local function plan(case, z)
     local nodes = {}
     for id, n in pairs(case.nodes) do
       local links = {}
       for _, l in ipairs(n.links) do links[l] = true end
-      nodes[id] = { pos = p(n[1], n[2]), radius = n[3], links = links }
+      nodes[id] = { pos = { x = n[1], y = n[2], z = z or 0 }, radius = n[3], links = links }
     end
     local function pts(list) local out = {}; for i, q in ipairs(list) do out[i] = p(q[1], q[2]) end; return out end
     local cpt = { pos = p(0, 0), width = 8, turn = case.turn, path = pts(case.path), span = pts(case.span) }
@@ -441,6 +441,12 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
         assert.truthy(near > 5, string.format('%.1f m off the line', near))
       end
     end
+  end)
+
+  it('stands the long row at the road\'s height, not the turn\'s (the route map\'s, at no altitude)', function()
+    local list, why = plan(roads.bigJunction, 130)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do assert.near(130, b.z, 1e-6) end
   end)
 
   it('gives a big junction one long row straight ahead, off the route', function()

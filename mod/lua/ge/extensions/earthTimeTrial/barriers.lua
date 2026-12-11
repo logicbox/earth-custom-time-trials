@@ -559,8 +559,22 @@ longRow = function(cp, pieces, fx, fy, turn, len)
     for i = 1, #cp.path - 1 do best = math.min(best, M.segDist(cp.path[i], cp.path[i + 1], q)) end
     return best
   end
+  -- the road's height there, from the nearest piece (the turn's own height
+  -- is the route map's, converted at no altitude: not the ground's)
+  local function heightAt(q)
+    local best, z = nil, nil
+    for _, e in ipairs(pieces) do
+      local ex, ey = e.b.x - e.a.x, e.b.y - e.a.y
+      local l2 = ex * ex + ey * ey
+      local t = l2 > 1e-9 and math.max(0, math.min(1, ((q.x - e.a.x) * ex + (q.y - e.a.y) * ey) / l2)) or 0
+      local d = sqrt((e.a.x + t * ex - q.x) ^ 2 + (e.a.y + t * ey - q.y) ^ 2)
+      if not best or d < best then best, z = d, (e.a.z or 0) + t * ((e.b.z or 0) - (e.a.z or 0)) end
+    end
+    return z or q.z or 0
+  end
   for d = M.MOUTH_MIN, M.LONG_REACH do
-    local c = { x = cp.pos.x + fx * d, y = cp.pos.y + fy * d, z = cp.pos.z or 0 }
+    local c = { x = cp.pos.x + fx * d, y = cp.pos.y + fy * d }
+    c.z = heightAt(c)
     -- the road surface across, either side of the line arrived along
     local lo, hi = 0, 0
     if onRoad(c) then
@@ -1549,6 +1563,9 @@ local function sync()
       if ok and o then
         objs[key] = { obj = o, b = b, dz = dz, tilt = tilt, epoch = planEpoch }
         counts.made = counts.made + 1
+        counts.by = counts.by or {}
+        local who = b.label or '?'
+        counts.by[who] = (counts.by[who] or 0) + 1
         dirty, quiet = true, 0
         if len and not length then
           length = len
@@ -1570,10 +1587,15 @@ local function sync()
   if counts.made + counts.moved + counts.removed > 0 then
     local onto = counts.dzLo and string.format(' (new ones stood %+.2f to %+.2f m from the road graph\'s height, onto the ground, tilted up to %.0f deg)',
       counts.dzLo, counts.dzHi, counts.tiltMax or 0) or ''
-    debug(string.format('made %d, moved %d, removed %d: %d now%s', counts.made, counts.moved, counts.removed, M.count(), onto),
-      counts.made + counts.removed > 0)
+    -- (which turns the new ones are for)
+    local by = {}
+    for who, k in pairs(counts.by or {}) do by[#by + 1] = string.format('%d for %s', k, who) end
+    table.sort(by)
+    local forWhom = #by > 0 and (' [' .. table.concat(by, ', ') .. ']') or ''
+    debug(string.format('made %d, moved %d, removed %d: %d now%s%s', counts.made, counts.moved, counts.removed, M.count(), onto,
+      forWhom), counts.made + counts.removed > 0)
     counts.made, counts.moved, counts.removed = 0, 0, 0
-    counts.dzLo, counts.dzHi, counts.tiltMax = nil, nil, nil
+    counts.dzLo, counts.dzHi, counts.tiltMax, counts.by = nil, nil, nil, nil
   end
 end
 
@@ -1902,7 +1924,7 @@ function M.clear(rebuild)
   plans, planPos = {}, {}
   for key in pairs(objs) do removeKey(key) end
   counts.made, counts.moved, counts.removed = 0, 0, 0
-  counts.dzLo, counts.dzHi, counts.tiltMax = nil, nil, nil
+  counts.dzLo, counts.dzHi, counts.tiltMax, counts.by = nil, nil, nil, nil
   status, active, noneSaid = {}, false, false
   labels, source = {}, nil
   cpDumped, dump, rings = {}, {}, {}
