@@ -133,8 +133,14 @@ describe('barriers.planCheckpoint', function()
     end
     table.sort(xs)
     assert.near(-3, xs[1], 1e-6); assert.near(3, xs[3], 1e-6)
-    -- the road east, across from the turn, stays open
-    assert.is_nil(byRoad(list)['90'])
+    -- the rest of the road turned onto, east, is blocked too: a row
+    -- across it at its mouth
+    local east = byRoad(list)['90']
+    assert.is_not_nil(east, why)
+    for _, b in ipairs(east) do
+      assert.truthy(b.x >= barriers.MOUTH_MIN - 1e-6, 'east of the junction')
+      assert.near(0, b.ax, 1e-6)   -- (the row runs north-south, across the road)
+    end
   end)
 
   it('stands no row at the head when a road goes on straight', function()
@@ -380,6 +386,28 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
       assert.truthy(math.sqrt((b.x - m.x) ^ 2 + (b.y - m.y) ^ 2) < 20, why)
       assert.falsy(b.key:find('T', 1, true), 'no row at the head of a T on a bend')
     end
+  end)
+  it('blocks nothing where another part of the route crosses the junction (a figure of eight)', function()
+    -- a right turn at a crossroads; later the route comes back through it
+    -- on a diagonal
+    local line = { p(0, -300), p(0, 0), p(300, 0), p(300, 300), p(-300, -300) }
+    local list, why = planLine(line, crossroads())
+    assert.equal(0, #list, why)
+    assert.truthy(why:find('crosses itself', 1, true), why)
+    -- the same turn without the way back through it: barriers
+    local alone = planLine({ p(0, -300), p(0, 0), p(300, 0), p(300, 300), p(600, 300) }, crossroads())
+    assert.truthy(#alone > 0)
+  end)
+
+  it('takes no road for one leaving a bend unless it joins the road driven (a divided road\'s other side)', function()
+    -- a left bend on one side of a divided road; the other side, 10 m
+    -- out, bends with it, joined to it nowhere near (where it heads off
+    -- would be blocked, on the way between straight on and the turn)
+    local g = graph({ A1 = { -100, 0 }, A2 = { 0, 0 }, A3 = { 0, 100 }, B1 = { 10, 100 }, B2 = { 10, -10 }, B3 = { -100, -10 } },
+      { { 'A1', 'A2' }, { 'A2', 'A3' }, { 'B1', 'B2' }, { 'B2', 'B3' } }, 3)
+    local list, why = planLine({ p(-100, 0), p(0, 0), p(0, 100) }, g)
+    assert.equal(0, #list, why)
+    assert.truthy(why:find('not a junction', 1, true), why)
   end)
 end)
 
@@ -831,6 +859,25 @@ describe('barriers.update', function()
     assert.equal(1, said)
   end)
 
+  it('keeps the roads saved from a plan with more of them, not a later one with fewer (debugging)', function()
+    local saved
+    local realWrite = rawget(_G, 'jsonWriteFile')
+    _G.jsonWriteFile = function(_, data) saved = data end
+    local ok, err = pcall(function()
+      barriers.update(route, false, p(0, -100), 0.1, 1)
+      local key = 'checkpoint ' .. barriers.label(2, 3, false)
+      local before = #saved.checkpoints[key].nodes
+      -- far off now, the road straight on not loaded: planned again, with less
+      g.nodes.N1, g.nodes.N = nil, nil
+      g.nodes.J.links.N1 = nil
+      g.index = nil
+      barriers.update(route, false, p(0, -400), barriers.PLAN_EVERY, 1)
+      assert.equal(before, #saved.checkpoints[key].nodes)
+    end)
+    _G.jsonWriteFile = realWrite
+    assert(ok, err)
+  end)
+
   it('saves the roads round each checkpoint near the car, with what the game gives on links (debugging)', function()
     local saved
     local realWrite = rawget(_G, 'jsonWriteFile')
@@ -888,6 +935,36 @@ describe('barriers.update', function()
     })
     barriers.update(route, false, p(0, -100), 0.1, 1)
     for _, o in ipairs(made) do assert.is_true(o.b.tilt == nil or o.b.tilt == 0) end
+  end)
+
+  it('stands one partly on a bank level on the ground below it, not on the bank over the road', function()
+    -- where the first barrier goes, on flat ground
+    local made = {}
+    local function game(ground)
+      barriers.setGame({
+        graph = function() return g end,
+        make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+        move = function() end, remove = function() end, rebuild = function() end,
+        range = function() return barriers.RANGE end,
+        ground = ground,
+      })
+    end
+    game(function(x, y, z) return 0 end)
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    local first = made[1].b
+    assert.is_not_nil(first.ax)
+    -- again, with a bank 1.5 m up from just short of its middle on towards
+    -- its +ax end: its middle and that end on the bank, the other on the road
+    barriers.clear(); made = {}
+    local function along(x, y) return (x - first.x) * first.ax + (y - first.y) * first.ay end
+    game(function(x, y, z) return along(x, y) > -0.5 and 1.5 or 0 end)
+    barriers.update(route, false, p(0, -100), 0.1, 1)
+    for _, o in ipairs(made) do
+      if math.abs(o.b.x - first.x) < 1e-6 and math.abs(o.b.y - first.y) < 1e-6 then
+        assert.near(0, o.b.z, 1e-6, 'on the road, not on the bank')
+        assert.is_true(o.b.tilt == nil or o.b.tilt == 0)
+      end
+    end
   end)
 
   it('plans again after a rebase, moving them', function()

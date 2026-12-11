@@ -57,6 +57,9 @@ M.OPPOSITE = 40        -- degrees: a road this near straight across from the roa
 M.JUNCTION_TURN = 15   -- degrees: a junction along a turn counts only if the route turns this much through it
 M.T_STEM = 60          -- degrees: at the head of a T the road arrived on meets the other roads at least this square
 M.LINE_CLEAR = 2.5     -- m: a row of a turn of the route's map with a barrier end nearer the line driven is left out
+M.OTHER_GAP = 150      -- m along the route's map before or after a turn: past this, its line is another part of the route
+M.CROSS_NEAR = 25      -- m: a junction another part of the route passes this near is a crossing (no barriers)
+M.OTHER_CLEAR = 4      -- m: a row with a barrier end this near another part of the route is left out
 M.ROW_OVERLAP = 2      -- m: a row with a barrier this near one of another row's is left out (they overlap)
 M.MAX_ROWS = 3         -- rows a turn may have at most (a big junction): those nearest the turn are kept
 M.BIG_JUNCTION = 30    -- m: two or more junctions of a turn with rows this near each other are one big junction
@@ -73,7 +76,8 @@ M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
-M.ARM_JOIN = 25        -- degrees: road pieces leaving this close together are one road (a divided road's sides)
+M.ON_ROAD = 3          -- m past a road's half width: the route's line this near it is on it (the map cuts corners)
+M.ARM_JOIN = 25       -- degrees: road pieces leaving this close together are one road (a divided road's sides)
 M.SCAN = 60            -- m round the centre: the road pieces looked at
 M.MOUTH_GAP = 1.5      -- m past the widest road's edge at the junction: where a row stands
 M.MOUTH_MIN = 6        -- m from the centre at least
@@ -261,15 +265,54 @@ end
 -- ends) cross the circle of radius r, grouped by direction (ARM_JOIN).
 -- Returns a list of arms { x, y (unit direction), pts = { crossings },
 -- radius (the widest piece's half width) }, most anticlockwise last.
-local function arms(nodes, adj, pieces, c, r)
+local function arms(nodes, adj, pieces, c, r, path)
   local function approach(e)
     local best = walkIn(nodes, adj, e, c, r, nil)
     return best
   end
+  -- with the line driven (path): only roads joined to the one it's on,
+  -- near the centre (a divided road's other side, on a bend with no
+  -- junction, isn't a road leaving it)
+  local joined
+  if path then
+    local reach = r + M.ARM_NEAR
+    local queue = {}
+    joined = {}
+    for i = 1, #path - 1 do
+      local a, b = path[i], path[i + 1]
+      local l = dist2d(a, b)
+      for k = 0, math.ceil(l / 2) do
+        local t = l > 0 and math.min(1, k * 2 / l) or 0
+        local q = { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y) }
+        if dist2d(q, c) <= r then
+          local best, bd = nil, nil
+          for _, e in ipairs(pieces) do
+            local d = M.segDist(e.a, e.b, q) - math.max(e.ra, e.rb)
+            if not bd or d < bd then best, bd = e, d end
+          end
+          if best and bd <= M.ON_ROAD then
+            for _, id in ipairs({ best.ia, best.ib }) do
+              if not joined[id] then joined[id] = true; queue[#queue + 1] = id end
+            end
+          end
+        end
+      end
+    end
+    local head = 1
+    while head <= #queue do
+      local id = queue[head]
+      head = head + 1
+      for l in pairs(adj[id] or {}) do
+        local m = nodes[l]
+        if m and not joined[l] and dist2d(m.pos, c) <= reach then joined[l] = true; queue[#queue + 1] = l end
+      end
+    end
+    if #queue == 0 then joined = nil end
+  end
   local pts = {}
   for _, e in ipairs(pieces) do
     local xs = M.crossings(e.a, e.b, c, r)
-    if #xs > 0 and approach(e) <= M.ARM_NEAR then
+    if #xs > 0 and (not joined or joined[e.ia] or joined[e.ib]) and approach(e) <= M.ARM_NEAR then
       for _, q in ipairs(xs) do
         q.radius = math.max(e.ra, e.rb)
         q.piece = e
@@ -472,7 +515,40 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- straight on (to STRAIGHT_ON either way), or between it and the road
   -- left on; not the side road across from the turn (beyond FAR_SIDE)
   local reach = math.max(math.abs(inner), M.STRAIGHT_ON)
-  local straight, across = false, false
+  local straight, across = false, nil
+  -- a row across road r (a of found), a degrees from straight on: where
+  -- the road itself is, s m from the centre, square to it there (not along
+  -- its way at ARM_RADIUS: a road curving or meeting at a slant isn't
+  -- there), and out along it until the whole row is clear of the roads the
+  -- route takes (a road leaving at a shallow angle is still in the road
+  -- arrived on or left by a few metres out)
+  local function block(r, a)
+    blocked = blocked + 1
+    local name = tostring(math.floor(a + 0.5))
+    local function at(d)
+      local mx, my, mz, ux, uy, k = 0, 0, 0, 0, 0, 0
+      if nodes then
+        for _, q in ipairs(r.pts) do
+          local _, m = walkIn(nodes, adj, q.piece, c, M.ARM_RADIUS, d)
+          if m then
+            mx, my, mz, ux, uy, k = mx + m.x, my + m.y, mz + (m.z or 0), ux + m.dx, uy + m.dy, k + 1
+          end
+        end
+      end
+      local dx, dy = unit(ux, uy)
+      if k > 0 and dx then return dx, dy, { x = mx / k, y = my / k, z = mz / k } end
+      return r.x, r.y, nil
+    end
+    local d = s
+    while d < M.ARM_RADIUS - 1 do
+      local dx, dy, m = at(d)
+      if clear(row(name, dx, dy, d, r.pts, nil, m, true)) then break end
+      d = d + 1
+    end
+    local dx, dy, m = at(d)
+    row(name, dx, dy, d, r.pts, nil, m)
+  end
+  local done = {}
   for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
     if r ~= arrive and r ~= leave then
@@ -482,41 +558,13 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
       if r.x * -leave.x + r.y * -leave.y >= math.cos(math.rad(M.OPPOSITE))
           and r.x * arrive.x + r.y * arrive.y <= math.cos(math.rad(M.T_STEM))
           and leave.x * arrive.x + leave.y * arrive.y <= math.cos(math.rad(M.T_STEM)) then
-        across = true
+        across = { r = r, a = a }
       end
       local outside = (turn > 0 and a < reach and a >= -M.FAR_SIDE) or (turn < 0 and a > -reach and a <= M.FAR_SIDE)
       if outside then
-        blocked = blocked + 1
         if math.abs(a) <= M.STRAIGHT_ON then straight = true end
-        -- where the road itself is, s m from the centre, square to it there
-        -- (not along its way at ARM_RADIUS: a road curving or meeting at a
-        -- slant isn't there)
-        -- and out along it until the whole row is clear of the roads the
-        -- route takes (a road leaving at a shallow angle is still in the
-        -- road arrived on or left by a few metres out)
-        local name = tostring(math.floor(a + 0.5))
-        local function at(d)
-          local mx, my, mz, ux, uy, k = 0, 0, 0, 0, 0, 0
-          if nodes then
-            for _, q in ipairs(r.pts) do
-              local _, m = walkIn(nodes, adj, q.piece, c, M.ARM_RADIUS, d)
-              if m then
-                mx, my, mz, ux, uy, k = mx + m.x, my + m.y, mz + (m.z or 0), ux + m.dx, uy + m.dy, k + 1
-              end
-            end
-          end
-          local dx, dy = unit(ux, uy)
-          if k > 0 and dx then return dx, dy, { x = mx / k, y = my / k, z = mz / k } end
-          return r.x, r.y, nil
-        end
-        local d = s
-        while d < M.ARM_RADIUS - 1 do
-          local dx, dy, m = at(d)
-          if clear(row(name, dx, dy, d, r.pts, nil, m, true)) then break end
-          d = d + 1
-        end
-        local dx, dy, m = at(d)
-        row(name, dx, dy, d, r.pts, nil, m)
+        block(r, a)
+        done[r] = true
       end
     end
   end
@@ -527,6 +575,8 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
   -- follows the road, not the approach)
   local head = ''
   if not straight and across then
+    -- (and the rest of the road turned onto, the other way off the T)
+    if not done[across.r] then block(across.r, across.a) end
     local nx, ny = leave.y, -leave.x   -- square to the road turned onto, ahead
     if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
     local fn = math.max(0.5, nx * fx + ny * fy)
@@ -605,7 +655,7 @@ end
 -- barrier within ROW_OVERLAP of one in a row already kept, and MAX_ROWS at
 -- most, nearest the turn (at). Returns the barriers kept and how many rows
 -- were left out.
-keepRows = function(list, path, at, len)
+keepRows = function(list, path, at, len, others)
   local rows, order = {}, {}
   for _, b in ipairs(list) do
     local name = b.key:match('^(.*):%d+$') or b.key
@@ -617,10 +667,17 @@ keepRows = function(list, path, at, len)
     for i = 1, #path - 1 do best = math.min(best, M.segDist(path[i], path[i + 1], q)) end
     return best
   end
+  local function nearOthers(q)
+    for _, s in ipairs(others or {}) do
+      if M.segDist(s[1], s[2], q) < M.OTHER_CLEAR then return true end
+    end
+    return false
+  end
   local function onLine(row)
     for _, b in ipairs(row) do
       for _, e in ipairs({ -len / 2, 0, len / 2 }) do
-        if nearLine({ x = b.x + (b.ax or 0) * e, y = b.y + (b.ay or 0) * e }) < M.LINE_CLEAR then return true end
+        local q = { x = b.x + (b.ax or 0) * e, y = b.y + (b.ay or 0) * e }
+        if nearLine(q) < M.LINE_CLEAR or nearOthers(q) then return true end
       end
     end
     return false
@@ -711,10 +768,18 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     local withRows = {}   -- the centres that gave rows
     for n, ce in ipairs(centres) do
       local prefix = #centres > 1 and ('j' .. n .. '/') or ''
-      local found = arms(nodes, adj, pieces, ce.c, M.ARM_RADIUS)
+      local found = arms(nodes, adj, pieces, ce.c, M.ARM_RADIUS, cp.path)
       local before = #out
       local note
-      if #found < 3 then
+      -- another part of the route through it too (a figure of eight's
+      -- crossing): which roads are free to block is a guess, so none are
+      local crossed = false
+      for _, s in ipairs(cp.others or {}) do
+        if M.segDist(s[1], s[2], ce.c) <= M.CROSS_NEAR then crossed = true; break end
+      end
+      if crossed then
+        note = string.format('the route crosses itself here (%s)', ce.where)
+      elseif #found < 3 then
         note = string.format('%d road(s) leave within %d m (%s), not a junction', #found, M.ARM_RADIUS, ce.where)
       else
         local arrive, leave, fx, fy, inner = pathArms(cp.path, ce.c, M.ARM_RADIUS, found)
@@ -749,7 +814,7 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     -- (a big junction, its parts taken for junctions of their own, can
     -- give rows on the route, rows over each other and too many: those
     -- are left out)
-    local kept, dropped = keepRows(out, cp.path, cp.pos, len)
+    local kept, dropped = keepRows(out, cp.path, cp.pos, len, cp.others)
     local left = dropped > 0 and string.format(', %d row(s) left out (on the route, over another or too many)', dropped) or ''
     return kept, string.format('turn %d deg (%s), %s, %d barrier(s)%s', math.floor(turn + 0.5), dir,
       table.concat(notes, '; '), #kept, left)
@@ -902,8 +967,21 @@ function M.corners(line, closed)
       for i = i0, i1 do path[#path + 1] = P[i] end
       -- the bend itself, BEND_MARGIN m either side: where its junctions are
       local span = cut(P, S[g.first] - M.BEND_MARGIN, S[g.last] + M.BEND_MARGIN)
+      -- the rest of the route, OTHER_GAP m along it from the bend either
+      -- way (round a circuit's ends too): where it might cross this turn
+      local total = S[#P]
+      local function apart(s)
+        local d = math.max(S[g.first] - s, s - S[g.last], 0)
+        if closed and s < S[g.first] then d = math.min(d, total - S[g.last] + s) end
+        if closed and s > S[g.last] then d = math.min(d, total - s + S[g.first]) end
+        return d
+      end
+      local others = {}
+      for i = 1, #P - 1 do
+        if apart(S[i]) > M.OTHER_GAP and apart(S[i + 1]) > M.OTHER_GAP then others[#others + 1] = { P[i], P[i + 1] } end
+      end
       out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
-                        turn = g.sum, path = path, span = span }
+                        turn = g.sum, path = path, span = span, others = others }
     end
   end
   return out
@@ -932,7 +1010,8 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
       end
       local r = M.CORNER_REACH
       list[#list + 1] = { i = key, label = label, cp = { pos = c.pos, width = near and cps[near].width or nil,
-                                                         path = c.path, turn = c.turn, span = c.span },
+                                                         path = c.path, turn = c.turn, span = c.span,
+                                                         others = c.others },
                           prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
                           next = { x = c.pos.x + c.outx * r, y = c.pos.y + c.outy * r } }
     end
@@ -1533,6 +1612,10 @@ local function ground(b)
         local r = math.rad(b.yaw or 0)
         local side = math.cos(r) * b.ax - math.sin(r) * b.ay
         tilt = side >= 0 and t or -t
+      else
+        -- level, on the lowest of the three (part on a bank or kerb: sunk
+        -- into it, not standing on it over the road)
+        dz = math.min(hc or math.huge, h1, h2) - b.z
       end
     end
   end
@@ -1684,8 +1767,9 @@ local function dumpCheckpoint(label, c, graph, why)
       ::continue::
     end
   end
-  -- (a later one with no roads, the car gone, doesn't replace one with them)
-  if #e.nodes > 0 or not (dump[label] and #dump[label].nodes > 0) then dump[label] = e end
+  -- (a later one with fewer roads, planned from further off or the car
+  -- gone, doesn't replace one with more)
+  if not dump[label] or #e.nodes >= #dump[label].nodes then dump[label] = e end
 end
 
 local function writeDump()
