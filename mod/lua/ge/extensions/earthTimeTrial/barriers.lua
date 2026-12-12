@@ -103,6 +103,8 @@ M.ISLAND_MAX = 3       -- barriers in the island's row at most
 M.ISLAND_IN = 3        -- m in from the island's edge its row may stand, at most (fewer barriers further out)
 M.ISLAND_REACH = 20    -- m from where the route joins the ring to the island's edge ahead, at most (else turned to the middle)
 M.ISLAND_SPARE = 1     -- barriers fewer in the island's row than would span 85% of it across (a small one's not too wide)
+M.ISLAND_CURVE = 25    -- m: an island this wide in radius or more (a big roundabout) has its row round its edge, not straight
+M.DEPTH = 1            -- m: a barrier's depth, about (the island's row round its edge stands half of it in)
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
 M.RING_KINKS = 2       -- ...but at this many (kinks where roads join a small one; a block has three or four corners)
 M.RING_KINK = 100      -- degrees: those no sharper than this
@@ -1653,7 +1655,11 @@ function M.planRoundabout(r, graph, line, length)
   end
   island = island - M.ISLAND_GAP
   local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len) - M.ISLAND_SPARE) or 0
-  local rows = { { way[#way], dir, 1, 'past' } }
+  -- across the ring past where the route leaves it; on a small roundabout
+  -- only where it leaves by the first road off it (one further round can
+  -- be seen across it from the entry, as if it were the way)
+  local rows = {}
+  if island >= M.ISLAND_CURVE or blocked == 0 then rows[1] = { way[#way], dir, 1, 'past' } end
   -- (is a point on the island, clear of the ring's road by ISLAND_GAP?)
   local function onIsland(q)
     for i = 1, n do
@@ -1759,13 +1765,67 @@ function M.planRoundabout(r, graph, line, length)
             for i = 1, n do
               if sd <= cum[i + 1] then
                 local pa, pb = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
+                local na, nb = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
                 local u = cum[i + 1] > cum[i] and (sd - cum[i]) / (cum[i + 1] - cum[i]) or 0
-                return { x = pa.x + (pb.x - pa.x) * u, y = pa.y + (pb.y - pa.y) * u }
+                -- (r: the wider end's, as onIsland takes it)
+                return { x = pa.x + (pb.x - pa.x) * u, y = pa.y + (pb.y - pa.y) * u,
+                         z = (pa.z or 0) + ((pb.z or 0) - (pa.z or 0)) * u,
+                         r = math.max(na.radius or 3, nb.radius or 3) }
               end
             end
-            return nodes[r.nodes[1]].pos
+            local p1 = nodes[r.nodes[1]]
+            return { x = p1.pos.x, y = p1.pos.y, z = p1.pos.z or 0, r = p1.radius or 3 }
           end
-          if total > 0 then
+          if total > 0 and island >= M.ISLAND_CURVE then
+            -- a big roundabout's: round the island's edge, each barrier along
+            -- it, the middle one where it's faced, its arrows the way round
+            -- (the ground by the ring's road, not further in: a road can
+            -- cross a big one's island, over or under it)
+            local function edgeAt(sd, extra)
+              local q, a, b = ringAt(sd), ringAt(sd - 1), ringAt(sd + 1)
+              local tx, ty = unit(b.x - a.x, b.y - a.y)
+              if not tx then return nil end
+              local inset = q.r + M.ISLAND_GAP + M.DEPTH / 2 + extra
+              local o = { x = q.x + ty * inset, y = q.y - tx * inset, z = q.z }
+              if not onIsland(o) then o = { x = q.x - ty * inset, y = q.y + tx * inset, z = q.z } end
+              return o
+            end
+            -- (further in by up to ISLAND_IN where the ring's road widens, or
+            -- fewer)
+            for k = count, 1, -1 do
+              for extra = 0, M.ISLAND_IN, 0.25 do
+                local reach = (k + 1) * len
+                local pts, mid = {}, nil
+                for step = -reach, reach + 0.01, 0.5 do
+                  local o = edgeAt(s0 + step, extra)
+                  if o then
+                    pts[#pts + 1] = o
+                    if math.abs(step) < 0.25 then mid = #pts end
+                  end
+                end
+                if mid and #pts >= 2 then
+                  local run = 0
+                  for i = 2, mid do run = run + dist2d(pts[i - 1], pts[i]) end
+                  local list, fits = {}, true
+                  for i = 1, k do
+                    local q, ux, uy = pointAlong(pts, run + (i - (k + 1) / 2) * len)
+                    -- the way round: along the ring's order, or against it
+                    local tx, ty = ux * dir, uy * dir
+                    local ends = { { x = q.x + tx * len / 2, y = q.y + ty * len / 2 }, { x = q.x - tx * len / 2, y = q.y - ty * len / 2 } }
+                    if not (onIsland(q) and onIsland(ends[1]) and onIsland(ends[2])) then fits = false; break end
+                    -- (one barrier: facing (-ty, tx), its arrows to its right, (tx, ty))
+                    makeRow(list, 'island' .. i, q.x, q.y, q.z, -ty, tx, len - 0.01, true, len, 'ringIsland')
+                  end
+                  if fits then
+                    for _, e2 in ipairs(list) do out[#out + 1] = e2 end
+                    placed = true
+                    break
+                  end
+                end
+              end
+              if placed then break end
+            end
+          elseif total > 0 then
             for k = count, 1, -1 do
               local half = k * len / 2
               -- the way round there (to point the arrows): from as far
@@ -1813,7 +1873,7 @@ function M.planRoundabout(r, graph, line, length)
     end
   end
   if not placed then
-    rows[2] = { way[1], -dir, -1, 'behind' }
+    rows[#rows + 1] = { way[1], -dir, -1, 'behind' }
   end
   for _, it in ipairs(rows) do
     local from, d1, outward, name = it[1], it[2], it[3], it[4]
@@ -2151,7 +2211,8 @@ local function r1(v) return math.floor((v or 0) * 10 + 0.5) / 10 end
 
 -- The road graph round a checkpoint, relative to it (the game's frame moves),
 -- for working the planning through away from the game.
-local function dumpCheckpoint(label, c, graph, why)
+-- sets: a stored plan's sets there (game coordinates), saved relative too.
+local function dumpCheckpoint(label, c, graph, why, sets)
   local e = { reason = why, cp = { x = 0, y = 0, z = 0, width = c.cp.width },
               prev = { x = r1(c.prev.x - c.cp.pos.x), y = r1(c.prev.y - c.cp.pos.y) },
               next = { x = r1(c.next.x - c.cp.pos.x), y = r1(c.next.y - c.cp.pos.y) }, nodes = {} }
@@ -2197,6 +2258,13 @@ local function dumpCheckpoint(label, c, graph, why)
       end
       e.nodes[#e.nodes + 1] = entry
       ::continue::
+    end
+  end
+  if sets then
+    e.sets = {}
+    for _, st in ipairs(sets) do
+      e.sets[#e.sets + 1] = { type = st.type, count = st.count, x = r1(st.x - c.cp.pos.x), y = r1(st.y - c.cp.pos.y),
+                              z = r1((st.z or 0) - (c.cp.pos.z or 0)), arx = r1(st.arx * 100) / 100, ary = r1(st.ary * 100) / 100 }
     end
   end
   -- (a later one with fewer roads, planned from further off or the car
@@ -2249,7 +2317,11 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
   clock = clock + (dt or 0)
   drawDebug()
   if not cps then
-    if active then debug('off (no run or route being made)'); active, status, noneSaid, source, cpDumped, rings = false, {}, false, nil, {}, {} end
+    if active then
+      debug('off (no run or route being made)')
+      -- (the debugging file starts again with the next run or route made)
+      active, status, noneSaid, source, cpDumped, dump, rings = false, {}, false, nil, {}, {}, {}
+    end
     if next(plans) or next(objs) then
       plans, planPos = {}, {}
       sync()
@@ -2312,6 +2384,23 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
           debug(string.format('%d stored set(s) within range', near))
         end
         plans = fresh
+        -- (debugging) the roads round each checkpoint near the car, and the
+        -- stored sets there, once each
+        if M.SHOW_DEBUG and graph and carPos then
+          local dumped = false
+          for i = 1, #cps do
+            local cp = cps[i]
+            if cp and not cpDumped[i] and dist2d(cp.pos, carPos) <= M.DUMP_NEAR then
+              local mine = {}
+              for _, st in ipairs(sets) do if st.cp == i then mine[#mine + 1] = st end end
+              local okD, errD = pcall(dumpCheckpoint, 'checkpoint ' .. M.label(i, #cps, circuit),
+                { cp = cp, prev = (cps[i - 1] or cp).pos, next = (cps[i + 1] or cp).pos }, graph,
+                'the roads round the checkpoint (a stored plan)', mine)
+              if okD then cpDumped[i], dumped = true, true else warn('saving the roads', errD) end
+            end
+          end
+          if dumped then writeDump() end
+        end
         sync()
       else
         local fresh, seen, dumped = {}, {}, false

@@ -637,7 +637,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.truthy(why:find('1 road(s) off it blocked', 1, true), why)
   end)
 
-  it('blocks the roads off it the route passes, and the ring past its exit and behind its entry', function()
+  it('blocks the roads off it the route passes, and not the ring past its exit, on a small one', function()
     local g = roundabout()
     local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
     local r = barriers.roundabouts(g, line)[1]
@@ -653,9 +653,10 @@ describe('barriers.roundabouts and planRoundabout', function()
     local w = rows.armWarm
     assert.truthy(w.x < -25, 'outside the ring')
     assert.truthy(w.ary > 0.9, 'arrows north')
-    -- past the exit: round the ring towards the east, off the route's road
-    assert.is_not_nil(rows.past)
-    assert.truthy(rows.past.x > 0 and rows.past.y > 0, string.format('(%.1f, %.1f)', rows.past.x, rows.past.y))
+    -- not past the exit: a small roundabout (its island under ISLAND_CURVE
+    -- in radius), left by the second road off it (one past the exit can be
+    -- seen across it from the entry, as if it were the way)
+    assert.is_nil(rows.past, 'none past the exit')
     -- straight ahead of the entry, on the island: in from the south, so on
     -- its south side, square to the way in; clockwise, its arrows west (the
     -- way round), none of it past the island's edge
@@ -672,7 +673,7 @@ describe('barriers.roundabouts and planRoundabout', function()
       end
     end
     -- each row's kind
-    assert.equal('ringArm', w.type); assert.equal('ringPast', rows.past.type); assert.equal('ringIsland', isl[1].type)
+    assert.equal('ringArm', w.type); assert.equal('ringIsland', isl[1].type)
   end)
 
   it('stands the island\'s row by the edge faced coming in, on an oval roundabout entered along its length', function()
@@ -748,6 +749,20 @@ describe('barriers.roundabouts and planRoundabout', function()
       assert.truthy(b.ary < 0, 'arrows southish: clockwise')
     end
     assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
+  end)
+
+  it('blocks the ring past the exit of a small roundabout left by its first road off', function()
+    -- in from the south, round past the south-west, out west: clockwise
+    local g = roundabout()
+    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-125, 0) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local past
+    for _, b in ipairs(list) do if b.key:find('^past:') then past = past or b end end
+    assert.is_not_nil(past, why)
+    -- round the ring past the west, towards the north
+    assert.truthy(past.x < 0 and past.y > 0, string.format('(%.1f, %.1f)', past.x, past.y))
+    assert.equal('ringPast', past.type)
   end)
 
   it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
@@ -833,14 +848,26 @@ describe('barriers.roundabouts and planRoundabout', function()
     local r = barriers.roundabouts(g, line)[1]
     local list, why = barriers.planRoundabout(r, g, line, 3)
     local isl = {}
-    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
+    for _, b in ipairs(list) do if b.key:find('^island%d*:') then isl[#isl + 1] = b end end
     assert.truthy(#isl >= 1, why)
     local mx, my = 0, 0
     for _, b in ipairs(isl) do mx, my = mx + b.x / #isl, my + b.y / #isl end
     local d = math.sqrt((mx - j.x) ^ 2 + (my - j.y) ^ 2)
     assert.truthy(d <= barriers.ISLAND_REACH + barriers.ISLAND_IN, string.format('%.1f m from the join', d))
-    -- its arrows the way round there (north, up the west side)
-    assert.truthy(isl[1].ary > 0, string.format('arrows (%.2f, %.2f)', isl[1].arx, isl[1].ary))
+    -- big: round the island's edge, each barrier by the ring's road (its
+    -- half width, ISLAND_GAP and half a barrier in from its middle), along
+    -- it, its arrows the way round (up the west side: north, or east of it)
+    for _, b in ipairs(isl) do
+      local near, k = math.huge, 1
+      for i = 1, #P do
+        local dd = barriers.segDist(nodes['R' .. i].pos, nodes['R' .. (i % #P + 1)].pos, b)
+        if dd < near then near, k = dd, i end
+      end
+      assert.near(4 + barriers.ISLAND_GAP + barriers.DEPTH / 2, near, 0.5, string.format('(%.1f, %.1f)', b.x, b.y))
+      local ra, rb = nodes['R' .. k].pos, nodes['R' .. (k % #P + 1)].pos
+      local rl = math.sqrt((rb.x - ra.x) ^ 2 + (rb.y - ra.y) ^ 2)
+      assert.truthy((b.arx * (rb.x - ra.x) + b.ary * (rb.y - ra.y)) / rl > 0.9, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+    end
   end)
 
   it('has a small roundabout\'s island row a barrier short of spanning it', function()
@@ -974,7 +1001,9 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.truthy(why:find('clockwise, 2 road(s) off it blocked, a row on its island', 1, true), why)
     local keys = {}
     for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = true end
-    assert.is_true(keys.arm77 and keys.arm8 and keys.past and keys.island, why)
+    assert.is_true(keys.arm77 and keys.arm8 and keys.island, why)
+    -- (its island under ISLAND_CURVE in radius, left by its third road: none past the exit)
+    assert.is_nil(keys.past, why)
   end)
 end)
 
@@ -1305,6 +1334,44 @@ describe('barriers.update', function()
       end
     end
     assert.is_true(found, 'the link\'s one-way saved')
+  end)
+
+  it('saves the roads round each checkpoint near the car and its stored sets, on a stored plan (debugging)', function()
+    local saved
+    local realWrite = rawget(_G, 'jsonWriteFile')
+    _G.jsonWriteFile = function(_, data) saved = data end
+    barriers.SHOW_DEBUG = true
+    local cp = route[2].pos
+    local sets = { { cp = 2, type = 'onward', x = cp.x + 3, y = cp.y + 4, z = 0, arx = 1, ary = 0, count = 2 } }
+    local ok, err = pcall(barriers.update, route, false, p(0, -90), 0.1, 1, false, nil, function() return sets end)
+    _G.jsonWriteFile, barriers.SHOW_DEBUG = realWrite, false
+    assert(ok, err)
+    assert.is_not_nil(saved, 'the dump written')
+    local e = saved.checkpoints['checkpoint ' .. barriers.label(2, 3, false)]
+    assert.is_not_nil(e, 'the middle checkpoint saved')
+    assert.truthy(#e.nodes > 0)
+    assert.equal(1, #e.sets)
+    assert.equal('onward', e.sets[1].type)
+    assert.near(3, e.sets[1].x, 1e-6); assert.near(4, e.sets[1].y, 1e-6)
+  end)
+
+  it('starts the debugging file again once the barriers go off: another route\'s not in it', function()
+    local saved
+    local realWrite = rawget(_G, 'jsonWriteFile')
+    _G.jsonWriteFile = function(_, data) saved = data end
+    barriers.SHOW_DEBUG = true
+    local old = 'checkpoint ' .. barriers.label(2, 3, false)
+    local ok, err = pcall(function()
+      barriers.update(route, false, p(0, -90), 0.1, 1)
+      assert.is_not_nil(saved.checkpoints[old])
+      barriers.update(nil, false, nil, 0.1)
+      -- another route: its first two checkpoints (the second its finish)
+      barriers.update({ route[1], route[2] }, false, p(0, -90), barriers.PLAN_EVERY, 1)
+    end)
+    _G.jsonWriteFile, barriers.SHOW_DEBUG = realWrite, false
+    assert(ok, err)
+    assert.is_not_nil(saved.checkpoints['checkpoint ' .. barriers.label(2, 2, false)], 'this route\'s')
+    assert.is_nil(saved.checkpoints[old], 'not the last one\'s')
   end)
 
   it('tilts them to follow the ground sloping along them', function()
