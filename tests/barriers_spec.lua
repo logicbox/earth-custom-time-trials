@@ -676,6 +676,20 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.equal('ringArm', w.type); assert.equal('ringIsland', isl[1].type)
   end)
 
+  it('leaves a one-way road in unblocked (a split road\'s lane in), and blocks a one-way road out', function()
+    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
+    local function westRow(link)
+      local g = roundabout()
+      g.nodes.W.links.Warm = link
+      local r = barriers.roundabouts(g, line)[1]
+      for _, b in ipairs(barriers.planRoundabout(r, g, line, barriers.LENGTH)) do
+        if b.key:find('^armWarm:') then return b end
+      end
+    end
+    assert.is_nil(westRow({ oneWay = true, inNode = 'Warm', outNode = 'W' }), 'one way in: not blocked')
+    assert.is_not_nil(westRow({ oneWay = true, inNode = 'W', outNode = 'Warm' }), 'one way out: blocked')
+  end)
+
   it('stands the island\'s row by the edge faced coming in, on an oval roundabout entered along its length', function()
     -- an oval 80 m by 36 m (centre line), one way round; in from the east
     -- along its length, round clockwise past the south, out west
@@ -1025,10 +1039,12 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.equal(63, r.way[1], 'joins from the east')
     assert.equal(16, r.way[#r.way], 'leaves west')
     local rows, why = barriers.planRoundabout(r, g, line, 3.07)
-    assert.truthy(why:find('clockwise, 2 road(s) off it blocked, a row on its island', 1, true), why)
+    assert.truthy(why:find('clockwise, 1 road(s) off it blocked, a row on its island', 1, true), why)
     local keys = {}
     for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = true end
-    assert.is_true(keys.arm77 and keys.arm8 and keys.island, why)
+    assert.is_true(keys.arm77 and keys.island, why)
+    -- (its road off it split in two: only the lane out blocked, not the lane in)
+    assert.is_nil(keys.arm8, why)
     -- (its island under ISLAND_BIG in radius, left by its third road: none past the exit)
     assert.is_nil(keys.past, why)
   end)

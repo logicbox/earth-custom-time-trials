@@ -1607,9 +1607,11 @@ function M.planRoundabout(r, graph, line, length)
   for _, k in ipairs(way) do
     for l in pairs(adj[k] or {}) do
       if not ring[l] and nodes[l] then
-        -- (not the roads the route joins and leaves by: its line drives them)
+        -- (not the roads the route joins and leaves by: its line drives them;
+        -- nor a one-way road in, such as a split road's lane in: only
+        -- against its traffic is it a way off)
         local a, b = nodes[k], nodes[l]
-        if not armDriven(nodes, adj, ring, line, k, l) then
+        if not armDriven(nodes, adj, ring, line, k, l) and oneWayTo(nodes, l, k) ~= true then
           local pts = armLine(k, l)
           local width = 2 * (b.radius or 3)
           local d, list = (a.radius or 3) + M.MOUTH_GAP + 1, nil
