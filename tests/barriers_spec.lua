@@ -895,6 +895,24 @@ describe('barriers.update', function()
     assert.is_false(barriers.recording())
   end)
 
+  it('keeps the newest plan of a turn made with the car near, not one from before its roads loaded', function()
+    -- the car set down at the start, the roads round the crossroads not in
+    -- yet: planned with none (as after Start at Uncle Will's)
+    local cps = { cp(0, -100), cp(40, 0), cp(300, 0) }
+    local whole = function() return { p(0, -100), p(0, 0), p(300, 0) } end
+    local full = g
+    g = { nodes = {} }
+    barriers.recordStart()
+    barriers.record(cps, false, p(0, -100), 1, whole, true)
+    -- the roads in a moment later, the car still near
+    g = full
+    barriers.record(cps, false, p(0, -60), barriers.PLAN_EVERY, whole, true)
+    local sets, complete = barriers.recordFinish(cps, false, p(300, 0), whole)
+    assert.is_true(complete)
+    assert.equal(1, #sets, 'the row straight on, planned again with the roads there')
+    assert.equal('onward', sets[1].type)
+  end)
+
   it('leaves out of a kept plan the rows where the route crosses itself, and says a turn not planned', function()
     local cps = { cp(0, -300), cp(40, 0), cp(300, 300) }
     -- right at the crossroads, then later back through it on a diagonal

@@ -46,7 +46,7 @@ local M = {}
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 -- The planner's version: a plan a route keeps (its sets) made by an older one
 -- is planned again. Raise it when a change moves or adds barriers.
-M.PLANNER = 2
+M.PLANNER = 3
 -- The kinds of row (a planned barrier's type, and a stored set's): why it's there
 M.ROW_TYPES = {
   onward = true,       -- across a road at a junction that runs on straight ahead
@@ -2316,20 +2316,26 @@ local function recordPass(cps, circuit, carPos, pts, final)
     local c = cps[e.cp]
     return c and { x = c.pos.x + e.rel.x, y = c.pos.y + e.rel.y } or nil
   end
+  -- the entry kept for a turn or roundabout at pos, if there's one
   local function known(pos)
     for _, e in ipairs(rec.entries) do
       local q = at(e)
-      if q and dist2d(q, pos) <= M.REC_MATCH + (e.radius or 0) then return true end
+      if q and dist2d(q, pos) <= M.REC_MATCH + (e.radius or 0) then return e end
     end
-    return false
   end
-  local function keep(near, pos, list, kind, radius)
+  -- a plan kept (or, made again, in place of the one kept: the roads round
+  -- it may still have been loading, as after the car's set down at the
+  -- start, when it was first planned)
+  local function keep(near, pos, list, kind, radius, old)
     local c = cps[near]
     if not c then return end
     local sets = M.toSets(list, near)
     for _, st in ipairs(sets) do st.x, st.y, st.z = st.x - c.pos.x, st.y - c.pos.y, st.z - (c.pos.z or 0) end
-    rec.entries[#rec.entries + 1] = { cp = near, rel = { x = pos.x - c.pos.x, y = pos.y - c.pos.y }, sets = sets,
-                                      kind = kind, radius = radius }
+    local e = { cp = near, rel = { x = pos.x - c.pos.x, y = pos.y - c.pos.y }, sets = sets, kind = kind, radius = radius }
+    if old then
+      for k, x in pairs(e) do old[k] = x end
+      old.radius = radius
+    else rec.entries[#rec.entries + 1] = e end
   end
   -- roundabouts (planned whole, once the route's left them)
   local ringsNear = {}
@@ -2340,10 +2346,11 @@ local function recordPass(cps, circuit, carPos, pts, final)
     for _, rg in ipairs(found) do
       local q = pointAlong(pts, rg.along)
       ringsNear[#ringsNear + 1] = { q = q, radius = rg.radius }
-      if (final or total - rg.along >= rg.len + M.SETTLED) and dist2d(q, carPos) <= M.SAVE_NEAR and not known(q) then
+      -- (planned again each time while the car's near: the newest plan kept)
+      if (final or total - rg.along >= rg.len + M.SETTLED) and dist2d(q, carPos) <= M.SAVE_NEAR then
         local near = nearestCp(cps, q)
         -- (kept with none too: looked at, so the turn's counted as planned)
-        if near then keep(near, q, M.planRoundabout(rg, graph, pts, len) or {}, 'ring', rg.radius) end
+        if near then keep(near, q, M.planRoundabout(rg, graph, pts, len) or {}, 'ring', rg.radius, known(q)) end
       end
     end
   else warn('finding roundabouts to keep', found) end
@@ -2352,16 +2359,16 @@ local function recordPass(cps, circuit, carPos, pts, final)
     for _, k in ipairs(ringsNear) do
       if dist2d(k.q, c.pos) <= 2 * k.radius + M.ARM_RADIUS then atRing = true end
     end
-    if not atRing and (final or c.along + M.SETTLED <= total) and dist2d(c.pos, carPos) <= M.SAVE_NEAR
-        and not known(c.pos) then
+    if not atRing and (final or c.along + M.SETTLED <= total) and dist2d(c.pos, carPos) <= M.SAVE_NEAR then
+      local old = known(c.pos)
       local cand = M.cornerCandidates({ c }, cps, final and circuit, nil, 1e9, 0)[1]
       if cand and cand.near then
         local ok, list = pcall(M.planCheckpoint, cand.cp, cand.prev, cand.next, graph, len)
         if not ok then warn('planning a turn to keep', list)
-        else keep(cand.near, c.pos, list or {}, 'turn') end   -- (none too: it's been looked at)
+        else keep(cand.near, c.pos, list or {}, 'turn', nil, old) end   -- (none too: it's been looked at)
       else
         local near = nearestCp(cps, c.pos)
-        if near then keep(near, c.pos, {}, 'turn') end
+        if near then keep(near, c.pos, {}, 'turn', nil, old) end
       end
     end
   end
