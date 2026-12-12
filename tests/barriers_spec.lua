@@ -773,7 +773,18 @@ describe('barriers.roundabouts and planRoundabout', function()
       assert.truthy(math.abs(b.ax * vx + b.ay * vy) / vl < 0.05, string.format('row along (%.2f, %.2f)', b.ax, b.ay))
       assert.truthy(b.ary < 0, 'arrows southish: clockwise')
     end
-    assert.truthy(vl <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 0.5, string.format('%.1f m from the join', vl))
+    assert.truthy(vl <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_BACK + barriers.ISLAND_IN + 0.5, string.format('%.1f m from the join', vl))
+    -- set back ISLAND_BACK from where it first fits: further from the join
+    -- by that than without it
+    local back = barriers.ISLAND_BACK
+    barriers.ISLAND_BACK = 0
+    local ok, near = pcall(slantwise, 1)
+    barriers.ISLAND_BACK = back
+    assert(ok, near)
+    local nx, ny = 0, 0
+    for _, b in ipairs(near) do nx, ny = nx + b.x / #near, ny + b.y / #near end
+    local nl = math.sqrt((nx - j.x) ^ 2 + (ny - j.y) ^ 2)
+    assert.near(back, vl - nl, 0.05)
     assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
   end)
 
@@ -887,17 +898,16 @@ describe('barriers.roundabouts and planRoundabout', function()
     end
   end)
 
-  it('has a small roundabout\'s island row a barrier short of spanning it', function()
-    -- the octagon 12 m round its middle: its island about 13 m across, room
-    -- for 3 at 85%
+  it('has a small roundabout\'s island row of ISLAND_SMALL_MAX barriers', function()
+    -- the octagon 12 m round its middle: its island about 13 m across (room
+    -- for 3 at 85%)
     local g = roundabout(12)
     local line = { p(0, -125), p(0, -12), p(-8.5, -8.5), p(-12, 0), p(-8.5, 8.5), p(0, 12), p(0, 125) }
     local r = barriers.roundabouts(g, line)[1]
     local list, why = barriers.planRoundabout(r, g, line, 3)
     local isl = 0
     for _, b in ipairs(list) do if b.key:find('^island:') then isl = isl + 1 end end
-    local island = 12 * math.cos(math.rad(22.5)) - 4 - barriers.ISLAND_GAP
-    assert.equal(math.floor(2 * island * 0.85 / 3) - barriers.ISLAND_SPARE, isl, why)
+    assert.equal(barriers.ISLAND_SMALL_MAX, isl, why)
   end)
 
   it('follows a route going round the wrong way (the quickest)', function()

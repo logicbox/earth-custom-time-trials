@@ -106,6 +106,8 @@ M.ISLAND_SPARE = 1     -- barriers fewer in the island's row than would span 85%
 M.ISLAND_BIG = 25      -- m: an island this wide in radius or more is a big roundabout's (its row just before the join, its row
                        -- past the exit always)
 M.ISLAND_BEFORE = 2    -- m before where the route joins a big roundabout that its island's row ends
+M.ISLAND_BACK = 0.5    -- m further in a medium roundabout's island row stands than where it first fits (off the road)
+M.ISLAND_SMALL_MAX = 1 -- barriers in a small roundabout's island row at most (under ISLAND_MEDIUM)
 M.ISLAND_MEDIUM = 10   -- m: an island this wide in radius or more (under ISLAND_BIG) is a medium roundabout's: its row at
                        -- the island's head, facing where the route joins (smaller: straight ahead of the way in)
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
@@ -1658,6 +1660,8 @@ function M.planRoundabout(r, graph, line, length)
   end
   island = island - M.ISLAND_GAP
   local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len) - M.ISLAND_SPARE) or 0
+  -- (a small roundabout's: one, any more too wide for it)
+  if island < M.ISLAND_MEDIUM then count = math.min(count, M.ISLAND_SMALL_MAX) end
   -- across the ring past where the route leaves it; on a small roundabout
   -- only where it leaves by the first road off it (one further round can
   -- be seen across it from the entry, as if it were the way)
@@ -1746,7 +1750,8 @@ function M.planRoundabout(r, graph, line, length)
     -- a medium roundabout's: at the head of the island, its edge's nearest
     -- point to where the route joins, facing back at it (the middle of the
     -- road coming in), its arrows the way round; in by up to ISLAND_IN, or
-    -- fewer, until both its ends are on the island
+    -- fewer, until both its ends are on the island, then ISLAND_BACK further
+    -- (clear of the road)
     local j = nodes[way[1]].pos
     local e, et = nil, nil
     for a = 0, 359, 2 do
@@ -1776,11 +1781,17 @@ function M.planRoundabout(r, graph, line, length)
       if rx and tx * rx + ty * ry < 0 then tx, ty = -tx, -ty end
       for k = count, 1, -1 do
         local half = k * len / 2
-        local s = 0
-        while s <= M.ISLAND_IN and not placed do
+        local function fits(s)
           local q = { x = e.x + nx * s, y = e.y + ny * s }
           local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
-          if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+          return onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]), q
+        end
+        local s = 0
+        while s <= M.ISLAND_IN and not placed do
+          -- (set back from where it first fits)
+          local ok, q = fits(s)
+          if ok then ok, q = fits(s + M.ISLAND_BACK) end
+          if ok then
             -- looking in, (nx, ny), right is (ny, -nx)
             local right = tx * ny + ty * -nx > 0
             local list = {}
