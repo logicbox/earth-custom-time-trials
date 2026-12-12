@@ -2144,7 +2144,8 @@ local function writeDump()
 end
 
 -- Over each barrier: a line the way its arrows should point, and over the
--- first of a row its checkpoint's label (debugging, each frame).
+-- first of a row its checkpoint's label and its row's type (debugging, each
+-- frame).
 local function drawDebug()
   local dd = rawget(_G, 'debugDrawer')
   if not (M.SHOW_DEBUG and dd and next(objs)) then return end
@@ -2157,7 +2158,7 @@ local function drawDebug()
         dd:drawLine(vec3(b.x + b.arx * 2.5, b.y + b.ary * 2.5, z), vec3(b.x + b.arx * 1.8 + b.ary * 0.5, b.y + b.ary * 1.8 - b.arx * 0.5, z), ColorF(1, 0.9, 0, 1))
         dd:drawLine(vec3(b.x + b.arx * 2.5, b.y + b.ary * 2.5, z), vec3(b.x + b.arx * 1.8 - b.ary * 0.5, b.y + b.ary * 1.8 + b.arx * 0.5, z), ColorF(1, 0.9, 0, 1))
         if b.first and b.label then
-          dd:drawTextAdvanced(vec3(b.x, b.y, z + 1), String('barriers ' .. b.label), ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
+          dd:drawTextAdvanced(vec3(b.x, b.y, z + 1), String('barriers ' .. b.label .. (b.type and (' (' .. b.type .. ')') or '')), ColorF(1, 1, 1, 1), true, false, ColorI(0, 0, 0, 160))
         end
       end
     end
