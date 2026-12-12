@@ -1383,6 +1383,9 @@ local function startSession(route)
   st.lastResult = nil
   st.lapRecord = nil   -- circuits: the lap record when the current run began
   st.cutsceneShown = nil   -- the start cutscene: once per route loaded (M.start)
+  -- the barriers: none until the route's first Start (loading the ground
+  -- round them as a route opens can be uneven), then while it's open
+  st.barriersUp = nil
   st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
@@ -1992,6 +1995,7 @@ function M.start()
   -- otherwise it's held where it stopped, in the start
   if settings.get('placeCarAtStart') then placeAtStart() end
   st.message = nil   -- (a run aborted, say)
+  st.barriersUp = true   -- (startSession: from the first Start, the cutscene's too)
   -- the route's first Start: the cutscene first (the countdown at its end)
   if settings.get('freeCameraAtFinish') and not st.cutsceneShown then
     st.cutsceneShown = true
@@ -2814,8 +2818,14 @@ update = function(dtReal, dtSim, _dtRaw)
     updateFinishRamp(veh, pos)
     local cps = runFrames()
     local route = st.session.route
-    if settings.get('barriers') then barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
-      storedBarriers(route)) end
+    -- (up from the first Start, or a run started by itself after a teleport)
+    if st.session.state ~= 'approach' and st.session.state ~= 'idle' then st.barriersUp = true end
+    if settings.get('barriers') and st.barriersUp then
+      barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
+        storedBarriers(route))
+    else
+      barriers.update(nil, false, nil, dtReal)
+    end
     -- keeping a plan: from the map so far on the run recording it, else the map
     if barriers.recording() and st.session.state == 'running' and not geo.rebasing() then
       if st.trace then barriers.record(cps, st.session.circuit, pos, dtReal, mapSoFar, false)
