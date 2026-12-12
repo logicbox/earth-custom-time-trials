@@ -103,8 +103,9 @@ M.ISLAND_MAX = 3       -- barriers in the island's row at most
 M.ISLAND_IN = 3        -- m in from the island's edge its row may stand, at most (fewer barriers further out)
 M.ISLAND_REACH = 20    -- m from where the route joins the ring to the island's edge ahead, at most (else turned to the middle)
 M.ISLAND_SPARE = 1     -- barriers fewer in the island's row than would span 85% of it across (a small one's not too wide)
-M.ISLAND_CURVE = 25    -- m: an island this wide in radius or more (a big roundabout) has its row round its edge, not straight
-M.DEPTH = 1            -- m: a barrier's depth, about (the island's row round its edge stands half of it in)
+M.ISLAND_BIG = 25      -- m: an island this wide in radius or more is a big roundabout's (its row just before the join, its row
+                       -- past the exit always)
+M.ISLAND_BEFORE = 2    -- m before where the route joins a big roundabout that its island's row ends
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
 M.RING_KINKS = 2       -- ...but at this many (kinks where roads join a small one; a block has three or four corners)
 M.RING_KINK = 100      -- degrees: those no sharper than this
@@ -1659,7 +1660,7 @@ function M.planRoundabout(r, graph, line, length)
   -- only where it leaves by the first road off it (one further round can
   -- be seen across it from the entry, as if it were the way)
   local rows = {}
-  if island >= M.ISLAND_CURVE or blocked == 0 then rows[1] = { way[#way], dir, 1, 'past' } end
+  if island >= M.ISLAND_BIG or blocked == 0 then rows[1] = { way[#way], dir, 1, 'past' } end
   -- (is a point on the island, clear of the ring's road by ISLAND_GAP?)
   local function onIsland(q)
     for i = 1, n do
@@ -1674,8 +1675,72 @@ function M.planRoundabout(r, graph, line, length)
     end
     return wind % 2 == 1
   end
+  -- the ring as a distance round it (r.nodes in order), and the point any
+  -- distance round
+  local cum, total = { 0 }, 0
+  for i = 1, n do
+    total = total + dist2d(nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos)
+    cum[i + 1] = total
+  end
+  local function ringAt(sd)
+    sd = sd % total
+    for i = 1, n do
+      if sd <= cum[i + 1] then
+        local pa, pb = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
+        local u = cum[i + 1] > cum[i] and (sd - cum[i]) / (cum[i + 1] - cum[i]) or 0
+        return { x = pa.x + (pb.x - pa.x) * u, y = pa.y + (pb.y - pa.y) * u }
+      end
+    end
+    return nodes[r.nodes[1]].pos
+  end
   local placed = false
-  if count >= 1 then
+  if count >= 1 and total > 0 and island >= M.ISLAND_BIG then
+    -- a big roundabout's (its road joined near enough along it, straight
+    -- ahead only reaching the island far round): along the island's edge
+    -- just before where the route joins, so it's ahead while still coming
+    -- in, ending ISLAND_BEFORE short of it; its arrows the way round; in by
+    -- up to ISLAND_IN, or fewer, until both its ends are on the island
+    local j = nodes[way[1]].pos
+    local sj = cum[idx[way[1]]]
+    for k = count, 1, -1 do
+      local half = k * len / 2
+      local sc = sj - dir * (M.ISLAND_BEFORE + half)
+      local c0 = ringAt(sc)
+      local pa, pb = ringAt(sc - dir * math.max(half, 3)), ringAt(sc + dir * math.max(half, 3))
+      local tx, ty = unit(pb.x - pa.x, pb.y - pa.y)
+      if tx then
+        -- in, towards the island: its edge the first of it that way
+        local e, nx, ny = nil, nil, nil
+        for _, sgn in ipairs({ 1, -1 }) do
+          local gx, gy = ty * sgn, -tx * sgn
+          local t = 0
+          while not e and t <= 30 do
+            local q = { x = c0.x + gx * t, y = c0.y + gy * t }
+            if onIsland(q) then e, nx, ny = q, gx, gy end
+            t = t + 0.25
+          end
+          if e then break end
+        end
+        if e then
+          local s = 0
+          while s <= M.ISLAND_IN and not placed do
+            local q = { x = e.x + nx * s, y = e.y + ny * s }
+            local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
+            if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+              -- looking in, (nx, ny), right is (ny, -nx): its arrows (tx, ty)
+              local right = tx * ny + ty * -nx > 0
+              local list = {}
+              makeRow(list, 'island', q.x, q.y, j.z, nx, ny, k * len - 0.01, right, len, 'ringIsland')
+              for _, e2 in ipairs(list) do out[#out + 1] = e2 end
+              placed = true
+            end
+            s = s + 0.25
+          end
+        end
+      end
+      if placed then break end
+    end
+  elseif count >= 1 then
     -- a row on the island straight ahead of where the route joins: on its
     -- edge where the way it arrives, carried on, first comes clear of the
     -- ring's road, square to that way (facing it), its arrows the way round;
@@ -1735,13 +1800,7 @@ function M.planRoundabout(r, graph, line, length)
           end
         end
         if e then
-          -- the ring's road nearest there, as a distance round it (r.nodes
-          -- in order), and a point any distance round
-          local cum, total = { 0 }, 0
-          for i = 1, n do
-            total = total + dist2d(nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos)
-            cum[i + 1] = total
-          end
+          -- the ring's road nearest there, as a distance round it
           -- (by a corner of the ring, as near the road either side of it:
           -- the way between)
           local near = {}
@@ -1760,72 +1819,7 @@ function M.planRoundabout(r, graph, line, length)
             sum, cnt = sum + off, cnt + 1
           end
           s0 = s0 + sum / cnt
-          local function ringAt(sd)
-            sd = sd % total
-            for i = 1, n do
-              if sd <= cum[i + 1] then
-                local pa, pb = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
-                local na, nb = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
-                local u = cum[i + 1] > cum[i] and (sd - cum[i]) / (cum[i + 1] - cum[i]) or 0
-                -- (r: the wider end's, as onIsland takes it)
-                return { x = pa.x + (pb.x - pa.x) * u, y = pa.y + (pb.y - pa.y) * u,
-                         z = (pa.z or 0) + ((pb.z or 0) - (pa.z or 0)) * u,
-                         r = math.max(na.radius or 3, nb.radius or 3) }
-              end
-            end
-            local p1 = nodes[r.nodes[1]]
-            return { x = p1.pos.x, y = p1.pos.y, z = p1.pos.z or 0, r = p1.radius or 3 }
-          end
-          if total > 0 and island >= M.ISLAND_CURVE then
-            -- a big roundabout's: round the island's edge, each barrier along
-            -- it, the middle one where it's faced, its arrows the way round
-            -- (the ground by the ring's road, not further in: a road can
-            -- cross a big one's island, over or under it)
-            local function edgeAt(sd, extra)
-              local q, a, b = ringAt(sd), ringAt(sd - 1), ringAt(sd + 1)
-              local tx, ty = unit(b.x - a.x, b.y - a.y)
-              if not tx then return nil end
-              local inset = q.r + M.ISLAND_GAP + M.DEPTH / 2 + extra
-              local o = { x = q.x + ty * inset, y = q.y - tx * inset, z = q.z }
-              if not onIsland(o) then o = { x = q.x - ty * inset, y = q.y + tx * inset, z = q.z } end
-              return o
-            end
-            -- (further in by up to ISLAND_IN where the ring's road widens, or
-            -- fewer)
-            for k = count, 1, -1 do
-              for extra = 0, M.ISLAND_IN, 0.25 do
-                local reach = (k + 1) * len
-                local pts, mid = {}, nil
-                for step = -reach, reach + 0.01, 0.5 do
-                  local o = edgeAt(s0 + step, extra)
-                  if o then
-                    pts[#pts + 1] = o
-                    if math.abs(step) < 0.25 then mid = #pts end
-                  end
-                end
-                if mid and #pts >= 2 then
-                  local run = 0
-                  for i = 2, mid do run = run + dist2d(pts[i - 1], pts[i]) end
-                  local list, fits = {}, true
-                  for i = 1, k do
-                    local q, ux, uy = pointAlong(pts, run + (i - (k + 1) / 2) * len)
-                    -- the way round: along the ring's order, or against it
-                    local tx, ty = ux * dir, uy * dir
-                    local ends = { { x = q.x + tx * len / 2, y = q.y + ty * len / 2 }, { x = q.x - tx * len / 2, y = q.y - ty * len / 2 } }
-                    if not (onIsland(q) and onIsland(ends[1]) and onIsland(ends[2])) then fits = false; break end
-                    -- (one barrier: facing (-ty, tx), its arrows to its right, (tx, ty))
-                    makeRow(list, 'island' .. i, q.x, q.y, q.z, -ty, tx, len - 0.01, true, len, 'ringIsland')
-                  end
-                  if fits then
-                    for _, e2 in ipairs(list) do out[#out + 1] = e2 end
-                    placed = true
-                    break
-                  end
-                end
-              end
-              if placed then break end
-            end
-          elseif total > 0 then
+          do
             for k = count, 1, -1 do
               local half = k * len / 2
               -- the way round there (to point the arrows): from as far

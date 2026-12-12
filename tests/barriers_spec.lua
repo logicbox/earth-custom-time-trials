@@ -653,7 +653,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     local w = rows.armWarm
     assert.truthy(w.x < -25, 'outside the ring')
     assert.truthy(w.ary > 0.9, 'arrows north')
-    -- not past the exit: a small roundabout (its island under ISLAND_CURVE
+    -- not past the exit: a small roundabout (its island under ISLAND_BIG
     -- in radius), left by the second road off it (one past the exit can be
     -- seen across it from the entry, as if it were the way)
     assert.is_nil(rows.past, 'none past the exit')
@@ -824,7 +824,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.is_nil(keys.armNarm, 'not the road it leaves by')
   end)
 
-  it('stands the island\'s row near the join when the way in runs near enough along a big roundabout', function()
+  it('stands a big roundabout\'s island row along its edge just before the join', function()
     -- a big roundabout (about 500 m round), one way clockwise, its west side
     -- curving north-east the way the route comes in (62 degrees from east),
     -- which only clears the ring's road far round; out at the north
@@ -848,25 +848,16 @@ describe('barriers.roundabouts and planRoundabout', function()
     local r = barriers.roundabouts(g, line)[1]
     local list, why = barriers.planRoundabout(r, g, line, 3)
     local isl = {}
-    for _, b in ipairs(list) do if b.key:find('^island%d*:') then isl[#isl + 1] = b end end
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
     assert.truthy(#isl >= 1, why)
-    local mx, my = 0, 0
-    for _, b in ipairs(isl) do mx, my = mx + b.x / #isl, my + b.y / #isl end
-    local d = math.sqrt((mx - j.x) ^ 2 + (my - j.y) ^ 2)
-    assert.truthy(d <= barriers.ISLAND_REACH + barriers.ISLAND_IN, string.format('%.1f m from the join', d))
-    -- big: round the island's edge, each barrier by the ring's road (its
-    -- half width, ISLAND_GAP and half a barrier in from its middle), along
-    -- it, its arrows the way round (up the west side: north, or east of it)
+    -- along the ring's road just before the join (the west side, coming
+    -- north: south of it), by its edge, its arrows the way round (north)
     for _, b in ipairs(isl) do
-      local near, k = math.huge, 1
-      for i = 1, #P do
-        local dd = barriers.segDist(nodes['R' .. i].pos, nodes['R' .. (i % #P + 1)].pos, b)
-        if dd < near then near, k = dd, i end
-      end
-      assert.near(4 + barriers.ISLAND_GAP + barriers.DEPTH / 2, near, 0.5, string.format('(%.1f, %.1f)', b.x, b.y))
-      local ra, rb = nodes['R' .. k].pos, nodes['R' .. (k % #P + 1)].pos
-      local rl = math.sqrt((rb.x - ra.x) ^ 2 + (rb.y - ra.y) ^ 2)
-      assert.truthy((b.arx * (rb.x - ra.x) + b.ary * (rb.y - ra.y)) / rl > 0.9, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+      assert.truthy(b.y < j.y, string.format('(%.1f, %.1f): before the join', b.x, b.y))
+      local near = math.huge
+      for i = 1, #P do near = math.min(near, barriers.segDist(nodes['R' .. i].pos, nodes['R' .. (i % #P + 1)].pos, b)) end
+      assert.truthy(near <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1, string.format('%.1f m from the ring', near))
+      assert.truthy(b.ary > 0.9, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
     end
   end)
 
@@ -1002,7 +993,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     local keys = {}
     for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = true end
     assert.is_true(keys.arm77 and keys.arm8 and keys.island, why)
-    -- (its island under ISLAND_CURVE in radius, left by its third road: none past the exit)
+    -- (its island under ISLAND_BIG in radius, left by its third road: none past the exit)
     assert.is_nil(keys.past, why)
   end)
 end)
