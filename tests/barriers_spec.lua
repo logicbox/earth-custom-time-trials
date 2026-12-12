@@ -930,7 +930,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     local made = {}
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function() end, remove = function() end, rebuild = function() end,
       range = function() return barriers.RANGE end,
     })
@@ -1065,7 +1065,7 @@ describe('barriers.update', function()
     g = crossroads()
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function() moved = moved + 1 end,
       remove = function() removed = removed + 1 end,
       rebuild = function() rebuilds = rebuilds + 1 end,
@@ -1115,7 +1115,8 @@ describe('barriers.update', function()
       xs[#xs + 1] = b.x
     end
     table.sort(xs)
-    assert.near(-3, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(3, xs[3], 1e-6)
+    local L = barriers.LENGTH
+    assert.near(-L, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(L, xs[3], 1e-6)
   end)
 
   it('keeps a plan on a run, each turn once the map\'s driven past it, moved with a rebase', function()
@@ -1186,7 +1187,7 @@ describe('barriers.update', function()
     local movedTo = {}
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function(o, b) moved = moved + 1; movedTo[#movedTo + 1] = b end,
       remove = function() removed = removed + 1 end,
       rebuild = function() rebuilds = rebuilds + 1 end,
@@ -1255,7 +1256,7 @@ describe('barriers.update', function()
     local grounds = {}
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function() moved = moved + 1 end,
       remove = function() removed = removed + 1 end,
       rebuild = function() rebuilds = rebuilds + 1 end,
@@ -1296,7 +1297,7 @@ describe('barriers.update', function()
     local xs = {}
     for _, b in pairs(barriers.placed()) do xs[#xs + 1] = b.x end
     table.sort(xs)
-    assert.near(7, xs[1], 1e-6, 'moved 10 m with the origin'); assert.near(13, xs[3], 1e-6)
+    assert.near(10 - barriers.LENGTH, xs[1], 1e-6, 'moved 10 m with the origin'); assert.near(10 + barriers.LENGTH, xs[3], 1e-6)
   end)
 
   it('logs a checkpoint again only when its plan changes, not when an older one is kept', function()
@@ -1405,7 +1406,7 @@ describe('barriers.update', function()
     local made = {}
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function() end, remove = function() end, rebuild = function() end,
       range = function() return barriers.RANGE end,
       -- the ground rising 1 m in 10 to the east
@@ -1429,7 +1430,7 @@ describe('barriers.update', function()
     local made = {}
     barriers.setGame({
       graph = function() return g end,
-      make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
       move = function() end, remove = function() end, rebuild = function() end,
       range = function() return barriers.RANGE end,
       ground = function(x, y, z) return x end,   -- 45 degrees
@@ -1444,7 +1445,7 @@ describe('barriers.update', function()
     local function game(ground)
       barriers.setGame({
         graph = function() return g end,
-        make = function(b) local o = { b = b }; made[#made + 1] = o; return o, 3 end,
+        make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
         move = function() end, remove = function() end, rebuild = function() end,
         range = function() return barriers.RANGE end,
         ground = ground,

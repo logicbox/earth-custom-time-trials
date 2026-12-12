@@ -2755,8 +2755,17 @@ update = function(dtReal, dtSim, _dtRaw)
         end
       end
       local line = ed and ed.barrierLine
-      if settings.get('barriers') then barriers.update(frames, circuit or false, barrierFocus(frames, carPos), dtReal,
-        geo.originEpoch(), geo.rebasing(), line, ed and ed.storedBarriers) end
+      -- (none on a route not mapped yet, a new one, or one whose course the
+      -- edit changes: its turns only guessed till a clean run maps it)
+      local form = st.recorder.form
+      local mapped = ed and ed.original and routeStore.routeTrace(ed.original)
+        and not st.recorder:changesCourse(ed.original, form and form.circuit or false)
+      if settings.get('barriers') and mapped then
+        barriers.update(frames, circuit or false, barrierFocus(frames, carPos), dtReal,
+          geo.originEpoch(), geo.rebasing(), line, ed.storedBarriers)
+      else
+        barriers.update(nil, false, nil, dtReal)
+      end
     end
     -- Add from GPS is greyed out without a new destination: tell the app when
     -- one is set, changed or cleared on the world map; and how far the car is
@@ -2818,9 +2827,11 @@ update = function(dtReal, dtSim, _dtRaw)
     updateFinishRamp(veh, pos)
     local cps = runFrames()
     local route = st.session.route
-    -- (up from the first Start, or a run started by itself after a teleport)
+    -- (up from the first Start, or a run started by itself after a teleport;
+    -- none till the route's mapped, its turns only guessed before: the
+    -- mapping run keeps a plan all the same)
     if st.session.state ~= 'approach' and st.session.state ~= 'idle' then st.barriersUp = true end
-    if settings.get('barriers') and st.barriersUp then
+    if settings.get('barriers') and st.barriersUp and routeStore.routeTrace(route) then
       barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
         storedBarriers(route))
     else

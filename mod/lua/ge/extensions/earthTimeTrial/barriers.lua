@@ -126,7 +126,7 @@ M.SCAN = 60            -- m round the centre: the road pieces looked at
 M.MOUTH_GAP = 1.5      -- m past the widest road's edge at the junction: where a row stands
 M.MOUTH_MIN = 6        -- m from the centre at least
 M.GRID = 50            -- m: the road graph's search grid
-M.LENGTH = 3           -- m, one barrier's length, until the model's own is measured
+M.LENGTH = 3.07        -- m, one barrier's length: the model's (s_concrete_arrow_barrier, measured in the game)
 M.MAX_PER_ROAD = 6     -- barriers in one row at most
 M.RANGE = 900          -- m from the car to a checkpoint (BeamNG.Earth drops road tiles past ~960 m)
 M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
@@ -2022,15 +2022,9 @@ local function gameMake(b)
   o:setPosRot(b.x, b.y, b.z, 0, 0, 0, 1)
   o:registerObject('')
   scenetree.MissionGroup:addObject(o)
-  -- the model's own length (along x, unturned), once
-  local length = nil
-  pcall(function()
-    local e = o:getWorldBox():getExtents()
-    if e and e.x and e.x > 0.5 then length = e.x end
-  end)
   local q = gameRot(b.yaw, b.tilt)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
-  return o, length
+  return o
 end
 
 local function gameMove(o, b)
@@ -2082,7 +2076,6 @@ local plans = {}      -- checkpoint index -> its list (planCheckpoint), this fra
 local planEpoch = nil
 local planLeft = 0
 local dirty, quiet = false, 0
-local length = nil    -- the model's measured length
 local failed = false
 
 local function warn(what, err)
@@ -2150,7 +2143,7 @@ local function ground(b)
   local hc = groundAt(b.x, b.y, b.z)
   local dz, tilt = hc and (hc - b.z) or 0, 0
   if b.ax then
-    local half = (length or M.LENGTH) / 2 - M.TILT_INSET
+    local half = M.LENGTH / 2 - M.TILT_INSET
     local h1 = groundAt(b.x - b.ax * half, b.y - b.ay * half, b.z)
     local h2 = groundAt(b.x + b.ax * half, b.y + b.ay * half, b.z)
     if h1 and h2 and half > 0.2 then
@@ -2221,7 +2214,7 @@ local function sync()
       counts.dzLo = math.min(counts.dzLo or dz, dz)
       counts.dzHi = math.max(counts.dzHi or dz, dz)
       counts.tiltMax = math.max(counts.tiltMax or 0, math.abs(tilt))
-      local ok, o, len = pcall(game.make, onGround(b, dz, tilt))
+      local ok, o = pcall(game.make, onGround(b, dz, tilt))
       if ok and o then
         objs[key] = { obj = o, b = b, dz = dz, tilt = tilt, epoch = planEpoch }
         counts.made = counts.made + 1
@@ -2229,10 +2222,6 @@ local function sync()
         local who = b.label or '?'
         counts.by[who] = (counts.by[who] or 0) + 1
         dirty, quiet = true, 0
-        if len and not length then
-          length = len
-          info(string.format('the model is %.2f m long', len))
-        end
       elseif not ok then warn('making one', o) end
     end
   end
@@ -2430,7 +2419,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
             near = near + 1
             fresh[key] = fresh[key] or {}
             local label = st.cp and ('checkpoint ' .. M.label(st.cp, #cps, circuit)) or 'stored'
-            for _, b in ipairs(M.fromSets({ st }, length)) do
+            for _, b in ipairs(M.fromSets({ st }, M.LENGTH)) do
               b.key = 'set' .. n .. b.key:match(':%d+$')   -- (its number among all the sets)
               b.label = label
               table.insert(fresh[key], b)
@@ -2535,7 +2524,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
           end
         end
         for _, c in ipairs(cands) do
-          local ok, list, why = pcall(c.plan or M.planCheckpoint, c.cp, c.prev, c.next, graph, length)
+          local ok, list, why = pcall(c.plan or M.planCheckpoint, c.cp, c.prev, c.next, graph, M.LENGTH)
           if not ok then warn('planning', list); why = 'error: ' .. tostring(list); list = nil end
           -- roads not known there (yet), or none to block now where it had
           -- some: keep what it had (the graph streams in and out round the
@@ -2675,7 +2664,7 @@ local function recordPass(cps, circuit, carPos, pts, final)
   local graph = game.graph()
   if not (graph and carPos and pts and #pts >= 2) then return end
   graph.index = graph.index or M.index(graph.nodes)
-  local len = length or M.LENGTH
+  local len = M.LENGTH
   local total = 0
   for i = 2, #pts do total = total + dist2d(pts[i - 1], pts[i]) end
   local function at(e)
@@ -2834,7 +2823,7 @@ function M.placed()
   return t
 end
 
--- Forget the measured length (tests).
-function M.reset() length = nil; failed = false end
+-- Forget a failure to make one (tests).
+function M.reset() failed = false end
 
 return M
