@@ -708,16 +708,16 @@ describe('barriers.roundabouts and planRoundabout', function()
     end
   end)
 
-  it('faces the island\'s row to the way in, by the edge faced, coming in slantwise to it', function()
-    -- the same oval, in at its east end's south side from the east-south-east
-    -- (the edge there runs slantwise to the way in), round clockwise past
-    -- the south, out west
+  -- an oval 80 m by 36 m (centre line) times scale, one way round
+  -- clockwise; in at its east end's south side from the east-south-east
+  -- (the edge there runs slantwise to the way in), round past the south,
+  -- out west
+  local function slantwise(scale)
     local nodes, names = {}, {}
     for k = 1, 16 do
       local a = math.rad((k - 1) * 22.5)
-      local id = 'R' .. k
-      names[k] = id
-      nodes[id] = { pos = p(40 * math.cos(a), -18 * math.sin(a)), radius = 4, links = {} }
+      names[k] = 'R' .. k
+      nodes[names[k]] = { pos = p(40 * scale * math.cos(a), -18 * scale * math.sin(a)), radius = 4, links = {} }
     end
     for k = 1, 16 do
       local a, b = names[k], names[k % 16 + 1]
@@ -734,20 +734,46 @@ describe('barriers.roundabouts and planRoundabout', function()
     local list, why = barriers.planRoundabout(r, g, line, 3)
     local isl = {}
     for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
-    assert.truthy(#isl >= 2, why)
-    -- square to the way in (from the arm), facing it; its nearest barrier
-    -- by the island's edge, not on across it; arrows the way round
-    local fx, fy = j.x - nodes.Iarm.pos.x, j.y - nodes.Iarm.pos.y
-    local fl = math.sqrt(fx * fx + fy * fy)
-    fx, fy = fx / fl, fy / fl
+    -- (the nearest of them to the ring's road)
     local lo = math.huge
     for _, b in ipairs(isl) do
+      for k = 1, 16 do lo = math.min(lo, barriers.segDist(nodes[names[k]].pos, nodes[names[k % 16 + 1]].pos, b)) end
+    end
+    return isl, why, j, nodes.Iarm.pos, lo
+  end
+
+  it('faces a small roundabout\'s island row to the way in, by the edge faced, coming in slantwise to it', function()
+    -- (60% size: its island under ISLAND_MEDIUM in radius)
+    local isl, why, j, arm, lo = slantwise(0.6)
+    assert.truthy(#isl >= 1, why)
+    -- square to the way in (from the arm), facing it; its nearest barrier
+    -- by the island's edge, not on across it; arrows the way round
+    local fx, fy = j.x - arm.x, j.y - arm.y
+    local fl = math.sqrt(fx * fx + fy * fy)
+    fx, fy = fx / fl, fy / fl
+    for _, b in ipairs(isl) do
       assert.truthy(math.abs(b.ax * fx + b.ay * fy) < 0.01, string.format('row along (%.2f, %.2f)', b.ax, b.ay))
-      local d = math.huge
-      for k = 1, 16 do d = math.min(d, barriers.segDist(nodes[names[k]].pos, nodes[names[k % 16 + 1]].pos, b)) end
-      lo = math.min(lo, d)
       assert.truthy(b.ary < 0, 'arrows southish: clockwise')
     end
+    assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
+  end)
+
+  it('stands a medium roundabout\'s island row at the head of the island, facing back at the join', function()
+    -- (full size: its island ISLAND_MEDIUM or more in radius, under ISLAND_BIG)
+    local isl, why, j, _, lo = slantwise(1)
+    assert.truthy(#isl >= 2, why)
+    -- the row's middle: square to the way from the join to it, and the
+    -- island's nearest to the join (by the ring's road, in no more than
+    -- ISLAND_IN); arrows the way round
+    local mx, my = 0, 0
+    for _, b in ipairs(isl) do mx, my = mx + b.x / #isl, my + b.y / #isl end
+    local vx, vy = mx - j.x, my - j.y
+    local vl = math.sqrt(vx * vx + vy * vy)
+    for _, b in ipairs(isl) do
+      assert.truthy(math.abs(b.ax * vx + b.ay * vy) / vl < 0.05, string.format('row along (%.2f, %.2f)', b.ax, b.ay))
+      assert.truthy(b.ary < 0, 'arrows southish: clockwise')
+    end
+    assert.truthy(vl <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 0.5, string.format('%.1f m from the join', vl))
     assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
   end)
 

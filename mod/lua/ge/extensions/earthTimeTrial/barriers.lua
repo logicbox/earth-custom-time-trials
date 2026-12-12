@@ -106,6 +106,8 @@ M.ISLAND_SPARE = 1     -- barriers fewer in the island's row than would span 85%
 M.ISLAND_BIG = 25      -- m: an island this wide in radius or more is a big roundabout's (its row just before the join, its row
                        -- past the exit always)
 M.ISLAND_BEFORE = 2    -- m before where the route joins a big roundabout that its island's row ends
+M.ISLAND_MEDIUM = 10   -- m: an island this wide in radius or more (under ISLAND_BIG) is a medium roundabout's: its row at
+                       -- the island's head, facing where the route joins (smaller: straight ahead of the way in)
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
 M.RING_KINKS = 2       -- ...but at this many (kinks where roads join a small one; a block has three or four corners)
 M.RING_KINK = 100      -- degrees: those no sharper than this
@@ -1740,12 +1742,63 @@ function M.planRoundabout(r, graph, line, length)
       end
       if placed then break end
     end
+  elseif count >= 1 and total > 0 and island >= M.ISLAND_MEDIUM then
+    -- a medium roundabout's: at the head of the island, its edge's nearest
+    -- point to where the route joins, facing back at it (the middle of the
+    -- road coming in), its arrows the way round; in by up to ISLAND_IN, or
+    -- fewer, until both its ends are on the island
+    local j = nodes[way[1]].pos
+    local e, et = nil, nil
+    for a = 0, 359, 2 do
+      local gx, gy = math.sin(math.rad(a)), math.cos(math.rad(a))
+      local t = 0
+      while t <= (et or 30) do
+        local q = { x = j.x + gx * t, y = j.y + gy * t }
+        if onIsland(q) then
+          if not et or t < et then e, et = q, t end
+          break
+        end
+        t = t + 0.25
+      end
+    end
+    local nx, ny
+    if e then nx, ny = unit(e.x - j.x, e.y - j.y) end
+    if nx then
+      -- the way round there: the ring's road nearest the head
+      local si, sd = 1, math.huge
+      for i = 1, n do
+        local d = M.segDist(nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos, e)
+        if d < sd then si, sd = i, d end
+      end
+      local pa, pb = nodes[r.nodes[si]].pos, nodes[r.nodes[si % n + 1]].pos
+      local rx, ry = unit((pb.x - pa.x) * dir, (pb.y - pa.y) * dir)
+      local tx, ty = ny, -nx
+      if rx and tx * rx + ty * ry < 0 then tx, ty = -tx, -ty end
+      for k = count, 1, -1 do
+        local half = k * len / 2
+        local s = 0
+        while s <= M.ISLAND_IN and not placed do
+          local q = { x = e.x + nx * s, y = e.y + ny * s }
+          local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
+          if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+            -- looking in, (nx, ny), right is (ny, -nx)
+            local right = tx * ny + ty * -nx > 0
+            local list = {}
+            makeRow(list, 'island', q.x, q.y, j.z, nx, ny, k * len - 0.01, right, len, 'ringIsland')
+            for _, e2 in ipairs(list) do out[#out + 1] = e2 end
+            placed = true
+          end
+          s = s + 0.25
+        end
+        if placed then break end
+      end
+    end
   elseif count >= 1 then
-    -- a row on the island straight ahead of where the route joins: on its
-    -- edge where the way it arrives, carried on, first comes clear of the
-    -- ring's road, square to that way (facing it), its arrows the way round;
-    -- on in by up to ISLAND_IN, or fewer, until both its ends are on the
-    -- island (not further across it, out of sight)
+    -- a small roundabout's: a row on the island straight ahead of where the
+    -- route joins: on its edge where the way it arrives, carried on, first
+    -- comes clear of the ring's road, square to that way (facing it), its
+    -- arrows the way round; on in by up to ISLAND_IN, or fewer, until both
+    -- its ends are on the island (not further across it, out of sight)
     local j = nodes[way[1]].pos
     -- the ways tried: along the road the route arrives by (off the ring,
     -- the one its line drives), the line's own way (it cuts corners), and
