@@ -707,6 +707,46 @@ describe('barriers.roundabouts and planRoundabout', function()
     end
   end)
 
+  it('lays the island\'s row along the edge faced, coming in slantwise to it', function()
+    -- the same oval, in at its east end's south side from the east-south-east
+    -- (the edge there runs slantwise to the way in), round clockwise past
+    -- the south, out west
+    local nodes, names = {}, {}
+    for k = 1, 16 do
+      local a = math.rad((k - 1) * 22.5)
+      local id = 'R' .. k
+      names[k] = id
+      nodes[id] = { pos = p(40 * math.cos(a), -18 * math.sin(a)), radius = 4, links = {} }
+    end
+    for k = 1, 16 do
+      local a, b = names[k], names[k % 16 + 1]
+      nodes[a].links[b] = { oneWay = true, inNode = a, outNode = b }
+    end
+    local j = nodes.R2.pos
+    nodes.Iarm = { pos = p(j.x + 80, j.y - 20), radius = 4, links = { R2 = true } }
+    nodes.Warm = { pos = p(-140, 0), radius = 4, links = { R9 = true } }
+    local g = { nodes = nodes }
+    local line = { nodes.Iarm.pos }
+    for k = 2, 9 do line[#line + 1] = nodes[names[k]].pos end
+    line[#line + 1] = p(-140, 0)
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local isl = {}
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
+    assert.truthy(#isl >= 2, why)
+    -- each the same way in from the ring's road (along its edge, not square
+    -- to the way in, running on into the island), and near that edge
+    local lo, hi = math.huge, 0
+    for _, b in ipairs(isl) do
+      local d = math.huge
+      for k = 1, 16 do d = math.min(d, barriers.segDist(nodes[names[k]].pos, nodes[names[k % 16 + 1]].pos, b)) end
+      lo, hi = math.min(lo, d), math.max(hi, d)
+      assert.truthy(b.ary < 0, 'arrows southish: clockwise')
+    end
+    assert.truthy(hi - lo < 1, string.format('%.1f to %.1f m from the ring', lo, hi))
+    assert.truthy(hi <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1, string.format('%.1f m from the ring', hi))
+  end)
+
   it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
     local g = roundabout(9)
     local line = { p(0, -125), p(0, -9), p(-6.4, -6.4), p(-9, 0), p(-6.4, 6.4), p(0, 9), p(0, 125) }

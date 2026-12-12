@@ -99,6 +99,7 @@ M.RING_ISLAND_MIN = 4  -- m: a roundabout's island this wide in radius or more h
                        -- of where the route joins (smaller, one that can be driven over: across the ring behind)
 M.ISLAND_GAP = 0.5     -- m in from the island's edge (the ring's road's edge): where its row's ends may reach
 M.ISLAND_MAX = 3       -- barriers in the island's row at most
+M.ISLAND_IN = 3        -- m in from the island's edge its row may stand, at most (fewer barriers further out)
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)
 M.RING_PARTS = 8       -- a ring cut into this many lengths...
 M.RING_EVEN = 15       -- ...bends at least this many degrees in each (a circle 45; one-way streets round a block,
@@ -1631,11 +1632,11 @@ function M.planRoundabout(r, graph, line, length)
   end
   local placed = false
   if count >= 1 then
-    -- a row on the island straight ahead of where the route joins: where
-    -- the way it arrives, carried on, first comes clear of the ring's road
-    -- (an oval island's edge is nearer the ring's middle across it than
-    -- along it), square to that way, its arrows the way round; further in,
-    -- or fewer, until both its ends are on the island
+    -- a row on the island straight ahead of where the route joins: on its
+    -- edge where the way it arrives, carried on, first comes clear of the
+    -- ring's road, lying along that edge (not square to the way: an oval's
+    -- edge there can run slantwise), its arrows the way round; in from the
+    -- edge by up to ISLAND_IN, or fewer, until both its ends are on the island
     local j = nodes[way[1]].pos
     -- the ways tried: along the road the route arrives by (off the ring,
     -- the one its line drives), the line's own way (it cuts corners), and
@@ -1664,28 +1665,80 @@ function M.planRoundabout(r, graph, line, length)
       local fx, fy = f[1], f[2]
       -- (one that runs along the ring, not into it, is no good)
       if not cx or fx * cx + fy * cy >= 0.3 then
-        for k = count, 1, -1 do
-          local half = k * len / 2
-          local t = 0
-          while t <= far and not placed do
-            local q = { x = j.x + fx * t, y = j.y + fy * t }
-            local ends = { { x = q.x + fy * half, y = q.y - fx * half }, { x = q.x - fy * half, y = q.y + fx * half } }
-            if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
-              local vx, vy = unit(q.x - c.x, q.y - c.y)
-              vx, vy = vx or -fx, vy or -fy
-              -- the way round there: clockwise seen from above turns right
-              local tx, ty = vy, -vx
-              if not clockwise then tx, ty = -vy, vx end
-              -- looking along (fx, fy), right is (fy, -fx)
-              local right = tx * fy + ty * -fx > 0
-              local list = {}
-              makeRow(list, 'island', q.x, q.y, j.z, fx, fy, k * len - 0.01, right, len, 'ringIsland')
-              for _, e in ipairs(list) do out[#out + 1] = e end
-              placed = true
-            end
-            t = t + 0.5
+        -- the island's edge faced: the first of it along the way
+        local e, t = nil, 0
+        while t <= far and not e do
+          local q = { x = j.x + fx * t, y = j.y + fy * t }
+          if onIsland(q) then e = q end
+          t = t + 0.25
+        end
+        if e then
+          -- the ring's road nearest there, as a distance round it (r.nodes
+          -- in order), and a point any distance round
+          local cum, total = { 0 }, 0
+          for i = 1, n do
+            total = total + dist2d(nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos)
+            cum[i + 1] = total
           end
-          if placed then break end
+          -- (by a corner of the ring, as near the road either side of it:
+          -- the way between)
+          local near = {}
+          for i = 1, n do
+            local pa, pb = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
+            local sx, sy = pb.x - pa.x, pb.y - pa.y
+            local l2 = sx * sx + sy * sy
+            local u = l2 > 0 and math.max(0, math.min(1, ((e.x - pa.x) * sx + (e.y - pa.y) * sy) / l2)) or 0
+            near[i] = { d = M.segDist(pa, pb, e), s = cum[i] + u * (cum[i + 1] - cum[i]) }
+          end
+          table.sort(near, function(x, y) return x.d < y.d end)
+          local s0, sum, cnt = near[1].s, 0, 0
+          for _, h in ipairs(near) do
+            if h.d > near[1].d + 0.5 then break end
+            local off = (h.s - s0 + total / 2) % total - total / 2
+            sum, cnt = sum + off, cnt + 1
+          end
+          s0 = s0 + sum / cnt
+          local function ringAt(sd)
+            sd = sd % total
+            for i = 1, n do
+              if sd <= cum[i + 1] then
+                local pa, pb = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
+                local u = cum[i + 1] > cum[i] and (sd - cum[i]) / (cum[i + 1] - cum[i]) or 0
+                return { x = pa.x + (pb.x - pa.x) * u, y = pa.y + (pb.y - pa.y) * u }
+              end
+            end
+            return nodes[r.nodes[1]].pos
+          end
+          if total > 0 then
+            for k = count, 1, -1 do
+              local half = k * len / 2
+              -- the edge's run there: from as far round the ring before it
+              -- to as far after (across a corner of the ring, the way
+              -- between), the way round
+              local span = math.max(half, 3)
+              local pa, pb = ringAt(s0 - dir * span), ringAt(s0 + dir * span)
+              local tx, ty = unit(pb.x - pa.x, pb.y - pa.y)
+              tx, ty = tx or fy, ty or -fx
+              -- in from the edge: square to it, towards the island
+              local nx, ny = ty, -tx
+              if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
+              local s = 0
+              while s <= M.ISLAND_IN and not placed do
+                local q = { x = e.x + nx * s, y = e.y + ny * s }
+                local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
+                if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+                  -- looking in, (nx, ny), right is (ny, -nx)
+                  local right = tx * ny + ty * -nx > 0
+                  local list = {}
+                  makeRow(list, 'island', q.x, q.y, j.z, nx, ny, k * len - 0.01, right, len, 'ringIsland')
+                  for _, e2 in ipairs(list) do out[#out + 1] = e2 end
+                  placed = true
+                end
+                s = s + 0.25
+              end
+              if placed then break end
+            end
+          end
         end
       end
       if placed then break end
