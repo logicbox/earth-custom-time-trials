@@ -35,7 +35,7 @@ local ROUTE_KEYS = { format = true, name = true, type = true, checkpoints = true
 local CHECKPOINT_KEYS = { lat = true, lon = true, alt = false, heading = false, width = false, needsAlt = false }
 local TRACE_KEYS = { length = true, points = true, heights = true, checkpoints = true, climb = true, minAlt = true,
                      maxAlt = true, descent = false, recordedAt = false }
-local BARRIERS_KEYS = { planner = true, madeAt = false, sets = true }
+local BARRIERS_KEYS = { planner = true, build = false, madeAt = false, sets = true }
 local SET_KEYS = { cp = true, type = true, lat = true, lon = true, alt = true, heading = true, count = true }
 local CREATED_WITH_KEYS = { mod = false, game = false, earth = false }
 
@@ -170,6 +170,7 @@ local function checkBarriers(b, cps)
     return nil, where .. 'planner must be a whole number from 1'
   end
   if b.madeAt ~= nil and type(b.madeAt) ~= 'string' then return nil, where .. 'madeAt must be text' end
+  if b.build ~= nil and type(b.build) ~= 'string' then return nil, where .. 'build must be text' end
   if not isList(b.sets) or #b.sets > M.SETS_MAX then
     return nil, where .. 'sets must be a list of at most ' .. M.SETS_MAX
   end

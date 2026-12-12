@@ -11,7 +11,7 @@
 --
 -- A route's map (trace.lua), once a clean run has recorded it, is kept in its
 -- route file, as `trace`; and the barriers planned along it (barriers.lua),
--- as `barriers`: { planner, madeAt, sets = { {cp, type, lat, lon, alt,
+-- as `barriers`: { planner, build (a dev build's), madeAt, sets = { {cp, type, lat, lon, alt,
 -- heading, count}, ... } }, each set a row of barriers keyed to the
 -- checkpoint nearest it, its heading the compass way its arrows point.
 --
@@ -62,19 +62,26 @@ end
 local function routePath(id) return M.ROOT .. 'routes/' .. id .. '.json' end
 local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
 -- A route's barriers (the sets a clean run planned), if made by this planner
--- version; else nil and why not (for the log).
-function M.routeBarriers(route, planner)
+-- version and build; else nil and why not (for the log). build: a dev
+-- build's version (a plan made by a dev build is only used by that build,
+-- so each test build plans again without the planner version going up),
+-- nil in a release (which doesn't use a dev build's plan).
+function M.routeBarriers(route, planner, build)
   local b = type(route) == 'table' and route.barriers
   if b == nil then return nil, 'none yet' end
   if type(b) ~= 'table' or type(b.sets) ~= 'table' then return nil, 'unreadable' end
   if b.planner ~= planner then return nil, 'planned by version ' .. tostring(b.planner) end
+  if b.build ~= build then
+    return nil, b.build and ('planned by build ' .. tostring(b.build)) or 'planned by a release'
+  end
   return b
 end
 
--- Give a route its barriers' sets, as planned now by that planner version.
--- The caller saves the route.
-function M.setBarriers(route, sets, planner)
-  route.barriers = { planner = planner, madeAt = M.isoNow(), sets = sets }
+-- Give a route its barriers' sets, as planned now by that planner version
+-- (and build: a dev build's version, nil in a release). The caller saves
+-- the route.
+function M.setBarriers(route, sets, planner, build)
+  route.barriers = { planner = planner, build = build, madeAt = M.isoNow(), sets = sets }
 end
 
 -- TEMP migration (remove later): where route maps used to be kept

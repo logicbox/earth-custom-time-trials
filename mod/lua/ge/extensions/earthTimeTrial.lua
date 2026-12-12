@@ -31,6 +31,9 @@ local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 -- a dev build (any version but a release's X.Y.Z): the dev settings show and apply
 local DEV = settings.isDevVersion(version.mod)
+-- the build a route's stored barriers must be planned by: a dev build's own
+-- version (each test build plans them again), none in a release
+local PLAN_BUILD = DEV and tostring(version.mod) or nil
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
@@ -2271,7 +2274,7 @@ local function storedBarriers(route)
   if route == storedRoute and storedFn then return storedFn end
   local cache, cacheEpoch, cacheOf = nil, nil, nil
   local f = function()
-    local b = routeStore.routeBarriers(route, barriers.PLANNER)
+    local b = routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD)
     if not b then return nil end
     local epoch = geo.originEpoch()
     if cache and cacheEpoch == epoch and cacheOf == b then return cache end
@@ -2329,7 +2332,7 @@ local function keepBarriers(pos)
   local route = st.route
   if not barriers.recording() then
     -- (say why, when the route has no plan by this planner)
-    if settings.get('barriers') and not routeStore.routeBarriers(route, barriers.PLANNER) then
+    if settings.get('barriers') and not routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD) then
       logm('I', 'Route ' .. route.id .. ': barriers not stored (no plan kept on this run)')
     end
     return
@@ -2359,12 +2362,13 @@ local function keepBarriers(pos)
     out[i] = { cp = q.cp, type = q.type, lat = lat, lon = lon, alt = alt,
                heading = geo.bearing(lat, lon, lat2, lon2), count = q.count }
   end
-  routeStore.setBarriers(route, out, barriers.PLANNER)
+  routeStore.setBarriers(route, out, barriers.PLANNER, PLAN_BUILD)
   if not routeStore.saveRoute(route) then
     logm('W', 'Route ' .. route.id .. ': could not save its barriers')
     return
   end
-  logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d)', route.id, #out, barriers.PLANNER))
+  logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d%s)', route.id, #out, barriers.PLANNER,
+    PLAN_BUILD and (', build ' .. PLAN_BUILD) or ''))
 end
 
 -- Where the barriers are stood round while making a route: the car; or,
@@ -2545,7 +2549,7 @@ local function handleEvents()
       -- no stored plan of the barriers (or one by an older planner): keep
       -- one on this run (stored if it's clean)
       -- (none with barriers off in the settings)
-      local _, why = routeStore.routeBarriers(st.route, barriers.PLANNER)
+      local _, why = routeStore.routeBarriers(st.route, barriers.PLANNER, PLAN_BUILD)
       if settings.get('barriers') and why then
         barriers.recordStart()
         logm('I', string.format('Route %s: keeping a plan of the barriers on this run (planner %d; stored: %s)',

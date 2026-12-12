@@ -45,8 +45,10 @@ local M = {}
 
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 -- The planner's version: a plan a route keeps (its sets) made by an older one
--- is planned again. Raise it when a change moves or adds barriers.
-M.PLANNER = 3
+-- is planned again. Raise it once per release, when preparing one whose
+-- planner moves or adds barriers (a dev build's plans are tied to that
+-- build, so testing doesn't need it raised).
+M.PLANNER = 2
 -- The kinds of row (a planned barrier's type, and a stored set's): why it's there
 M.ROW_TYPES = {
   onward = true,       -- across a road at a junction that runs on straight ahead
@@ -57,7 +59,8 @@ M.ROW_TYPES = {
   bigJunction = true,  -- the one long row across a big junction
   ringArm = true,      -- across a roundabout's road off, that the route passes
   ringPast = true,     -- across the ring past where the route leaves it
-  ringBehind = true,   -- across the ring behind where the route joins it
+  ringBehind = true,   -- across the ring behind where the route joins it (a small roundabout)
+  ringIsland = true,   -- on a roundabout's island, straight ahead where the route joins it
 }
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
@@ -92,6 +95,10 @@ M.RING_SEARCH = 25     -- m from the route's line: nodes looked at for roundabou
 M.RING_STEP = 20       -- m between the points of the route's line looked round for roundabouts
 M.RING_PAST = 8        -- m along the ring past where the route leaves it (and behind where it joins): rows across it
 M.RING_CLEAR = 30      -- m along an arm at most, for its row to be clear of the ring
+M.RING_ISLAND_MIN = 4  -- m: a roundabout's island this wide in radius or more has a row on it, straight ahead
+                       -- of where the route joins (smaller, one that can be driven over: across the ring behind)
+M.ISLAND_GAP = 0.5     -- m in from the island's edge (the ring's road's edge): where its row's ends may reach
+M.ISLAND_MAX = 3       -- barriers in the island's row at most
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)
 M.RING_PARTS = 8       -- a ring cut into this many lengths...
 M.RING_EVEN = 15       -- ...bends at least this many degrees in each (a circle 45; one-way streets round a block,
@@ -1598,7 +1605,52 @@ function M.planRoundabout(r, graph, line, length)
     return true
   end
   local c = r.centre
-  for _, it in ipairs({ { way[#way], dir, 1, 'past' }, { way[1], -dir, -1, 'behind' } }) do
+  -- the island: the ring's road's inner edge, its radius the nearest it
+  -- comes to the centre
+  local island = math.huge
+  for i = 1, n do
+    local a, b = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
+    island = math.min(island, M.segDist(a.pos, b.pos, c) - math.max(a.radius or 3, b.radius or 3))
+  end
+  island = island - M.ISLAND_GAP
+  local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len)) or 0
+  local rows = { { way[#way], dir, 1, 'past' } }
+  if count >= 1 then
+    -- a row on the island straight ahead of where the route joins: where
+    -- the way it arrives, carried on, meets the island (else the island's
+    -- nearest point), square to the centre, its arrows the way round
+    local j = nodes[way[1]].pos
+    local at = alongLine(line, j)
+    local q0 = pointAlong(line, math.max(0, at - 15))
+    local fx, fy = unit(j.x - q0.x, j.y - q0.y)
+    local vx, vy = unit(j.x - c.x, j.y - c.y)
+    if fx then
+      -- the ray j + t f meets the circle |p - c| = island
+      local ox, oy = j.x - c.x, j.y - c.y
+      local bq = ox * fx + oy * fy
+      local disc = bq * bq - (ox * ox + oy * oy - island * island)
+      if disc >= 0 then
+        local t = -bq - sqrt(disc)
+        if t > 0 then vx, vy = unit(ox + t * fx, oy + t * fy) end
+      end
+    end
+    if vx then
+      local half = count * len / 2
+      local d = sqrt(math.max(0, island * island - half * half))
+      -- the way round there: clockwise seen from above turns right
+      local tx, ty = vy, -vx
+      if not clockwise then tx, ty = -vy, vx end
+      -- looking in (along -v), right is (-vy, vx)
+      local right = tx * -vy + ty * vx > 0
+      local list = {}
+      makeRow(list, 'island', c.x + vx * d, c.y + vy * d, nodes[way[1]].pos.z, -vx, -vy, count * len - 0.01, right, len,
+        'ringIsland')
+      for _, e in ipairs(list) do out[#out + 1] = e end
+    end
+  else
+    rows[2] = { way[1], -dir, -1, 'behind' }
+  end
+  for _, it in ipairs(rows) do
     local from, d1, outward, name = it[1], it[2], it[3], it[4]
     local pts = ringLine(from, d1)
     local w = 2 * (nodes[from].radius or 3)
@@ -1615,8 +1667,9 @@ function M.planRoundabout(r, graph, line, length)
     until clearOfLine(list, nodes[from].radius or 3) or d > M.RING_CLEAR
     for _, e in ipairs(list) do out[#out + 1] = e end
   end
-  return out, string.format('roundabout, %.0f m round, gone round %s, %d road(s) off it blocked, %d barrier(s)', r.len,
-    clockwise and 'clockwise' or 'anticlockwise', blocked, #out)
+  return out, string.format('roundabout, %.0f m round, gone round %s, %d road(s) off it blocked, %s, %d barrier(s)', r.len,
+    clockwise and 'clockwise' or 'anticlockwise', blocked,
+    count >= 1 and string.format('a row on its island (%.0f m across)', 2 * island) or 'its island too small for a row', #out)
 end
 
 -- A yaw (degrees clockwise from +y) as the quaternion the game's setPosRot

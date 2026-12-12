@@ -133,6 +133,13 @@ The version stamped into the zip comes from git: the latest `vX.Y.Z` tag,
 and how far past it the build is (`0.2.0-4-gabc1234`), or `0.0.0-dev` with
 no tag. `--version 0.2.0` sets it.
 
+A dev build (any version but a plain `X.Y.Z`) ties the barrier plans it
+stores in routes to its own version, so each test build plans them again
+without raising `barriers.PLANNER`; a release ignores them. Raise
+`PLANNER` once, when preparing a release whose planner moves or adds
+barriers. (Builds with the same version, such as `-dirty` ones or
+`0.0.0-dev`, share their plans: clear a route's `barriers` to replan.)
+
 ### Test
 
 ```bash

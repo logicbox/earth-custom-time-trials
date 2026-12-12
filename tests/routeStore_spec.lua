@@ -133,6 +133,20 @@ describe('routes', function()
     assert.is_nil(none); assert.equal('planned by version 1', why)
   end)
 
+  it('uses a dev build\'s plan of the barriers only in that build, and a release\'s only in a release', function()
+    local r = route('abcd0001', 'A')
+    store.setBarriers(r, {}, 2, '1.4.0-48-gabc1234')
+    assert.truthy(store.routeBarriers(r, 2, '1.4.0-48-gabc1234'))
+    local _, why = store.routeBarriers(r, 2, '1.4.0-49-gdef5678')   -- the next test build: planned again
+    assert.equal('planned by build 1.4.0-48-gabc1234', why)
+    _, why = store.routeBarriers(r, 2, nil)                        -- a release
+    assert.equal('planned by build 1.4.0-48-gabc1234', why)
+    store.setBarriers(r, {}, 2, nil)
+    assert.truthy(store.routeBarriers(r, 2, nil))
+    _, why = store.routeBarriers(r, 2, '1.4.0-49-gdef5678')
+    assert.equal('planned by a release', why)
+  end)
+
   -- TEMP migration (remove later)
   it('moves route maps from their own files into their route files', function()
     store.saveRoute(route('abcd0001', 'A'))

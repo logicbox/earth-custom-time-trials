@@ -603,12 +603,13 @@ end)
 describe('barriers.roundabouts and planRoundabout', function()
   -- a roundabout: a ring of 8 nodes 25 m round the origin, one way
   -- clockwise; two-way roads 100 m out north, east, south and west
-  local function roundabout()
+  local function roundabout(size)
     local nodes = {}
     local names = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
+    size = size or 25
     for k, name in ipairs(names) do
       local a = math.rad((k - 1) * 45)   -- clockwise from north
-      nodes[name] = { pos = p(25 * math.sin(a), 25 * math.cos(a)), radius = 4, links = {} }
+      nodes[name] = { pos = p(size * math.sin(a), size * math.cos(a)), radius = 4, links = {} }
     end
     for k, name in ipairs(names) do
       local nxt = names[k % 8 + 1]
@@ -655,11 +656,35 @@ describe('barriers.roundabouts and planRoundabout', function()
     -- past the exit: round the ring towards the east, off the route's road
     assert.is_not_nil(rows.past)
     assert.truthy(rows.past.x > 0 and rows.past.y > 0, string.format('(%.1f, %.1f)', rows.past.x, rows.past.y))
-    -- behind the entry: round the ring the other way, towards the east too
-    assert.is_not_nil(rows.behind)
-    assert.truthy(rows.behind.x > 0 and rows.behind.y < 0, string.format('(%.1f, %.1f)', rows.behind.x, rows.behind.y))
+    -- straight ahead of the entry, on the island: in from the south, so on
+    -- its south side, square to the way in; clockwise, its arrows west (the
+    -- way round), none of it past the island's edge
+    assert.is_nil(rows.behind, 'not across the ring behind the entry: the island has room')
+    local isl = {}
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
+    assert.truthy(#isl >= 1 and #isl <= barriers.ISLAND_MAX, #isl)
+    for _, b in ipairs(isl) do
+      assert.truthy(b.y < 0 and math.abs(b.ay) < 1e-6, string.format('(%.1f, %.1f)', b.x, b.y))
+      assert.truthy(b.arx < -0.9, 'arrows west')
+      for _, e in ipairs({ -1.5, 1.5 }) do
+        local ex, ey = b.x + b.ax * e, b.y + b.ay * e
+        assert.truthy(math.sqrt(ex * ex + ey * ey) <= 25 * math.cos(math.rad(22.5)) - 4, 'on the island')
+      end
+    end
     -- each row's kind
-    assert.equal('ringArm', w.type); assert.equal('ringPast', rows.past.type); assert.equal('ringBehind', rows.behind.type)
+    assert.equal('ringArm', w.type); assert.equal('ringPast', rows.past.type); assert.equal('ringIsland', isl[1].type)
+  end)
+
+  it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
+    local g = roundabout(9)
+    local line = { p(0, -125), p(0, -9), p(-6.4, -6.4), p(-9, 0), p(-6.4, 6.4), p(0, 9), p(0, 125) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local keys = {}
+    for _, b in ipairs(list) do keys[b.key:match('^([^:]+)')] = b.type end
+    assert.is_nil(keys.island, why)
+    assert.equal('ringBehind', keys.behind, why)
+    assert.truthy(why:find('its island too small', 1, true), why)
   end)
 
   it('follows a route going round the wrong way (the quickest)', function()
@@ -777,10 +802,10 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.equal(63, r.way[1], 'joins from the east')
     assert.equal(16, r.way[#r.way], 'leaves west')
     local rows, why = barriers.planRoundabout(r, g, line, 3.07)
-    assert.truthy(why:find('clockwise, 2 road(s) off it blocked', 1, true), why)
+    assert.truthy(why:find('clockwise, 2 road(s) off it blocked, a row on its island', 1, true), why)
     local keys = {}
     for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = true end
-    assert.is_true(keys.arm77 and keys.arm8 and keys.past and keys.behind, why)
+    assert.is_true(keys.arm77 and keys.arm8 and keys.past and keys.island, why)
   end)
 end)
 
