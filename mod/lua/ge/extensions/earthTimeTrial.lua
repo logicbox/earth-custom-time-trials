@@ -2269,12 +2269,22 @@ end
 -- planner) in game coordinates, for the barriers to stand instead of
 -- planning: a function they call (nil without a current plan). Worked out
 -- again after a rebase.
-local storedRoute, storedFn = nil, nil
-local function storedBarriers(route)
-  if route == storedRoute and storedFn then return storedFn end
+-- preview (editing a route): its stored plan whichever planner or build
+-- made it, to see it (a run plans again if it isn't this one's).
+local storedFns = {}   -- [preview and 'preview' or 'run'] = { route, fn }
+local function storedBarriers(route, preview)
+  local slot = preview and 'preview' or 'run'
+  local had = storedFns[slot]
+  if had and had.route == route then return had.fn end
   local cache, cacheEpoch, cacheOf = nil, nil, nil
   local f = function()
-    local b = routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD)
+    local b
+    if preview then
+      b = type(route) == 'table' and type(route.barriers) == 'table' and type(route.barriers.sets) == 'table'
+        and route.barriers or nil
+    else
+      b = routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD)
+    end
     if not b then return nil end
     local epoch = geo.originEpoch()
     if cache and cacheEpoch == epoch and cacheOf == b then return cache end
@@ -2288,7 +2298,7 @@ local function storedBarriers(route)
     cache, cacheEpoch, cacheOf = out, epoch, b
     return out
   end
-  storedRoute, storedFn = route, f
+  storedFns[slot] = { route = route, fn = f }
   return f
 end
 
@@ -2726,7 +2736,7 @@ update = function(dtReal, dtSim, _dtRaw)
         ed.storedBarriers = function()
           local form = st.recorder.form
           if st.recorder:changesCourse(ed.original, form and form.circuit or false) then return nil end
-          return storedBarriers(ed.original)()
+          return storedBarriers(ed.original, true)()
         end
       end
       local line = ed and ed.barrierLine
