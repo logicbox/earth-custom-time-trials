@@ -809,6 +809,53 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.is_nil(keys.armNarm, 'not the road it leaves by')
   end)
 
+  it('stands the island\'s row near the join when the way in runs near enough along a big roundabout', function()
+    -- a big roundabout (about 500 m round), one way clockwise, its west side
+    -- curving north-east the way the route comes in (62 degrees from east),
+    -- which only clears the ring's road far round; out at the north
+    local P = { { 80, 10 }, { 78, 35 }, { 82, 60 }, { 90, 85 }, { 103, 108 }, { 120, 127 }, { 140, 142 }, { 165, 152 },
+      { 190, 155 }, { 215, 145 }, { 230, 120 }, { 235, 90 }, { 228, 60 }, { 212, 35 }, { 190, 18 }, { 160, 8 },
+      { 130, 4 }, { 105, 4 } }
+    local nodes = {}
+    for k, q in ipairs(P) do nodes['R' .. k] = { pos = p(q[1], q[2]), radius = 4, links = {} } end
+    for k = 1, #P do
+      local a, b = 'R' .. k, 'R' .. (k % #P + 1)
+      nodes[a].links[b] = { oneWay = true, inNode = a, outNode = b }
+    end
+    local a = math.rad(62)
+    local j = nodes.R3.pos
+    nodes.Iarm = { pos = p(j.x - math.cos(a) * 80, j.y - math.sin(a) * 80), radius = 4, links = { R3 = true } }
+    nodes.Oarm = { pos = p(165, 250), radius = 4, links = { R8 = true } }
+    local line = { nodes.Iarm.pos }
+    for k = 3, 8 do line[#line + 1] = nodes['R' .. k].pos end
+    line[#line + 1] = nodes.Oarm.pos
+    local g = { nodes = nodes }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local isl = {}
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
+    assert.truthy(#isl >= 1, why)
+    local mx, my = 0, 0
+    for _, b in ipairs(isl) do mx, my = mx + b.x / #isl, my + b.y / #isl end
+    local d = math.sqrt((mx - j.x) ^ 2 + (my - j.y) ^ 2)
+    assert.truthy(d <= barriers.ISLAND_REACH + barriers.ISLAND_IN, string.format('%.1f m from the join', d))
+    -- its arrows the way round there (north, up the west side)
+    assert.truthy(isl[1].ary > 0, string.format('arrows (%.2f, %.2f)', isl[1].arx, isl[1].ary))
+  end)
+
+  it('has a small roundabout\'s island row a barrier short of spanning it', function()
+    -- the octagon 12 m round its middle: its island about 13 m across, room
+    -- for 3 at 85%
+    local g = roundabout(12)
+    local line = { p(0, -125), p(0, -12), p(-8.5, -8.5), p(-12, 0), p(-8.5, 8.5), p(0, 12), p(0, 125) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local isl = 0
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl = isl + 1 end end
+    local island = 12 * math.cos(math.rad(22.5)) - 4 - barriers.ISLAND_GAP
+    assert.equal(math.floor(2 * island * 0.85 / 3) - barriers.ISLAND_SPARE, isl, why)
+  end)
+
   it('follows a route going round the wrong way (the quickest)', function()
     -- in from the south, round past the east (against the one way), out north
     local g = roundabout()

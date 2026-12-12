@@ -101,6 +101,8 @@ M.RING_ISLAND_MIN = 4  -- m: a roundabout's island this wide in radius or more h
 M.ISLAND_GAP = 0.5     -- m in from the island's edge (the ring's road's edge): where its row's ends may reach
 M.ISLAND_MAX = 3       -- barriers in the island's row at most
 M.ISLAND_IN = 3        -- m in from the island's edge its row may stand, at most (fewer barriers further out)
+M.ISLAND_REACH = 20    -- m from where the route joins the ring to the island's edge ahead, at most (else turned to the middle)
+M.ISLAND_SPARE = 1     -- barriers fewer in the island's row than would span 85% of it across (a small one's not too wide)
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
 M.RING_KINKS = 2       -- ...but at this many (kinks where roads join a small one; a block has three or four corners)
 M.RING_KINK = 100      -- degrees: those no sharper than this
@@ -1650,7 +1652,7 @@ function M.planRoundabout(r, graph, line, length)
     island = math.min(island, M.segDist(a.pos, b.pos, c) - math.max(a.radius or 3, b.radius or 3))
   end
   island = island - M.ISLAND_GAP
-  local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len)) or 0
+  local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len) - M.ISLAND_SPARE) or 0
   local rows = { { way[#way], dir, 1, 'past' } }
   -- (is a point on the island, clear of the ring's road by ISLAND_GAP?)
   local function onIsland(q)
@@ -1697,16 +1699,34 @@ function M.planRoundabout(r, graph, line, length)
     local cx, cy = unit(c.x - j.x, c.y - j.y)
     if cx then dirs[#dirs + 1] = { cx, cy } end
     local far = 2 * r.radius + 20
+    -- (the island's edge faced along a way: the first of it, and how far)
+    local function edgeAlong(fx, fy)
+      local t = 0
+      while t <= far do
+        local q = { x = j.x + fx * t, y = j.y + fy * t }
+        if onIsland(q) then return q, t end
+        t = t + 0.25
+      end
+    end
     for _, f in ipairs(dirs) do
       local fx, fy = f[1], f[2]
       -- (one that runs along the ring, not into it, is no good)
       if not cx or fx * cx + fy * cy >= 0.3 then
-        -- the island's edge faced: the first of it along the way
-        local e, t = nil, 0
-        while t <= far and not e do
-          local q = { x = j.x + fx * t, y = j.y + fy * t }
-          if onIsland(q) then e = q end
-          t = t + 0.25
+        -- the island's edge faced: the first of it along the way; where
+        -- that's past ISLAND_REACH (a way in near enough along the ring, as
+        -- onto a big roundabout, comes clear of its road only far round),
+        -- the way turned towards the middle until it's that near
+        local e, t = edgeAlong(fx, fy)
+        if cx and (not e or t > M.ISLAND_REACH) then
+          e = nil
+          local turn = M.signedAngle(fx, fy, cx, cy)
+          local steps = math.ceil(math.abs(turn) / 10)
+          for k = 1, steps do
+            local a = math.rad(-turn * k / steps)   -- (signedAngle turns clockwise)
+            local gx, gy = fx * math.cos(a) - fy * math.sin(a), fx * math.sin(a) + fy * math.cos(a)
+            local q, tq = edgeAlong(gx, gy)
+            if q and tq <= M.ISLAND_REACH then e, fx, fy = q, gx, gy; break end
+          end
         end
         if e then
           -- the ring's road nearest there, as a distance round it (r.nodes
