@@ -1615,39 +1615,83 @@ function M.planRoundabout(r, graph, line, length)
   island = island - M.ISLAND_GAP
   local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len)) or 0
   local rows = { { way[#way], dir, 1, 'past' } }
+  -- (is a point on the island, clear of the ring's road by ISLAND_GAP?)
+  local function onIsland(q)
+    for i = 1, n do
+      local a, b = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
+      if M.segDist(a.pos, b.pos, q) < math.max(a.radius or 3, b.radius or 3) + M.ISLAND_GAP then return false end
+    end
+    -- (inside the ring: the ring winds round it)
+    local wind = 0
+    for i = 1, n do
+      local a, b = nodes[r.nodes[i]].pos, nodes[r.nodes[i % n + 1]].pos
+      if (a.y > q.y) ~= (b.y > q.y) and q.x < a.x + (q.y - a.y) / (b.y - a.y) * (b.x - a.x) then wind = wind + 1 end
+    end
+    return wind % 2 == 1
+  end
+  local placed = false
   if count >= 1 then
     -- a row on the island straight ahead of where the route joins: where
-    -- the way it arrives, carried on, meets the island (else the island's
-    -- nearest point), square to the centre, its arrows the way round
+    -- the way it arrives, carried on, first comes clear of the ring's road
+    -- (an oval island's edge is nearer the ring's middle across it than
+    -- along it), square to that way, its arrows the way round; further in,
+    -- or fewer, until both its ends are on the island
     local j = nodes[way[1]].pos
-    local at = alongLine(line, j)
-    local q0 = pointAlong(line, math.max(0, at - 15))
-    local fx, fy = unit(j.x - q0.x, j.y - q0.y)
-    local vx, vy = unit(j.x - c.x, j.y - c.y)
-    if fx then
-      -- the ray j + t f meets the circle |p - c| = island
-      local ox, oy = j.x - c.x, j.y - c.y
-      local bq = ox * fx + oy * fy
-      local disc = bq * bq - (ox * ox + oy * oy - island * island)
-      if disc >= 0 then
-        local t = -bq - sqrt(disc)
-        if t > 0 then vx, vy = unit(ox + t * fx, oy + t * fy) end
+    -- the ways tried: along the road the route arrives by (off the ring,
+    -- the one its line drives), the line's own way (it cuts corners), and
+    -- straight at the middle
+    local dirs = {}
+    local bestArm, bestD = nil, nil
+    for l in pairs(adj[way[1]] or {}) do
+      if not ring[l] and nodes[l] then
+        local m = { x = (nodes[l].pos.x + j.x) / 2, y = (nodes[l].pos.y + j.y) / 2 }
+        local _, dm = alongLine(line, m)
+        if not bestD or dm < bestD then bestArm, bestD = l, dm end
       end
     end
-    if vx then
-      local half = count * len / 2
-      local d = sqrt(math.max(0, island * island - half * half))
-      -- the way round there: clockwise seen from above turns right
-      local tx, ty = vy, -vx
-      if not clockwise then tx, ty = -vy, vx end
-      -- looking in (along -v), right is (-vy, vx)
-      local right = tx * -vy + ty * vx > 0
-      local list = {}
-      makeRow(list, 'island', c.x + vx * d, c.y + vy * d, nodes[way[1]].pos.z, -vx, -vy, count * len - 0.01, right, len,
-        'ringIsland')
-      for _, e in ipairs(list) do out[#out + 1] = e end
+    if bestArm then
+      local ax, ay = unit(j.x - nodes[bestArm].pos.x, j.y - nodes[bestArm].pos.y)
+      if ax then dirs[#dirs + 1] = { ax, ay } end
     end
-  else
+    local at = alongLine(line, j)
+    local q0 = pointAlong(line, math.max(0, at - 15))
+    local lx, ly = unit(j.x - q0.x, j.y - q0.y)
+    if lx then dirs[#dirs + 1] = { lx, ly } end
+    local cx, cy = unit(c.x - j.x, c.y - j.y)
+    if cx then dirs[#dirs + 1] = { cx, cy } end
+    local far = 2 * r.radius + 20
+    for _, f in ipairs(dirs) do
+      local fx, fy = f[1], f[2]
+      -- (one that runs along the ring, not into it, is no good)
+      if not cx or fx * cx + fy * cy >= 0.3 then
+        for k = count, 1, -1 do
+          local half = k * len / 2
+          local t = 0
+          while t <= far and not placed do
+            local q = { x = j.x + fx * t, y = j.y + fy * t }
+            local ends = { { x = q.x + fy * half, y = q.y - fx * half }, { x = q.x - fy * half, y = q.y + fx * half } }
+            if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+              local vx, vy = unit(q.x - c.x, q.y - c.y)
+              vx, vy = vx or -fx, vy or -fy
+              -- the way round there: clockwise seen from above turns right
+              local tx, ty = vy, -vx
+              if not clockwise then tx, ty = -vy, vx end
+              -- looking along (fx, fy), right is (fy, -fx)
+              local right = tx * fy + ty * -fx > 0
+              local list = {}
+              makeRow(list, 'island', q.x, q.y, j.z, fx, fy, k * len - 0.01, right, len, 'ringIsland')
+              for _, e in ipairs(list) do out[#out + 1] = e end
+              placed = true
+            end
+            t = t + 0.5
+          end
+          if placed then break end
+        end
+      end
+      if placed then break end
+    end
+  end
+  if not placed then
     rows[2] = { way[1], -dir, -1, 'behind' }
   end
   for _, it in ipairs(rows) do
@@ -1669,7 +1713,7 @@ function M.planRoundabout(r, graph, line, length)
   end
   return out, string.format('roundabout, %.0f m round, gone round %s, %d road(s) off it blocked, %s, %d barrier(s)', r.len,
     clockwise and 'clockwise' or 'anticlockwise', blocked,
-    count >= 1 and string.format('a row on its island (%.0f m across)', 2 * island) or 'its island too small for a row', #out)
+    placed and string.format('a row on its island (at least %.0f m across)', 2 * island) or 'its island too small for a row', #out)
 end
 
 -- A yaw (degrees clockwise from +y) as the quaternion the game's setPosRot

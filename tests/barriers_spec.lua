@@ -675,6 +675,38 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.equal('ringArm', w.type); assert.equal('ringPast', rows.past.type); assert.equal('ringIsland', isl[1].type)
   end)
 
+  it('stands the island\'s row by the edge faced coming in, on an oval roundabout entered along its length', function()
+    -- an oval 80 m by 36 m (centre line), one way round; in from the east
+    -- along its length, round clockwise past the south, out west
+    local nodes, names = {}, {}
+    for k = 1, 16 do
+      local a = math.rad((k - 1) * 22.5)   -- from east, clockwise
+      local id = 'R' .. k
+      names[k] = id
+      nodes[id] = { pos = p(40 * math.cos(a), -18 * math.sin(a)), radius = 4, links = {} }
+    end
+    for k = 1, 16 do
+      local a, b = names[k], names[k % 16 + 1]
+      nodes[a].links[b] = { oneWay = true, inNode = a, outNode = b }
+    end
+    nodes.Earm = { pos = p(140, 0), radius = 4, links = { R1 = true } }
+    nodes.Warm = { pos = p(-140, 0), radius = 4, links = { R9 = true } }
+    local g = { nodes = nodes }
+    local line = { p(140, 0), p(40, 0), p(28.3, -12.7), p(0, -18), p(-28.3, -12.7), p(-40, 0), p(-140, 0) }
+    local r = barriers.roundabouts(g, line)[1]
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local isl = {}
+    for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
+    assert.truthy(#isl >= 1, why)
+    -- the island's east tip is 40 - 4 m from the middle: the row stands a
+    -- few metres in from it, not half way to the middle (as sizing the
+    -- island by its narrowest would)
+    for _, b in ipairs(isl) do
+      assert.truthy(b.x > 20 and b.x < 36, string.format('(%.1f, %.1f) %s', b.x, b.y, why))
+      assert.truthy(b.ary < -0.9, 'arrows south: clockwise, round past the south')
+    end
+  end)
+
   it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
     local g = roundabout(9)
     local line = { p(0, -125), p(0, -9), p(-6.4, -6.4), p(-9, 0), p(-6.4, 6.4), p(0, 9), p(0, 125) }
