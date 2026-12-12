@@ -698,6 +698,56 @@ describe('barriers.roundabouts and planRoundabout', function()
     barriers.setGame(nil)
   end)
 
+  it('takes one-way streets round a town-centre block for a block, not a roundabout, though its corners are rounded', function()
+    -- a triangle about 450 m round (as at Potters Bar): one-way, each corner
+    -- rounded over three nodes so none bends past RING_BEND, round enough
+    -- for RING_ROUND; the route down its east side and back up its north-west
+    local corners = { p(150, 110), p(95, -65), p(5, 0) }
+    local pts = {}
+    for k = 1, 3 do
+      local a, b, c = corners[(k - 2) % 3 + 1], corners[k], corners[k % 3 + 1]
+      local function towards(q, d)
+        local dx, dy = q.x - b.x, q.y - b.y
+        local l = math.sqrt(dx * dx + dy * dy)
+        return p(b.x + dx / l * d, b.y + dy / l * d)
+      end
+      pts[#pts + 1] = towards(a, 8)
+      pts[#pts + 1] = towards(a, 2.5)
+      pts[#pts + 1] = towards(c, 2.5)
+      pts[#pts + 1] = towards(c, 8)
+    end
+    local nodes = {}
+    for k, q in ipairs(pts) do nodes['B' .. k] = { pos = q, radius = 4, links = {} } end
+    for k = 1, #pts do
+      local a, b = 'B' .. k, 'B' .. (k % #pts + 1)
+      nodes[a].links[b] = { oneWay = true, inNode = a, outNode = b }
+    end
+    local g = { nodes = nodes }
+    local line = { p(200, 250), p(150, 110), p(95, -65), p(5, 0), p(-100, -100) }
+    -- (it is round enough, and no node bends past RING_BEND: only bending
+    -- evenly tells it apart)
+    local area, len = 0, 0
+    for k = 1, #pts do
+      local a, b = pts[k], pts[k % #pts + 1]
+      area = area + (a.x * b.y - b.x * a.y) / 2
+      len = len + math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2)
+    end
+    assert.truthy(math.abs(area) / len ^ 2 >= barriers.RING_ROUND and len <= barriers.RING_MAX)
+    assert.is_false(barriers.bendsEvenly(pts))
+    assert.equal(0, #barriers.roundabouts(g, line))
+  end)
+
+  it('takes a ring for a roundabout however few its nodes', function()
+    for _, n in ipairs({ 6, 8, 21 }) do
+      local pts = {}
+      for k = 1, n do
+        local a = 2 * math.pi * k / n
+        pts[k] = p(16 * math.cos(a), 16 * math.sin(a))
+      end
+      assert.is_true(barriers.bendsEvenly(pts), n .. ' nodes')
+    end
+  end)
+
   it('ignores a loop of one-way roads the route doesn\'t drive', function()
     local g = roundabout()
     local line = { p(-125, -60), p(125, -60) }   -- passing south of it

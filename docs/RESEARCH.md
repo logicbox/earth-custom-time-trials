@@ -223,6 +223,14 @@ us, beyond the table in DESIGN.md section 3.1:
   231 m) with fewer nodes than the ring itself, each with a U-turn of 100°
   to 157° at a node. To find the ring, take the shortest loop by length, not
   by nodes, and the shorter of loops that share roads.
+- **[game]** One-way streets round a town-centre block can look like a
+  roundabout (Potters Bar, near London): a loop of one-way links about 436 m
+  round, round enough by area for its length (a triangle is), and with its
+  corners split over several nodes, none bending past 60°. What gives it
+  away is where it bends: a roundabout bends all the way round, a block only
+  at its corners. Each of the roundabouts nearby bent at least 15° in every
+  eighth of its length (a circle bends 45°), with each node's bend shared
+  over up to 10 m either side; the longer loops through their arms didn't.
 - **[game]** Links' `drivability` seen: 1, 0.9, 0.8 and 0.4 (San
   Francisco, Campania; what sets each isn't known), and 0.2 on a dirt track off a made road near
   Vesuvius, the road itself 0.9. There the made road bent back about 118°

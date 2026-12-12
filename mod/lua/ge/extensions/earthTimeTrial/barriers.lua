@@ -46,7 +46,7 @@ local M = {}
 M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 -- The planner's version: a plan a route keeps (its sets) made by an older one
 -- is planned again. Raise it when a change moves or adds barriers.
-M.PLANNER = 1
+M.PLANNER = 2
 -- The kinds of row (a planned barrier's type, and a stored set's): why it's there
 M.ROW_TYPES = {
   onward = true,       -- across a road at a junction that runs on straight ahead
@@ -93,6 +93,10 @@ M.RING_STEP = 20       -- m between the points of the route's line looked round 
 M.RING_PAST = 8        -- m along the ring past where the route leaves it (and behind where it joins): rows across it
 M.RING_CLEAR = 30      -- m along an arm at most, for its row to be clear of the ring
 M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)
+M.RING_PARTS = 8       -- a ring cut into this many lengths...
+M.RING_EVEN = 15       -- ...bends at least this many degrees in each (a circle 45; one-way streets round a block,
+                       -- their corners rounded, bend only at the corners)
+M.RING_SPREAD = 10     -- m either side of a ring's node at most: the length its bend is shared over
 M.CENTRE_REACH = 15    -- m: a graph junction node this near the checkpoint is the junction's centre
 M.ARM_RADIUS = 18      -- m from the centre: where the roads leaving the junction are found
 M.ARM_NEAR = 12        -- m: a road counts only if it comes this near the centre (not a street alongside)
@@ -1242,10 +1246,54 @@ local function loopThrough(nodes, adj, s)
   return loop
 end
 
+-- Does a loop (its points, in order) bend all the way round: cut into
+-- RING_PARTS equal lengths, each bending RING_EVEN degrees or more? Each
+-- point's bend is shared evenly over the loop either side of it, half way
+-- to its neighbours but no more than RING_SPREAD m (so a few points far
+-- apart round a small ring still share theirs, but a block's corners don't
+-- reach along its sides).
+function M.bendsEvenly(pts)
+  local n = #pts
+  local seg, total = {}, 0
+  for i = 1, n do seg[i] = dist2d(pts[i], pts[i % n + 1]); total = total + seg[i] end
+  if total <= 0 then return false end
+  local bends, sum = {}, 0
+  local at = 0   -- how far along the loop point i is
+  for i = 1, n do
+    local a, b, c = pts[(i - 2) % n + 1], pts[i], pts[i % n + 1]
+    local ux, uy = unit(b.x - a.x, b.y - a.y)
+    local vx, vy = unit(c.x - b.x, c.y - b.y)
+    local t = (ux and vx) and M.signedAngle(ux, uy, vx, vy) or 0
+    local before = math.min(seg[(i - 2) % n + 1] / 2, M.RING_SPREAD)
+    local after = math.min(seg[i] / 2, M.RING_SPREAD)
+    bends[i] = { from = at - before, to = at + after, t = t }
+    sum = sum + t
+    at = at + seg[i]
+  end
+  local way = sum >= 0 and 1 or -1
+  local part = total / M.RING_PARTS
+  for k = 0, M.RING_PARTS - 1 do
+    local lo, hi, got = k * part, (k + 1) * part, 0
+    for _, bd in ipairs(bends) do
+      local w = bd.to - bd.from
+      if w > 0 then
+        -- (the loop wraps: a share before 0 is at its end)
+        for _, shift in ipairs({ -total, 0, total }) do
+          local o = math.min(hi, bd.to + shift) - math.max(lo, bd.from + shift)
+          if o > 0 then got = got + bd.t * way * o / w end
+        end
+      end
+    end
+    if got < M.RING_EVEN then return false end
+  end
+  return true
+end
+
 -- Is a loop (node ids) a roundabout: six or more nodes, under RING_MAX m
 -- round, round enough, bending gradually (no sharper than RING_BEND at a
 -- node: one-way streets round a city block make a loop with square
--- corners)? Its length, signed area (positive anticlockwise) and centre too.
+-- corners) and all the way round (bendsEvenly: a block's corners can be
+-- rounded)? Its length, signed area (positive anticlockwise) and centre too.
 local function ringShape(nodes, loop)
   local n, len, area, cx, cy = #loop, 0, 0, 0, 0
   if n < 6 then return false end
@@ -1262,6 +1310,11 @@ local function ringShape(nodes, loop)
     cx, cy = cx + a.x, cy + a.y
   end
   local ok = len <= M.RING_MAX and len > 0 and math.abs(area) / (len * len) >= M.RING_ROUND
+  if ok then
+    local pts = {}
+    for i = 1, n do pts[i] = nodes[loop[i]].pos end
+    ok = M.bendsEvenly(pts)
+  end
   return ok, len, area, { x = cx / n, y = cy / n }
 end
 
@@ -2280,7 +2333,9 @@ local function recordPass(cps, circuit, carPos, pts, final)
   end
   -- roundabouts (planned whole, once the route's left them)
   local ringsNear = {}
-  local okR, found = pcall(M.roundabouts, graph, pts, carPos, M.SAVE_NEAR)
+  -- (looked for as far off as when planning as it's driven, so a turn by
+  -- one is left to it the same way, though only planned near)
+  local okR, found = pcall(M.roundabouts, graph, pts, carPos, M.RANGE + M.RANGE_KEEP)
   if okR then
     for _, rg in ipairs(found) do
       local q = pointAlong(pts, rg.along)
