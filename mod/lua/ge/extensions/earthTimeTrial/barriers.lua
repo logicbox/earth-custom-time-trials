@@ -48,7 +48,7 @@ M.SHAPE = '/art/shapes/race/s_concrete_arrow_barrier.dae'
 -- is planned again. Raise it once per release, when preparing one whose
 -- planner moves or adds barriers (a dev build's plans are tied to that
 -- build, so testing doesn't need it raised).
-M.PLANNER = 2
+M.PLANNER = 1
 -- The kinds of row (a planned barrier's type, and a stored set's): why it's there
 M.ROW_TYPES = {
   onward = true,       -- across a road at a junction that runs on straight ahead
