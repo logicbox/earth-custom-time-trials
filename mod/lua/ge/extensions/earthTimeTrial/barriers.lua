@@ -1666,10 +1666,11 @@ function M.planRoundabout(r, graph, line, length)
   -- (a small roundabout's: one, any more too wide for it)
   if island < M.ISLAND_MEDIUM then count = math.min(count, M.ISLAND_SMALL_MAX) end
   -- across the ring past where the route leaves it; on a small roundabout
-  -- only where it leaves by the first road off it (one further round can
-  -- be seen across it from the entry, as if it were the way)
+  -- (its island under ISLAND_MEDIUM) only where it leaves by the first road
+  -- off it (one further round can be seen across it from the entry, as if
+  -- it were the way)
   local rows = {}
-  if island >= M.ISLAND_BIG or blocked == 0 then rows[1] = { way[#way], dir, 1, 'past' } end
+  if island >= M.ISLAND_MEDIUM or blocked == 0 then rows[1] = { way[#way], dir, 1, 'past' } end
   -- (is a point on the island, clear of the ring's road by ISLAND_GAP?)
   local function onIsland(q)
     for i = 1, n do

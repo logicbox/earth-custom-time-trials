@@ -637,7 +637,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.truthy(why:find('1 road(s) off it blocked', 1, true), why)
   end)
 
-  it('blocks the roads off it the route passes, and not the ring past its exit, on a small one', function()
+  it('blocks the roads off it the route passes, and the ring past its exit, on a medium one', function()
     local g = roundabout()
     local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
     local r = barriers.roundabouts(g, line)[1]
@@ -653,10 +653,9 @@ describe('barriers.roundabouts and planRoundabout', function()
     local w = rows.armWarm
     assert.truthy(w.x < -25, 'outside the ring')
     assert.truthy(w.ary > 0.9, 'arrows north')
-    -- not past the exit: a small roundabout (its island under ISLAND_BIG
-    -- in radius), left by the second road off it (one past the exit can be
-    -- seen across it from the entry, as if it were the way)
-    assert.is_nil(rows.past, 'none past the exit')
+    -- past the exit: a medium roundabout (its island ISLAND_MEDIUM in
+    -- radius or more), so whichever road off it it's left by
+    assert.is_not_nil(rows.past, 'past the exit')
     -- straight ahead of the entry, on the island: in from the south, so on
     -- its south side, square to the way in; clockwise, its arrows west (the
     -- way round), none of it past the island's edge
@@ -806,18 +805,27 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
   end)
 
-  it('blocks the ring past the exit of a small roundabout left by its first road off', function()
-    -- in from the south, round past the south-west, out west: clockwise
-    local g = roundabout()
-    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-125, 0) }
+  it('blocks the ring past the exit of a small roundabout only when left by its first road off', function()
+    -- a small roundabout (its island under ISLAND_MEDIUM in radius); in from
+    -- the south, round past the south-west, out west: clockwise
+    local g = roundabout(12)
+    local d = 12 / math.sqrt(2)
+    local line = { p(0, -125), p(0, -12), p(-d, -d), p(-12, 0), p(-125, 0) }
     local r = barriers.roundabouts(g, line)[1]
-    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local list, why = barriers.planRoundabout(r, g, line, barriers.LENGTH)
     local past
     for _, b in ipairs(list) do if b.key:find('^past:') then past = past or b end end
     assert.is_not_nil(past, why)
     -- round the ring past the west, towards the north
     assert.truthy(past.x < 0 and past.y > 0, string.format('(%.1f, %.1f)', past.x, past.y))
     assert.equal('ringPast', past.type)
+    -- left by its second road off (out north): none past the exit (one
+    -- further round can be seen across it from the entry, as if it were the way)
+    line = { p(0, -125), p(0, -12), p(-d, -d), p(-12, 0), p(-d, d), p(0, 12), p(0, 125) }
+    r = barriers.roundabouts(g, line)[1]
+    list, why = barriers.planRoundabout(r, g, line, barriers.LENGTH)
+    for _, b in ipairs(list) do assert.is_nil(b.key:find('^past:'), why) end
+    assert.truthy(why:find('1 road(s) off it blocked', 1, true), why)
   end)
 
   it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
@@ -1049,8 +1057,8 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.is_true(keys.arm77 and keys.island, why)
     -- (its road off it split in two: only the lane out blocked, not the lane in)
     assert.is_nil(keys.arm8, why)
-    -- (its island under ISLAND_BIG in radius, left by its third road: none past the exit)
-    assert.is_nil(keys.past, why)
+    -- (a medium roundabout: past the exit too)
+    assert.is_true(keys.past, why)
   end)
 end)
 
