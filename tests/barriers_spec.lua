@@ -676,10 +676,12 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.equal('ringArm', w.type); assert.equal('ringIsland', isl[1].type)
   end)
 
-  it('leaves a one-way road in unblocked (a split road\'s lane in), and blocks a one-way road out', function()
-    local line = { p(0, -125), p(0, -25), p(-17.7, -17.7), p(-25, 0), p(-17.7, 17.7), p(0, 25), p(0, 125) }
-    local function westRow(link)
-      local g = roundabout()
+  it('leaves a one-way road in unblocked (a split road\'s lane in) from a medium roundabout up, and blocks a one-way road out', function()
+    local function westRow(link, size)
+      size = size or 25
+      local d = size / math.sqrt(2)
+      local line = { p(0, -125), p(0, -size), p(-d, -d), p(-size, 0), p(-d, d), p(0, size), p(0, 125) }
+      local g = roundabout(size)
       g.nodes.W.links.Warm = link
       local r = barriers.roundabouts(g, line)[1]
       for _, b in ipairs(barriers.planRoundabout(r, g, line, barriers.LENGTH)) do
@@ -688,6 +690,8 @@ describe('barriers.roundabouts and planRoundabout', function()
     end
     assert.is_nil(westRow({ oneWay = true, inNode = 'Warm', outNode = 'W' }), 'one way in: not blocked')
     assert.is_not_nil(westRow({ oneWay = true, inNode = 'W', outNode = 'Warm' }), 'one way out: blocked')
+    -- a small one's (its island under ISLAND_MEDIUM in radius): blocked all the same
+    assert.is_not_nil(westRow({ oneWay = true, inNode = 'Warm', outNode = 'W' }, 12), 'small: one way in blocked')
   end)
 
   it('stands the island\'s row by the edge faced coming in, on an oval roundabout entered along its length', function()

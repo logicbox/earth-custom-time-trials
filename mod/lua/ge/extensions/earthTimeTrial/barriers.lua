@@ -1603,15 +1603,25 @@ function M.planRoundabout(r, graph, line, length)
     end
     return pts
   end
+  local c = r.centre
+  -- the island: the ring's road's inner edge, its radius the nearest it
+  -- comes to the centre
+  local island = math.huge
+  for i = 1, n do
+    local a, b = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
+    island = math.min(island, M.segDist(a.pos, b.pos, c) - math.max(a.radius or 3, b.radius or 3))
+  end
+  island = island - M.ISLAND_GAP
   local blocked = 0
   for _, k in ipairs(way) do
     for l in pairs(adj[k] or {}) do
       if not ring[l] and nodes[l] then
         -- (not the roads the route joins and leaves by: its line drives them;
-        -- nor a one-way road in, such as a split road's lane in: only
-        -- against its traffic is it a way off)
+        -- nor, from a medium roundabout up, a one-way road in, such as a
+        -- split road's lane in: only against its traffic is it a way off)
         local a, b = nodes[k], nodes[l]
-        if not armDriven(nodes, adj, ring, line, k, l) and oneWayTo(nodes, l, k) ~= true then
+        local inOnly = island >= M.ISLAND_MEDIUM and oneWayTo(nodes, l, k) == true
+        if not armDriven(nodes, adj, ring, line, k, l) and not inOnly then
           local pts = armLine(k, l)
           local width = 2 * (b.radius or 3)
           local d, list = (a.radius or 3) + M.MOUTH_GAP + 1, nil
@@ -1652,15 +1662,6 @@ function M.planRoundabout(r, graph, line, length)
     end
     return true
   end
-  local c = r.centre
-  -- the island: the ring's road's inner edge, its radius the nearest it
-  -- comes to the centre
-  local island = math.huge
-  for i = 1, n do
-    local a, b = nodes[r.nodes[i]], nodes[r.nodes[i % n + 1]]
-    island = math.min(island, M.segDist(a.pos, b.pos, c) - math.max(a.radius or 3, b.radius or 3))
-  end
-  island = island - M.ISLAND_GAP
   local count = island >= M.RING_ISLAND_MIN and math.min(M.ISLAND_MAX, math.floor(2 * island * 0.85 / len) - M.ISLAND_SPARE) or 0
   -- (a small roundabout's: one, any more too wide for it)
   if island < M.ISLAND_MEDIUM then count = math.min(count, M.ISLAND_SMALL_MAX) end
