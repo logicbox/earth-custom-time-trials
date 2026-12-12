@@ -53,6 +53,7 @@ local CAR_PING_EVERY = 0.25    -- s between asking the replaced car's vehicle Lu
 local DELTA_SHOW = 3           -- s (real time) a checkpoint's delta shows in place of the timer
 local GO_SHOW = 1              -- s (real time) "GO!" shows over the screen after the countdown
 local PB_SHOW = 2              -- s (real time) "PB!" shows over the screen after a sprint's new best
+local BARRIERS_AFTER = cutscene.SIDE_AFTER + cutscene.SIDE_SHOT   -- s (real time) the barriers stay after a sprint's finish: its finish cutscene's length
 local ROUTES_REFRESH = 5       -- s between refreshing the route list's distances while it shows
 local CHECK_INTERVAL = 2       -- s between checks for the API while it's missing
 
@@ -1375,6 +1376,12 @@ local function clearRunGps()
   end
 end
 
+-- The barriers taken down (barriers.update with none, next frame) till the
+-- next run's Start.
+local function barriersDown()
+  st.barriersUp, st.barriersLeft = nil, nil
+end
+
 local function startSession(route)
   refreshVehicle()
   local fastestRun = st.vehicle and routeStore.fastestRunFor(route.id, st.vehicle)
@@ -1384,8 +1391,10 @@ local function startSession(route)
   st.lapRecord = nil   -- circuits: the lap record when the current run began
   st.cutsceneShown = nil   -- the start cutscene: once per route loaded (M.start)
   -- the barriers: none until the route's first Start (loading the ground
-  -- round them as a route opens can be uneven), then while it's open
-  st.barriersUp = nil
+  -- round them as a route opens can be uneven), then for each run: gone
+  -- BARRIERS_AFTER s after a sprint's finish, at once when a run's
+  -- stopped, cancelled or restarted (st.barriersLeft: s till they go)
+  st.barriersUp, st.barriersLeft = nil, nil
   st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
@@ -2491,6 +2500,9 @@ local function handleEvents()
         st.trace = nil
       end
       barriers.recordStop()   -- (a circuit's plan is kept at its first lap)
+      -- a sprint's barriers stay as long as its finish cutscene; a circuit's
+      -- (stopped) go at once
+      if st.route.type ~= 'circuit' then st.barriersLeft = BARRIERS_AFTER else barriersDown() end
       onFinished()
       clearRunGps()
       -- (a sprint, with cutscenes: slow motion, then the side-on shot)
@@ -2537,6 +2549,7 @@ local function handleEvents()
       clearRunGps()
       st.trace = nil
       barriers.recordStop()
+      barriersDown()
     elseif e.event == 'restart' then
       endHold()
       restoreCamera()
@@ -2544,6 +2557,7 @@ local function handleEvents()
       clearRunGps()
       st.trace = nil
       barriers.recordStop()
+      barriersDown()
     elseif e.event == 'staged' then
       endHold()   -- (Start: the countdown's own hold from here)
       -- a new run starts as the player last left the times (opened or folded
@@ -2827,10 +2841,15 @@ update = function(dtReal, dtSim, _dtRaw)
     updateFinishRamp(veh, pos)
     local cps = runFrames()
     local route = st.session.route
-    -- (up from the first Start, or a run started by itself after a teleport;
-    -- none till the route's mapped, its turns only guessed before: the
-    -- mapping run keeps a plan all the same)
-    if st.session.state ~= 'approach' and st.session.state ~= 'idle' then st.barriersUp = true end
+    -- (up from Start, or a run started by itself after a teleport; none
+    -- till the route's mapped, its turns only guessed before: the mapping
+    -- run keeps a plan all the same)
+    local rs = st.session.state
+    if rs == 'staged' or rs == 'running' then st.barriersUp = true end
+    if st.barriersLeft then
+      st.barriersLeft = st.barriersLeft - dtReal
+      if st.barriersLeft <= 0 then barriersDown() end
+    end
     if settings.get('barriers') and st.barriersUp and routeStore.routeTrace(route) then
       barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
         storedBarriers(route))
