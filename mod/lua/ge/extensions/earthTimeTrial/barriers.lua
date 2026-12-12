@@ -95,12 +95,15 @@ M.RING_SEARCH = 25     -- m from the route's line: nodes looked at for roundabou
 M.RING_STEP = 20       -- m between the points of the route's line looked round for roundabouts
 M.RING_PAST = 8        -- m along the ring past where the route leaves it (and behind where it joins): rows across it
 M.RING_CLEAR = 30      -- m along an arm at most, for its row to be clear of the ring
+M.ARM_FOLLOW = 15      -- m out along a road off a ring the route's line must follow to drive it
 M.RING_ISLAND_MIN = 4  -- m: a roundabout's island this wide in radius or more has a row on it, straight ahead
                        -- of where the route joins (smaller, one that can be driven over: across the ring behind)
 M.ISLAND_GAP = 0.5     -- m in from the island's edge (the ring's road's edge): where its row's ends may reach
 M.ISLAND_MAX = 3       -- barriers in the island's row at most
 M.ISLAND_IN = 3        -- m in from the island's edge its row may stand, at most (fewer barriers further out)
-M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)
+M.RING_BEND = 60       -- degrees: a ring bends no sharper than this at any node (a city block's one-way loop turns 90)...
+M.RING_KINKS = 2       -- ...but at this many (kinks where roads join a small one; a block has three or four corners)
+M.RING_KINK = 100      -- degrees: those no sharper than this
 M.RING_PARTS = 8       -- a ring cut into this many lengths...
 M.RING_EVEN = 15       -- ...bends at least this many degrees in each (a circle 45; one-way streets round a block,
                        -- their corners rounded, bend only at the corners)
@@ -1305,12 +1308,18 @@ end
 local function ringShape(nodes, loop)
   local n, len, area, cx, cy = #loop, 0, 0, 0, 0
   if n < 6 then return false end
+  -- (a small ring's roads can kink where the roads off it meet it: a
+  -- couple of sharp bends, a city block's three or four corners)
+  local sharp = 0
   for i = 1, n do
     local a, b, c = nodes[loop[(i - 2) % n + 1]].pos, nodes[loop[i]].pos, nodes[loop[i % n + 1]].pos
     local ux, uy = unit(b.x - a.x, b.y - a.y)
     local vx, vy = unit(c.x - b.x, c.y - b.y)
-    if ux and vx and math.abs(M.signedAngle(ux, uy, vx, vy)) > M.RING_BEND then return false end
+    local bend = ux and vx and math.abs(M.signedAngle(ux, uy, vx, vy)) or 0
+    if bend > M.RING_KINK then return false end
+    if bend > M.RING_BEND then sharp = sharp + 1 end
   end
+  if sharp > M.RING_KINKS then return false end
   for i = 1, n do
     local a, b = nodes[loop[i]].pos, nodes[loop[i % n + 1]].pos
     len = len + dist2d(a, b)
@@ -1356,6 +1365,41 @@ local function pointAlong(line, d)
     run = run + l
   end
   return line[#line], 0, 1
+end
+
+-- Does the route's line drive the road off a ring from ring node k through
+-- l: out along it, not only past its mouth (a coarse line cutting across
+-- the ring can pass a road's mouth it doesn't take, and cut the corner
+-- onto the one it does)? A point ARM_FOLLOW m out along it within the
+-- road's half width and RING_NEAR of the line; a road known for less than
+-- that, its first piece's middle or its end; a road ending sooner (nothing
+-- on past it), no.
+local function armDriven(nodes, adj, ring, line, k, l)
+  local a, b = nodes[k], nodes[l]
+  local rad = math.max(a.radius or 3, b.radius or 3)
+  local pts, prev, cur = { a.pos, b.pos }, k, l
+  local run = dist2d(a.pos, b.pos)
+  local deadEnd = false
+  while run < M.ARM_FOLLOW do
+    local nxt, cnt = nil, 0
+    for m in pairs(adj[cur] or {}) do
+      if m ~= prev then nxt = m; cnt = cnt + 1 end
+    end
+    deadEnd = cnt == 0
+    if cnt ~= 1 or not nodes[nxt] or ring[nxt] then break end
+    run = run + dist2d(nodes[cur].pos, nodes[nxt].pos)
+    pts[#pts + 1] = nodes[nxt].pos
+    prev, cur = cur, nxt
+  end
+  -- (a road that ends soon, nothing past it: not one the route leaves by)
+  if deadEnd then return false end
+  if run >= M.ARM_FOLLOW then
+    local _, dq = alongLine(line, pointAlong(pts, M.ARM_FOLLOW))
+    return dq <= rad + M.RING_NEAR
+  end
+  local _, dm = alongLine(line, { x = (a.pos.x + b.pos.x) / 2, y = (a.pos.y + b.pos.y) / 2 })
+  local _, de = alongLine(line, pts[#pts])
+  return math.min(dm, de) <= rad + M.RING_NEAR
 end
 
 -- The roundabouts the route's line (game coordinates) drives, near it within
@@ -1458,19 +1502,15 @@ function M.roundabouts(graph, line, carPos, range)
             for i = #way, 1, -1 do rev[#rev + 1] = way[i] end
             way = rev
           end
-          local function armDriven(k)
+          local function driven(k)
             for l in pairs(adj[k] or {}) do
-              if not ring[l] and nodes[l] then
-                local mid = { x = (nodes[k].pos.x + nodes[l].pos.x) / 2, y = (nodes[k].pos.y + nodes[l].pos.y) / 2 }
-                local _, dm = alongLine(line, mid)
-                if dm <= math.max(nodes[k].radius or 3, nodes[l].radius or 3) + M.RING_NEAR then return true end
-              end
+              if not ring[l] and nodes[l] and armDriven(nodes, adj, ring, line, k, l) then return true end
             end
             return false
           end
           local i0, i1 = 1, #way
-          while i0 < i1 and not armDriven(way[i0]) do i0 = i0 + 1 end
-          while i1 > i0 and not armDriven(way[i1]) do i1 = i1 - 1 end
+          while i0 < i1 and not driven(way[i0]) do i0 = i0 + 1 end
+          while i1 > i0 and not driven(way[i1]) do i1 = i1 - 1 end
           if i1 > i0 then
             local t = {}
             for i = i0, i1 do t[#t + 1] = way[i] end
@@ -1558,13 +1598,9 @@ function M.planRoundabout(r, graph, line, length)
   for _, k in ipairs(way) do
     for l in pairs(adj[k] or {}) do
       if not ring[l] and nodes[l] then
-        -- the roads the route joins and leaves by: its line drives them
+        -- (not the roads the route joins and leaves by: its line drives them)
         local a, b = nodes[k], nodes[l]
-        local mid = { x = (a.pos.x + b.pos.x) / 2, y = (a.pos.y + b.pos.y) / 2 }
-        local _, dm = alongLine(line, mid)
-        local _, dl = alongLine(line, b.pos)
-        local rad = math.max(a.radius or 3, b.radius or 3)
-        if math.min(dm, dl) > rad + M.RING_NEAR then
+        if not armDriven(nodes, adj, ring, line, k, l) then
           local pts = armLine(k, l)
           local width = 2 * (b.radius or 3)
           local d, list = (a.radius or 3) + M.MOUTH_GAP + 1, nil
@@ -1634,9 +1670,9 @@ function M.planRoundabout(r, graph, line, length)
   if count >= 1 then
     -- a row on the island straight ahead of where the route joins: on its
     -- edge where the way it arrives, carried on, first comes clear of the
-    -- ring's road, lying along that edge (not square to the way: an oval's
-    -- edge there can run slantwise), its arrows the way round; in from the
-    -- edge by up to ISLAND_IN, or fewer, until both its ends are on the island
+    -- ring's road, square to that way (facing it), its arrows the way round;
+    -- on in by up to ISLAND_IN, or fewer, until both its ends are on the
+    -- island (not further across it, out of sight)
     local j = nodes[way[1]].pos
     -- the ways tried: along the road the route arrives by (off the ring,
     -- the one its line drives), the line's own way (it cuts corners), and
@@ -1712,27 +1748,39 @@ function M.planRoundabout(r, graph, line, length)
           if total > 0 then
             for k = count, 1, -1 do
               local half = k * len / 2
-              -- the edge's run there: from as far round the ring before it
-              -- to as far after (across a corner of the ring, the way
-              -- between), the way round
+              -- the way round there (to point the arrows): from as far
+              -- round the ring before it to as far after (across a corner of
+              -- the ring, the way between)
               local span = math.max(half, 3)
               local pa, pb = ringAt(s0 - dir * span), ringAt(s0 + dir * span)
-              local tx, ty = unit(pb.x - pa.x, pb.y - pa.y)
-              tx, ty = tx or fy, ty or -fx
-              -- in from the edge: square to it, towards the island
-              local nx, ny = ty, -tx
-              if nx * fx + ny * fy < 0 then nx, ny = -nx, -ny end
+              local rx, ry = unit(pb.x - pa.x, pb.y - pa.y)
+              -- the row square to the way in, facing it (a slantwise edge,
+              -- as where a big roundabout's road joins it near enough along
+              -- it, would have it end on), its arrows the way round
+              local nx, ny = fx, fy
+              local tx, ty = fy, -fx
+              if rx and tx * rx + ty * ry < 0 then tx, ty = -tx, -ty end
+              -- (slid along itself, the way in still meeting it, where the
+              -- edge curves away across one end)
               local s = 0
               while s <= M.ISLAND_IN and not placed do
-                local q = { x = e.x + nx * s, y = e.y + ny * s }
-                local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
-                if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
-                  -- looking in, (nx, ny), right is (ny, -nx)
-                  local right = tx * ny + ty * -nx > 0
-                  local list = {}
-                  makeRow(list, 'island', q.x, q.y, j.z, nx, ny, k * len - 0.01, right, len, 'ringIsland')
-                  for _, e2 in ipairs(list) do out[#out + 1] = e2 end
-                  placed = true
+                local u = 0
+                while u <= half and not placed do
+                  for _, sgn in ipairs(u > 0 and { 1, -1 } or { 1 }) do
+                    if not placed then
+                      local q = { x = e.x + nx * s + tx * u * sgn, y = e.y + ny * s + ty * u * sgn }
+                      local ends = { { x = q.x + tx * half, y = q.y + ty * half }, { x = q.x - tx * half, y = q.y - ty * half } }
+                      if onIsland(q) and onIsland(ends[1]) and onIsland(ends[2]) then
+                        -- looking in, (nx, ny), right is (ny, -nx)
+                        local right = tx * ny + ty * -nx > 0
+                        local list = {}
+                        makeRow(list, 'island', q.x, q.y, j.z, nx, ny, k * len - 0.01, right, len, 'ringIsland')
+                        for _, e2 in ipairs(list) do out[#out + 1] = e2 end
+                        placed = true
+                      end
+                    end
+                  end
+                  u = u + 0.25
                 end
                 s = s + 0.25
               end

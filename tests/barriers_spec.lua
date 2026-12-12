@@ -707,7 +707,7 @@ describe('barriers.roundabouts and planRoundabout', function()
     end
   end)
 
-  it('lays the island\'s row along the edge faced, coming in slantwise to it', function()
+  it('faces the island\'s row to the way in, by the edge faced, coming in slantwise to it', function()
     -- the same oval, in at its east end's south side from the east-south-east
     -- (the edge there runs slantwise to the way in), round clockwise past
     -- the south, out west
@@ -734,17 +734,20 @@ describe('barriers.roundabouts and planRoundabout', function()
     local isl = {}
     for _, b in ipairs(list) do if b.key:find('^island:') then isl[#isl + 1] = b end end
     assert.truthy(#isl >= 2, why)
-    -- each the same way in from the ring's road (along its edge, not square
-    -- to the way in, running on into the island), and near that edge
-    local lo, hi = math.huge, 0
+    -- square to the way in (from the arm), facing it; its nearest barrier
+    -- by the island's edge, not on across it; arrows the way round
+    local fx, fy = j.x - nodes.Iarm.pos.x, j.y - nodes.Iarm.pos.y
+    local fl = math.sqrt(fx * fx + fy * fy)
+    fx, fy = fx / fl, fy / fl
+    local lo = math.huge
     for _, b in ipairs(isl) do
+      assert.truthy(math.abs(b.ax * fx + b.ay * fy) < 0.01, string.format('row along (%.2f, %.2f)', b.ax, b.ay))
       local d = math.huge
       for k = 1, 16 do d = math.min(d, barriers.segDist(nodes[names[k]].pos, nodes[names[k % 16 + 1]].pos, b)) end
-      lo, hi = math.min(lo, d), math.max(hi, d)
+      lo = math.min(lo, d)
       assert.truthy(b.ary < 0, 'arrows southish: clockwise')
     end
-    assert.truthy(hi - lo < 1, string.format('%.1f to %.1f m from the ring', lo, hi))
-    assert.truthy(hi <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1, string.format('%.1f m from the ring', hi))
+    assert.truthy(lo <= 4 + barriers.ISLAND_GAP + barriers.ISLAND_IN + 1.5, string.format('%.1f m from the ring', lo))
   end)
 
   it('blocks the ring behind the entry of a small roundabout, its island too small for a row', function()
@@ -757,6 +760,53 @@ describe('barriers.roundabouts and planRoundabout', function()
     assert.is_nil(keys.island, why)
     assert.equal('ringBehind', keys.behind, why)
     assert.truthy(why:find('its island too small', 1, true), why)
+  end)
+
+  it('finds a small roundabout whose road kinks where two roads join it', function()
+    -- a real one (Milton Keynes), 74 m round: its nodes one way clockwise,
+    -- bending 66 and 79 degrees at two of them; in from the south-east,
+    -- round past the south-west road, out north-west
+    local pts = { { -11.1, 3.4 }, { -10.7, 6.6 }, { -10.3, 8.1 }, { -9.1, 11.4 }, { -3.0, 11.8 }, { 0.3, 11.4 },
+      { 2.4, 10.6 }, { 4.3, 9.4 }, { 8.2, 5.9 }, { 9.2, 3.7 }, { 9.7, 2.1 }, { 10.1, 0.5 }, { 10.2, -1.8 },
+      { 10.1, -4.7 }, { 9.7, -6.9 }, { 8.6, -11.8 }, { 2.9, -11.6 }, { -0.2, -11.2 }, { -1.7, -10.7 },
+      { -3.1, -10.1 }, { -5.6, -8.8 }, { -8.7, -6.3 }, { -10.3, -2.1 }, { -10.9, 0.8 } }
+    local nodes = {}
+    for k, q in ipairs(pts) do nodes['K' .. k] = { pos = p(q[1], q[2]), radius = 3, links = {} } end
+    for k = 1, #pts do
+      local a, b = 'K' .. k, 'K' .. (k % #pts + 1)
+      nodes[a].links[b] = { oneWay = true, inNode = a, outNode = b }
+    end
+    nodes.SEarm = { pos = p(60, -80), radius = 3, links = { K16 = true } }
+    nodes.NWarm = { pos = p(-60, 70), radius = 3, links = { K4 = true } }
+    nodes.SWarm = { pos = p(-80, -40), radius = 3, links = { K22 = true } }
+    local g = { nodes = nodes }
+    local line = { nodes.SEarm.pos }
+    for _, k in ipairs({ 16, 17, 18, 19, 20, 21, 22, 23, 24, 1, 2, 3, 4 }) do line[#line + 1] = nodes['K' .. k].pos end
+    line[#line + 1] = nodes.NWarm.pos
+    local list = barriers.roundabouts(g, line)
+    assert.equal(1, #list)
+    local rows, why = barriers.planRoundabout(list[1], g, line, 3)
+    assert.truthy(why:find('gone round clockwise, 1 road(s) off it blocked', 1, true), why)
+    local keys = {}
+    for _, b in ipairs(rows) do keys[b.key:match('^([^:]+)')] = b.type end
+    assert.equal('ringArm', keys.armSWarm, why)
+  end)
+
+  it('blocks a dead end off the ring by where the route leaves it, though its line passes its mouth', function()
+    -- round the wrong way (south, past the east, out north), a coarse line
+    -- cutting straight from the south to the north-east node, by which a
+    -- road runs 8 m north-east to a dead end
+    local g = roundabout()
+    local ne = g.nodes.NE.pos
+    g.nodes.stub = { pos = p(ne.x + 5.7, ne.y + 5.7), radius = 3, links = { NE = true } }
+    local line = { p(0, -125), p(0, -25), p(ne.x, ne.y), p(0, 25), p(0, 125) }
+    local r = barriers.roundabouts(g, line)[1]
+    assert.equal('N', r.way[#r.way], 'leaves at the north')
+    local list, why = barriers.planRoundabout(r, g, line, 3)
+    local keys = {}
+    for _, b in ipairs(list) do keys[b.key:match('^([^:]+)')] = b.type end
+    assert.equal('ringArm', keys.armstub, why)
+    assert.is_nil(keys.armNarm, 'not the road it leaves by')
   end)
 
   it('follows a route going round the wrong way (the quickest)', function()
