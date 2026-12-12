@@ -107,6 +107,7 @@ angular.module('beamng.apps')
           } else if (!scope.settingsSynced) {
             scope.settingsForm = angular.copy(scope.s.settings.draft || {})
             scope.settingsWidth = { text: widthText(scope.settingsForm.checkpointWidth), bad: false }
+            scope.settingsPlanner = { text: plannerText(scope.settingsForm.devBarrierPlanner), bad: false }
             scope.settingsSynced = true
           }
         })
@@ -958,6 +959,18 @@ angular.module('beamng.apps')
         if (!ok) return
         scope.settingsForm.checkpointWidth = v
         scope.settingChanged('checkpointWidth')
+      }
+      // Plan Barriers as Release (dev): a planner version, blank for none (0)
+      scope.settingsPlanner = { text: '', bad: false }
+      function plannerText (v) { return typeof v === 'number' && v >= 1 ? String(v) : '' }
+      scope.settingPlannerChanged = function () {
+        var t = (scope.settingsPlanner.text || '').trim()
+        var v = t === '' ? 0 : Number(t)
+        var ok = /^\d*$/.test(t) && v >= 0 && v <= 999
+        scope.settingsPlanner.bad = !ok
+        if (!ok) return
+        scope.settingsForm.devBarrierPlanner = v
+        scope.settingChanged('devBarrierPlanner')
       }
       scope.saveSettings = function () { call('saveSettings') }
       scope.closeSettings = function () { call('closeSettings') }

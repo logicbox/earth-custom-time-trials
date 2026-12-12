@@ -140,6 +140,12 @@ without raising `barriers.PLANNER`; a release ignores them. Raise
 barriers. (Builds with the same version, such as `-dirty` ones or
 `0.0.0-dev`, share their plans: clear a route's `barriers` to replan.)
 
+To map routes for a release before it's out, set **Barrier Planner
+Version** (Settings, Dev) to the release's `PLANNER`: the build then plans
+and stores barriers as that release would (that version, no build), and
+stands a stored plan of it instead of replanning. Blank goes back to plans
+tied to the build.
+
 ### Test
 
 ```bash

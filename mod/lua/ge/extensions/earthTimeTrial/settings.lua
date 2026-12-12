@@ -21,6 +21,8 @@ M.DEFAULTS = {
   devRampWhenEditing = false,   -- the finish ramp (finishRamp.lua) on a sprint's finish while making a route
   devBarrierDebug = false,      -- the barriers' debugging: on screen, their arrows and labels drawn, and the
                                 -- roads saved (barriers_debug.json); beamng.log's lines either way (barriers.lua)
+  devBarrierPlanner = 0,        -- plan barriers as a release would with this planner version (stored with no
+                                -- build, a stored plan of it stood); 0: as this build (earthTimeTrial.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
@@ -35,7 +37,7 @@ M.DEFAULTS = {
 
 -- Settings for dev builds only: the settings panel shows them, and
 -- devGet reads them, only when isDevVersion says the build is one.
-M.DEV_KEYS = { devRampWhenEditing = true, devBarrierDebug = true }
+M.DEV_KEYS = { devRampWhenEditing = true, devBarrierDebug = true, devBarrierPlanner = true }
 
 -- Is this a dev build? Any version but a plain X.Y.Z (a release's): a build
 -- past a tag (1.1.1-6-gabc1234, -dirty), or 0.0.0-dev unzipped from the repo.
@@ -81,9 +83,12 @@ local function load()
   if ok and type(data) == 'table' then
     for _, defaults in ipairs({ M.DEFAULTS, M.UI_DEFAULTS }) do
       for k, d in pairs(defaults) do
-        -- only keep a saved value of the default's type (and in range)
+        -- only keep a saved value of the default's type (and in range, and
+        -- whole if it must be)
         local v, r = data[k], M.RANGES[k]
-        if type(v) == type(d) and (not r or (v >= r[1] and v <= r[2])) then cache[k] = v end
+        if type(v) == type(d) and (not r or (v >= r[1] and v <= r[2])) and not (M.WHOLE[k] and v % 1 ~= 0) then
+          cache[k] = v
+        end
       end
     end
   end
@@ -111,12 +116,16 @@ function M.devGet(key, dev)
 end
 
 -- Number settings' ranges: { min, max }.
-M.RANGES = { checkpointWidth = { checkpointDetector.MIN_WIDTH, checkpointDetector.MAX_WIDTH } }
+M.RANGES = { checkpointWidth = { checkpointDetector.MIN_WIDTH, checkpointDetector.MAX_WIDTH },
+             devBarrierPlanner = { 0, 999 } }
+-- Number settings that are whole numbers.
+M.WHOLE = { devBarrierPlanner = true }
 
 -- Is value a valid value for a known setting?
 function M.valid(key, value)
   local default = M.DEFAULTS[key]
   if default == nil or type(value) ~= type(default) then return false end
+  if M.WHOLE[key] and value % 1 ~= 0 then return false end
   local r = M.RANGES[key]
   return not r or (value == value and value >= r[1] and value <= r[2])
 end

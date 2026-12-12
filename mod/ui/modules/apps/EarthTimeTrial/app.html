@@ -96,6 +96,7 @@
     .ett label.setting.num-setting input.num { width: 48px; font-variant-numeric: tabular-nums; }
     .ett label.setting.num-setting input.num.bad { border-color: #e0483f; }
     .ett label.setting.num-setting .hint-inline { margin-left: 6px; color: #ff5a4f; font-size: 11px; }
+    .ett label.setting.num-setting .hint { margin-left: 0; }
     .ett .ett-foot .where { flex: 1; text-align: center; color: #fff; white-space: nowrap; }
     .ett .ett-foot .where.time { font-variant-numeric: tabular-nums; }
     /* a sprint mid-run has two buttons right (restart, Abort) to the fold's one
@@ -930,6 +931,11 @@
         <label class="setting"><input type="checkbox" ng-model="settingsForm.devBarrierDebug"
                       ng-change="settingChanged('devBarrierDebug')"> Debug Barriers
           <span class="hint">Labels, arrows, on-screen notes and barriers_debug.json</span></label>
+        <label class="setting num-setting"><span class="name">Barrier Planner Version</span>
+          <span class="field"><input type="text" class="num" ng-model="settingsPlanner.text" ng-change="settingPlannerChanged()"
+                 ng-class="{ bad: settingsPlanner.bad }" placeholder="off" aria-label="Barrier planner version">
+            <span class="hint-inline" ng-if="settingsPlanner.bad">blank, or 1 to 999</span></span>
+          <span class="hint">Plan and store as a release with this version would; blank: this build only</span></label>
       </div>
       </div>
     </div>

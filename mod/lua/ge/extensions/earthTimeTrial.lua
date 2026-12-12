@@ -34,6 +34,15 @@ local DEV = settings.isDevVersion(version.mod)
 -- the build a route's stored barriers must be planned by: a dev build's own
 -- version (each test build plans them again), none in a release
 local PLAN_BUILD = DEV and tostring(version.mod) or nil
+-- The planner version and build a route's stored barriers must be planned
+-- by, and new ones are stored as: this planner's and build's; or, in a dev
+-- build set to plan as a release (devBarrierPlanner), that version's and
+-- none, as that release would (to map routes for it before it's out).
+local function planAs()
+  local v = settings.devGet('devBarrierPlanner', DEV)
+  if type(v) == 'number' and v >= 1 then return v, nil end
+  return barriers.PLANNER, PLAN_BUILD
+end
 
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
@@ -2283,7 +2292,7 @@ local function storedBarriers(route, preview)
       b = type(route) == 'table' and type(route.barriers) == 'table' and type(route.barriers.sets) == 'table'
         and route.barriers or nil
     else
-      b = routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD)
+      b = routeStore.routeBarriers(route, planAs())
     end
     if not b then return nil end
     local epoch = geo.originEpoch()
@@ -2342,7 +2351,7 @@ local function keepBarriers(pos)
   local route = st.route
   if not barriers.recording() then
     -- (say why, when the route has no plan by this planner)
-    if settings.get('barriers') and not routeStore.routeBarriers(route, barriers.PLANNER, PLAN_BUILD) then
+    if settings.get('barriers') and not routeStore.routeBarriers(route, planAs()) then
       logm('I', 'Route ' .. route.id .. ': barriers not stored (no plan kept on this run)')
     end
     return
@@ -2372,13 +2381,14 @@ local function keepBarriers(pos)
     out[i] = { cp = q.cp, type = q.type, lat = lat, lon = lon, alt = alt,
                heading = geo.bearing(lat, lon, lat2, lon2), count = q.count }
   end
-  routeStore.setBarriers(route, out, barriers.PLANNER, PLAN_BUILD)
+  local planner, build = planAs()
+  routeStore.setBarriers(route, out, planner, build)
   if not routeStore.saveRoute(route) then
     logm('W', 'Route ' .. route.id .. ': could not save its barriers')
     return
   end
-  logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d%s)', route.id, #out, barriers.PLANNER,
-    PLAN_BUILD and (', build ' .. PLAN_BUILD) or ''))
+  logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d%s)', route.id, #out, planner,
+    build and (', build ' .. build) or (DEV and ', as a release' or '')))
 end
 
 -- Where the barriers are stood round while making a route: the car; or,
@@ -2559,11 +2569,12 @@ local function handleEvents()
       -- no stored plan of the barriers (or one by an older planner): keep
       -- one on this run (stored if it's clean)
       -- (none with barriers off in the settings)
-      local _, why = routeStore.routeBarriers(st.route, barriers.PLANNER, PLAN_BUILD)
+      local planner = planAs()
+      local _, why = routeStore.routeBarriers(st.route, planAs())
       if settings.get('barriers') and why then
         barriers.recordStart()
         logm('I', string.format('Route %s: keeping a plan of the barriers on this run (planner %d; stored: %s)',
-          st.route.id, barriers.PLANNER, why))
+          st.route.id, planner, why))
       else
         barriers.recordStop()
       end

@@ -103,4 +103,18 @@ describe('settings', function()
     assert.is_true(settings.set('checkpointWidth', r[2]))
     assert.equal(r[2], settings.get('checkpointWidth'))
   end)
+
+  it('keeps the barrier planner version to plan as a whole number in range, off by default', function()
+    local r = settings.RANGES.devBarrierPlanner
+    local _, b = memory({ devBarrierPlanner = 1.5 })
+    settings.setBackend(b)
+    assert.equal(0, settings.DEFAULTS.devBarrierPlanner)
+    assert.equal(0, settings.devGet('devBarrierPlanner', true))   -- not whole: the default
+    assert.is_nil(settings.devGet('devBarrierPlanner', false))    -- dev builds only
+    assert.is_false(settings.valid('devBarrierPlanner', 2.5))
+    assert.is_false(settings.valid('devBarrierPlanner', r[2] + 1))
+    assert.is_false(settings.valid('devBarrierPlanner', r[1] - 1))
+    assert.is_true(settings.set('devBarrierPlanner', 2))
+    assert.equal(2, settings.devGet('devBarrierPlanner', true))
+  end)
 end)
