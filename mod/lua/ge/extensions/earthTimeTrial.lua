@@ -2326,11 +2326,24 @@ end
 -- of its map was planned (else they're planned as they're driven, as
 -- before, and the next clean run tries again).
 local function keepBarriers(pos)
-  if not barriers.recording() then return end
   local route = st.route
-  if not routeStore.routeTrace(route) then barriers.recordStop(); return end
+  if not barriers.recording() then
+    -- (say why, when the route has no plan by this planner)
+    if settings.get('barriers') and not routeStore.routeBarriers(route, barriers.PLANNER) then
+      logm('I', 'Route ' .. route.id .. ': barriers not stored (no plan kept on this run)')
+    end
+    return
+  end
+  if not routeStore.routeTrace(route) then
+    barriers.recordStop()
+    logm('I', 'Route ' .. route.id .. ': barriers not stored (no route map)')
+    return
+  end
   local sets, complete, missing = barriers.recordFinish(runFrames(), st.session.circuit, pos, barrierLine(route))
-  if not sets then return end
+  if not sets then
+    logm('I', 'Route ' .. route.id .. ': barriers not stored (the route map couldn\'t be read)')
+    return
+  end
   if not complete then
     logm('I', string.format('Route %s: barriers not stored (%d turn(s) not planned)', route.id, missing))
     return
@@ -2478,8 +2491,14 @@ local function handleEvents()
       if st.trace then finishTrace() end   -- the map is one lap
       keepBarriers(carPos())                 -- (so is the plan of its barriers)
     elseif e.event == 'reset' then
-      st.trace = nil   -- not a clean run: no map from it
-      barriers.recordStop()
+      -- not a clean run: no map from it, nor a plan of the barriers on the
+      -- run recording the map (it's planned from the map so far). With a
+      -- map, the plan's kept: its turns are planned from the map.
+      if st.trace and barriers.recording() then
+        barriers.recordStop()
+        logm('I', 'Route ' .. st.route.id .. ': no plan of the barriers kept from this run (a reset while recording the map)')
+      end
+      st.trace = nil
       -- the penalty (already on the clock) takes the timer's place for as
       -- long as a checkpoint's delta would; the next checkpoint's replaces it
       if e.penalty and e.penalty > 0 then st.deltaFlash = { penalty = e.penalty, left = DELTA_SHOW } end
@@ -2526,8 +2545,11 @@ local function handleEvents()
       -- no stored plan of the barriers (or one by an older planner): keep
       -- one on this run (stored if it's clean)
       -- (none with barriers off in the settings)
-      if settings.get('barriers') and not routeStore.routeBarriers(st.route, barriers.PLANNER) then
+      local _, why = routeStore.routeBarriers(st.route, barriers.PLANNER)
+      if settings.get('barriers') and why then
         barriers.recordStart()
+        logm('I', string.format('Route %s: keeping a plan of the barriers on this run (planner %d; stored: %s)',
+          st.route.id, barriers.PLANNER, why))
       else
         barriers.recordStop()
       end
