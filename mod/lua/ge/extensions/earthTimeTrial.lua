@@ -396,6 +396,10 @@ local function buildState()
     s.run.unrecorded = st.vehicle == nil
     -- the route has no map yet: this run records it, if it's clean
     s.run.recordingMap = (st.session.state == 'staged' and not st.traceUi) or st.trace ~= nil or nil
+    -- mapped, but no plan of the barriers kept yet (or one by an older
+    -- planner): this run plans them (staged: it will, once it starts)
+    s.run.planningBarriers = not s.run.recordingMap and (barriers.recording()
+      or (st.session.state == 'staged' and select(2, routeStore.routeBarriers(st.route, planAs())) ~= nil)) or nil
     -- once finished: whether it set a record, and the record it was up against
     -- (sprint: isPB, fastestRun = the previous fastest run; circuit: isLapPB,
     -- fastestLap = this run's fastest lap, prevFastestLap = the lap record when

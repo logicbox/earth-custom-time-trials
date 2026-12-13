@@ -1248,7 +1248,9 @@
       <h4 title="{{ s.route.name }}">{{ s.route.name }}</h4>
       <!-- the route's first clean run records its map: said here while it does -->
       <span class="rec" ng-if="s.run.recordingMap">Recording route map</span>
-      <span class="muted" ng-if="!s.run.recordingMap">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
+      <!-- mapped, its barriers' plan made on this run -->
+      <span class="rec" ng-if="s.run.planningBarriers">Planning barriers</span>
+      <span class="muted" ng-if="!s.run.recordingMap && !s.run.planningBarriers">{{ s.route.type === 'circuit' ? 'Circuit: hot laps' : 'Sprint' }}</span>
     </div>
     <div class="ett-body" ng-class="{ 'ett-col': s.run.state === 'staged' || s.run.state === 'running' || s.run.state === 'finished' }">
 
