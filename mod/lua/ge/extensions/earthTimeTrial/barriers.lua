@@ -73,13 +73,15 @@ M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in
 M.BEND_MAX = 3         -- ...or this many on a gentle bend (BEND_GENTLE m round or more, its turn over its length)...
 M.BEND_GENTLE = 80     -- (m: the radius of a gentle bend, at least)
 M.BEND_CURVE_MAX = 20  -- ...each barrier turned this many degrees from the next at most, round with the road...
-M.BEND_TURN = 0.75     -- ...turned this share of the way from facing the way in to along the road's edge...
+M.BEND_TURN = 1        -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
 M.BEND_DROP = 1.5      -- ...unless the ground drops this many m below the road's edge there: then at the edge
 M.BEND_EDGE = 0.2      -- m from the road's edge to its face, at a drop
 M.BEND_REACH = 40      -- m straight ahead at most to the road's edge (further: the road carries on, no row)
-M.BEND_SLIDE = 6       -- m its row may slide away from the turn at most, to keep clear of the road out
+M.BEND_LATER = 6       -- m further along the line its row may stand at most (straight ahead from there), to keep clear of the road...
+M.BEND_LATER_TURN = 60 -- (degrees: while the line still runs this near the way in)
+M.BEND_SLIDE = 6       -- ...else m it may slide back away from the turn at most
 M.FAR_SIDE = 40        -- degrees from straight on, away from the turn: roads further round get none
 M.STRAIGHT_ON = 30     -- degrees: a road this near straight on is one; with none, a row goes at the head of the T
 M.CORNER_JOIN = 40     -- m: bends of the route's map this close together, the same way, are one turn
@@ -908,11 +910,10 @@ M.curvedRow = curvedRow
 -- point of the line driven, cp.path, nearest the turn), where that runs off
 -- the road (on a long rounded bend, part way round); BEND_BACK m back from the edge
 -- (at the edge, BEND_EDGE, where the ground drops BEND_DROP below it within
--- that), across the way in, the arrows the way it turns. BEND_MAX barriers,
--- fewer (then none) where they'd reach a road, the line or another part of
--- the route. Returns the list (maybe empty) and a note for the log.
+-- that), along the road's edge, the arrows the way it turns; further round
+-- (or back) where it'd reach the road. BEND_MAX barriers, fewer (then none)
+-- where they'd reach a road, the line or another part of the route. Returns the list (maybe empty) and a note for the log.
 bendRow = function(cp, pieces, fx, fy, turn, len)
-  local ax, ay = fy, -fx   -- along the row
   local function onRoad(q, gap)
     for _, e in ipairs(pieces) do
       if M.segDist(e.a, e.b, q) <= math.max(e.ra, e.rb) + (gap or 0) then return true end
@@ -950,62 +951,93 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   if cp.start and onRoad(cp.start) then start = { x = cp.start.x, y = cp.start.y } end
   if not start then return {}, 'no line round it' end
   if not onRoad(start) then return {}, 'the line is off the road there' end
-  local step, run = 0.25, 0
-  local edge = start
-  while run < M.BEND_REACH do
-    local q = { x = edge.x + fx * step, y = edge.y + fy * step }
-    if not onRoad(q) then break end
-    edge, run = q, run + step
-  end
-  if run >= M.BEND_REACH then return {}, string.format('the road carries on straight ahead (%d m)', M.BEND_REACH) end
-  edge.z = heightAt(edge)
-  -- turned BEND_TURN of the way from square to the way in (facing the
-  -- driver) to along the road's edge there: the road piece by the edge
-  -- running most across the way in (at a sharp corner, the road out, not
-  -- the road in)
   -- (the route's own road: pieces near the line driven, not a road off it)
   local function ofRoute(e)
     local m = { x = (e.a.x + e.b.x) / 2, y = (e.a.y + e.b.y) / 2 }
     return nearLine(m) <= math.max(e.ra, e.rb) + M.ON_ROAD
   end
-  local tx, ty, across = nil, nil, nil
-  for _, e in ipairs(pieces) do
-    if ofRoute(e) and M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
-      local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
-      if ux then
-        local c = math.abs(ux * fx + uy * fy)
-        if not across or c < across then tx, ty, across = ux, uy, c end
+  -- Where a row stands, from the point p of the line: on along the way in
+  -- to the road's edge; turned BEND_TURN of the way from square to the way
+  -- in (facing the driver) to along the road's edge there (the road piece
+  -- by the edge running most across the way in: at a sharp corner, the
+  -- road out, not the road in); BEND_BACK m back from the edge (BEND_EDGE
+  -- at a drop). Returns it, or nil and why not.
+  local function site(p)
+    local step, run = 0.25, 0
+    local edge = p
+    while run < M.BEND_REACH do
+      local q = { x = edge.x + fx * step, y = edge.y + fy * step }
+      if not onRoad(q) then break end
+      edge, run = q, run + step
+    end
+    if run >= M.BEND_REACH then return nil, string.format('the road carries on straight ahead (%d m)', M.BEND_REACH) end
+    edge = { x = edge.x, y = edge.y, z = heightAt(edge) }
+    local ax, ay = fy, -fx
+    local tx, ty, across = nil, nil, nil
+    for _, e in ipairs(pieces) do
+      if ofRoute(e) and M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
+        local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
+        if ux then
+          local c = math.abs(ux * fx + uy * fy)
+          if not across or c < across then tx, ty, across = ux, uy, c end
+        end
       end
     end
-  end
-  if tx and tx * ax + ty * ay < 0 then tx, ty = -tx, -ty end
-  if tx then
-    local s = M.BEND_TURN
-    local rx, ry = unit((1 - s) * ax + s * tx, (1 - s) * ay + s * ty)
-    if rx then ax, ay = rx, ry end
-  end
-  local dx, dy = -ay, ax   -- (the way it faces, away from the road: as fx, fy once turned)
-  -- a drop by the road: the ground (as the game has it) well below the
-  -- road's edge, or none within its reach, between the edge and the row's back
-  local back = M.BEND_BACK
-  local hEdge = probeGround and probeGround(edge.x, edge.y, edge.z)
-  local drop = false
-  if hEdge then
-    for d = 0.5, M.BEND_BACK + M.BEND_DEPTH, 0.5 do
-      local h = probeGround(edge.x + dx * d, edge.y + dy * d, hEdge)
-      if not h or h < hEdge - M.BEND_DROP then drop = true; break end
+    if tx and tx * ax + ty * ay < 0 then tx, ty = -tx, -ty end
+    if tx then
+      local s = M.BEND_TURN
+      local rx, ry = unit((1 - s) * ax + s * tx, (1 - s) * ay + s * ty)
+      if rx then ax, ay = rx, ry end
     end
+    local dx, dy = -ay, ax   -- (the way it faces, away from the road: as fx, fy once turned)
+    -- a drop by the road: the ground (as the game has it) well below the
+    -- road's edge, or none within its reach, between the edge and the row's back
+    local back = M.BEND_BACK
+    local hEdge = probeGround and probeGround(edge.x, edge.y, edge.z)
+    local drop = false
+    if hEdge then
+      for d = 0.5, M.BEND_BACK + M.BEND_DEPTH, 0.5 do
+        local h = probeGround(edge.x + dx * d, edge.y + dy * d, hEdge)
+        if not h or h < hEdge - M.BEND_DROP then drop = true; break end
+      end
+    end
+    if drop then back = M.BEND_EDGE end
+    local dist = back + M.BEND_DEPTH / 2
+    return { x = edge.x + dx * dist, y = edge.y + dy * dist, z = edge.z, ax = ax, ay = ay, dx = dx, dy = dy, drop = drop }
   end
-  if drop then back = M.BEND_EDGE end
-  local dist = back + M.BEND_DEPTH / 2
-  local cx, cy = edge.x + dx * dist, edge.y + dy * dist
-  local cz = edge.z
-  -- BEND_COUNT barriers (BEND_MAX on a gentle bend: BEND_GENTLE m round or
-  -- more, its turn over its length), slid away from the turn (up to
-  -- BEND_SLIDE m) where they'd reach the road out or the line (a shallow
-  -- bend's road out runs close by straight ahead); fewer where they still
-  -- would. Bent round with the road: its way at the row's two ends (the
-  -- route's road's pieces nearest them), the turn between shared out
+  -- (the point of the line s m on from start, while it still runs within
+  -- BEND_LATER_TURN degrees of the way in)
+  local function later(s)
+    local bi, bt, bd = nil, nil, nil
+    for i = 1, #cp.path - 1 do
+      local a, b = cp.path[i], cp.path[i + 1]
+      local ex, ey = b.x - a.x, b.y - a.y
+      local l2 = ex * ex + ey * ey
+      local t = l2 > 1e-9 and math.max(0, math.min(1, ((start.x - a.x) * ex + (start.y - a.y) * ey) / l2)) or 0
+      local d = dist2d({ x = a.x + t * ex, y = a.y + t * ey }, start)
+      if not bd or d < bd then bi, bt, bd = i, t, d end
+    end
+    if not bi then return nil end
+    local left = s
+    for i = bi, #cp.path - 1 do
+      local a, b = cp.path[i], cp.path[i + 1]
+      local ux, uy = unit(b.x - a.x, b.y - a.y)
+      local l = dist2d(a, b) * (i == bi and (1 - bt) or 1)
+      if ux then
+        if ux * fx + uy * fy < math.cos(math.rad(M.BEND_LATER_TURN)) then return nil end
+        if left <= l then
+          local f = (i == bi and bt or 0) + left / dist2d(a, b)
+          return { x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f }
+        end
+      end
+      left = left - l
+    end
+    return nil
+  end
+  local first, why = site(start)
+  if not first then return {}, why end
+  -- Bent round with the road: its way at the row's two ends (the route's
+  -- road's pieces nearest them), the turn between shared out
   local gentle = (cp.bendLength or 0) / math.rad(math.abs(turn)) >= M.BEND_GENTLE
   -- (the way of the route's road beside q: a piece q is alongside, not
   -- past its end, near enough to be the road it stands by)
@@ -1049,31 +1081,51 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
     end
     return true
   end
-  local away = turn > 0 and -1 or 1   -- (along the row: (ax, ay) is to the right of the way in)
-  local counts = { M.BEND_MAX }
+  local away = turn > 0 and -1 or 1   -- (along the row: its (ax, ay) is to the right of the way in)
+  -- the row of n at site si, its middle sh m along it; nil if it isn't clear
+  local function try(si, n, sh)
+    local list = {}
+    local mx, my = si.x + si.ax * sh, si.y + si.ay * sh
+    makeRow(list, 'bend', mx, my, si.z, si.dx, si.dy, n * len, turn > 0, len, 'bendOutside')
+    -- (bent round: laid again from its middle and arrows)
+    local arx, ary = list[1].arx, list[1].ary   -- (its middle's)
+    local curve = curveOf(list)
+    if curve ~= 0 then
+      list = curvedRow(mx, my, si.z, arx, ary, n, len, curve)
+      for k, b in ipairs(list) do b.key, b.first, b.type = 'bend:' .. k, k == 1, 'bendOutside' end
+    end
+    -- (the set it's kept as: its middle, its middle's arrows, its curve)
+    local row = { x = mx, y = my, z = si.z, arx = arx, ary = ary, curve = curve }
+    for _, b in ipairs(list) do b.row = row end
+    return clear(list) and list or nil
+  end
+  -- BEND_COUNT barriers (BEND_MAX on a gentle bend: BEND_GENTLE m round or
+  -- more, its turn over its length). Where they'd reach the road or the
+  -- line: further round the bend (straight ahead from up to BEND_LATER m
+  -- further along the line), else slid back away from the turn (up to
+  -- BEND_SLIDE m: a shallow bend's road out runs close by straight ahead);
+  -- fewer where they still would.
+  local counts = {}
+  if gentle then counts[1] = M.BEND_MAX end
   for n = M.BEND_COUNT, 1, -1 do counts[#counts + 1] = n end
-  for i, n in ipairs(counts) do
+  for _, n in ipairs(counts) do
     -- (fewer than BEND_MAX: its end on the turn's side where BEND_MAX's
     -- is, the barriers left off the other end)
     local anchor = -away * (M.BEND_MAX - n) * len / 2
-    for sl = 0, M.BEND_SLIDE, 0.5 do
-      local sh = anchor + away * sl
-      local list = {}
-      makeRow(list, 'bend', cx + ax * sh, cy + ay * sh, cz, dx, dy, n * len, turn > 0, len, 'bendOutside')
-      -- (bent round: laid again from its middle and arrows)
-      local mx, my = cx + ax * sh, cy + ay * sh
-      local arx, ary = list[1].arx, list[1].ary   -- (its middle's)
-      local curve = curveOf(list)
-      if curve ~= 0 then
-        list = curvedRow(mx, my, cz, arx, ary, n, len, curve)
-        for k, b in ipairs(list) do b.key, b.first, b.type = 'bend:' .. k, k == 1, 'bendOutside' end
-      end
-      -- (the set it's kept as: its middle, its middle's arrows, its curve)
-      local row = { x = mx, y = my, z = cz, arx = arx, ary = ary, curve = curve }
-      for _, b in ipairs(list) do b.row = row end
-      if clear(list) and (i > 1 or gentle) then
-        return list, string.format('a row on its outside, %d barrier(s)%s', n, drop and ' (at the edge: a drop)' or '')
-      end
+    local used, list = first, try(first, n, anchor)
+    for s = 1, M.BEND_LATER do
+      if list then break end
+      local p = later(s)
+      if not p then break end
+      local si = site(p)
+      if si then used, list = si, try(si, n, anchor) end
+    end
+    for sl = 0.5, M.BEND_SLIDE, 0.5 do
+      if list then break end
+      used, list = first, try(first, n, anchor + away * sl)
+    end
+    if list then
+      return list, string.format('a row on its outside, %d barrier(s)%s', n, used.drop and ' (at the edge: a drop)' or '')
     end
   end
   return {}, 'no room on its outside'
@@ -2523,6 +2575,8 @@ end
 M.version = nil   -- the mod's version, for the log (set by the extension)
 
 local dump = {}   -- label -> what was saved for it (DUMP_FILE)
+local dumpRoute = nil  -- the route it's for (M.resetDump)
+local dumpMerged = false -- what DUMP_FILE had for it (the game restarted) taken in
 local cpDumped = {} -- checkpoint index -> its roads saved (DUMP_NEAR)
 local rings = {}    -- roundabout key -> { along (m along the route's line), radius, ring (M.roundabouts) }
 
@@ -2595,7 +2649,20 @@ end
 local function writeDump()
   local w = rawget(_G, 'jsonWriteFile')
   if not w then return end
-  local ok, err = pcall(w, M.DUMP_FILE, { version = M.version, checkpoints = dump }, true)
+  -- (the first time for this route: what the file already has for it,
+  -- from this build, kept, where not saved again since)
+  if not dumpMerged then
+    dumpMerged = true
+    local r = rawget(_G, 'jsonReadFile')
+    local okR, old = pcall(function() return r and r(M.DUMP_FILE) end)
+    if okR and type(old) == 'table' and dumpRoute and old.route == dumpRoute and old.version == M.version
+       and type(old.checkpoints) == 'table' then
+      for label, e in pairs(old.checkpoints) do
+        if type(e) == 'table' and not dump[label] then dump[label] = e end
+      end
+    end
+  end
+  local ok, err = pcall(w, M.DUMP_FILE, { version = M.version, route = dumpRoute, checkpoints = dump }, true)
   if not ok then warn('saving ' .. M.DUMP_FILE, err) end
 end
 
@@ -2913,9 +2980,14 @@ end
 local rec = nil   -- { entries = { { cp, rel (from that checkpoint), sets (rel), kind, radius } }, left }
 
 -- Start keeping a plan (a run begins); stop (nil: none kept).
--- Another route opened (for a run, or to make or edit): the debugging
--- file starts again, so the last one's roads aren't in it.
-function M.resetDump() dump, cpDumped = {}, {} end
+-- A route opened (for a run, or to make or edit): the debugging file starts
+-- again, so another route's roads aren't in it; not for the same route
+-- again (route: a key for it, its checkpoints as they are; nil: start
+-- again whatever).
+function M.resetDump(route)
+  if route == nil or route ~= dumpRoute then dump, cpDumped, dumpMerged = {}, {}, false end
+  dumpRoute = route
+end
 
 function M.recordStart() rec = { entries = {}, left = 0 } end
 function M.recordStop() rec = nil end
@@ -3084,6 +3156,7 @@ function M.clear(rebuild)
   status, active, noneSaid = {}, false, false
   labels, source, storedSaid = {}, nil, nil
   cpDumped, dump, rings, stale = {}, {}, {}, {}
+  dumpMerged = false
   rec = nil
   dirty = false
   planEpoch, planLeft = nil, 0

@@ -545,7 +545,7 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     assert.near(-barriers.BEND_MAX * L / 2, west - L / 2, 0.3, 'its west end')
   end)
 
-  it('stands BEND_MAX on a gently rounded bend, turned part way to the road', function()
+  it('stands BEND_MAX on a gently rounded bend, turned BEND_TURN of the way to the road', function()
     -- north, then round to the east on a 100 m radius
     local R, pts, names, edges = 100, { { 0, -100 } }, {}, {}
     for a = 0, 90, 10 do local r = math.rad(a); pts[#pts + 1] = { R - R * math.cos(r), R * math.sin(r) } end
@@ -558,8 +558,16 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     for _, b in ipairs(list) do
       -- on the outside (left, west of the road), near the bend's start
       assert.truthy(b.x < 0 and b.y > 0 and b.y < R / 2, string.format('(%.1f, %.1f)', b.x, b.y))
-      -- arrows east, turned up towards the road's way there (north-east)
-      assert.truthy(b.arx > 0.5 and b.ary > 0.1, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+      -- arrows from east (square to the way in) BEND_TURN of the way to
+      -- the road's way beside it (round the bend's centre, (R, 0))
+      local rx, ry = b.x - R, b.y
+      local rl = math.sqrt(rx * rx + ry * ry)
+      local T = barriers.BEND_TURN
+      local ex, ey = (1 - T) + T * ry / rl, T * -rx / rl
+      local el = math.sqrt(ex * ex + ey * ey)
+      local cos = (b.arx * ex + b.ary * ey) / el
+      assert.truthy(cos > math.cos(math.rad(barriers.BEND_CURVE_MAX)) and b.arx > 0,
+        string.format('arrows (%.2f, %.2f), the way (%.2f, %.2f)', b.arx, b.ary, ex / el, ey / el))
     end
     -- the same bend tight (15 m radius): BEND_COUNT
     R, pts, names, edges, pos, line = 15, { { 0, -100 } }, {}, {}, {}, {}
@@ -1625,6 +1633,42 @@ describe('barriers.update', function()
     assert(ok, err)
     assert.is_not_nil(saved.checkpoints['checkpoint ' .. barriers.label(2, 2, false)], 'this route\'s')
     assert.is_nil(saved.checkpoints[old], 'not the last one\'s')
+  end)
+
+  it('keeps the debugging file through the same route opened again, and a game restarted on the same build', function()
+    local saved, file
+    local realWrite, realRead = rawget(_G, 'jsonWriteFile'), rawget(_G, 'jsonReadFile')
+    _G.jsonWriteFile = function(_, data) saved = data; file = data end
+    _G.jsonReadFile = function() return file end
+    barriers.SHOW_DEBUG = true
+    local old = 'checkpoint ' .. barriers.label(2, 3, false)
+    local ok, err = pcall(function()
+      barriers.resetDump('route A')
+      barriers.update(route, false, p(0, -90), 0.1, 1)
+      assert.is_not_nil(saved.checkpoints[old])
+      assert.equal('route A', saved.route)
+      -- opened again: kept
+      barriers.update(nil, false, nil, 0.1)
+      barriers.resetDump('route A')
+      barriers.update(route, false, p(300, -10), barriers.PLAN_EVERY, 1, false, nil,
+        function() return { { cp = 3, type = 'onward', x = 300, y = 8, z = 0, arx = 1, ary = 0, count = 2 } } end)
+      assert.is_not_nil(saved.checkpoints[old], 'kept opened again')
+      -- the game restarted (all gone but the file), the same route: the file's kept
+      barriers.clear(false)
+      barriers.resetDump('route A')
+      barriers.update(route, false, p(300, -10), barriers.PLAN_EVERY, 1, false, nil,
+        function() return { { cp = 3, type = 'onward', x = 300, y = 8, z = 0, arx = 1, ary = 0, count = 2 } } end)
+      assert.is_not_nil(saved.checkpoints[old], 'kept from the file')
+      -- the route changed: not
+      barriers.clear(false)
+      barriers.resetDump('route A changed')
+      barriers.update(route, false, p(300, -10), barriers.PLAN_EVERY, 1, false, nil,
+        function() return { { cp = 3, type = 'onward', x = 300, y = 8, z = 0, arx = 1, ary = 0, count = 2 } } end)
+      assert.is_nil(saved.checkpoints[old], 'not another route\'s')
+    end)
+    _G.jsonWriteFile, _G.jsonReadFile, barriers.SHOW_DEBUG = realWrite, realRead, false
+    barriers.resetDump()
+    assert(ok, err)
   end)
 
   it('tilts them to follow the ground sloping along them', function()

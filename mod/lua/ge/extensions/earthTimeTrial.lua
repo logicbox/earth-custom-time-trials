@@ -1384,6 +1384,16 @@ local function barriersDown()
   st.barriersUp, st.barriersLeft = nil, nil
 end
 
+-- A route as it is now, for the barriers' debugging file (kept through
+-- opening it again, not once it's changed): its id and checkpoints.
+local function dumpKey(route)
+  local parts = { tostring(route.id) }
+  for _, c in ipairs(route.checkpoints or {}) do
+    parts[#parts + 1] = string.format('%.6f,%.6f', tonumber(c.lat) or 0, tonumber(c.lon) or 0)
+  end
+  return table.concat(parts, ';')
+end
+
 local function startSession(route)
   refreshVehicle()
   local fastestRun = st.vehicle and routeStore.fastestRunFor(route.id, st.vehicle)
@@ -1397,7 +1407,7 @@ local function startSession(route)
   -- BARRIERS_AFTER s after a sprint's finish, at once when a run's
   -- stopped, cancelled or restarted (st.barriersLeft: s till they go)
   st.barriersUp, st.barriersLeft = nil, nil
-  barriers.resetDump()   -- (the debugging file: this route's roads only)
+  barriers.resetDump(dumpKey(route))   -- (the debugging file: this route's roads only)
   st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
