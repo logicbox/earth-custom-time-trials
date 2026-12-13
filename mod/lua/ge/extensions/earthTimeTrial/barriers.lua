@@ -74,7 +74,7 @@ M.SHAPES = { sideExit = '/art/shapes/race/s_concrete_race_barrier.dae' }
 M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, to be measured in the game)
 -- Exits (sideExit): at each junction the route's line runs through, every
 -- other road off it...
-M.EXIT_DRIVE = 0.7     -- ...made, a minor road or more: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)...
+M.EXIT_DRIVE = 0.3     -- ...made, anything but a track: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)
 M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
 M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
@@ -2022,6 +2022,30 @@ function M.planExits(j, graph, line, length)
   local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS, path)
   local arrive, leave, fx, fy = pathArms(path, c, M.ARM_RADIUS, found)
   if not arrive then return {}, 'the line doesn\'t run through it' end
+  -- (a road joining the one the route arrives or leaves on at a shallow
+  -- angle, a slip road, is in the same arm: where it crosses the circle
+  -- the line doesn't, by its own half width and ON_ROAD, a road of its own)
+  local function split(r)
+    local own, other = {}, {}
+    for _, q in ipairs(r.pts) do
+      local near = false
+      for i = 1, #path - 1 do
+        if M.segDist(path[i], path[i + 1], q) <= q.own + M.ON_ROAD then near = true; break end
+      end
+      if near then own[#own + 1] = q else other[#other + 1] = q end
+    end
+    if #own == 0 or #other == 0 then return r end
+    for _, q in ipairs(other) do
+      local ux, uy = unit(q.x - c.x, q.y - c.y)
+      found[#found + 1] = { x = ux, y = uy, pts = { q }, radius = q.radius }
+    end
+    local rad = 0
+    for _, q in ipairs(own) do rad = math.max(rad, q.radius) end
+    local kept = { x = r.x, y = r.y, pts = own, radius = rad }
+    for i, f in ipairs(found) do if f == r then found[i] = kept end end
+    return kept
+  end
+  arrive, leave = split(arrive), split(leave)
   -- (one way or not: a time trial needn't keep to the rules of the road)
   local function keep(r)
     local drive

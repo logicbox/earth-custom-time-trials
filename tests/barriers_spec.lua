@@ -1333,6 +1333,20 @@ describe('barriers exits (sideExit)', function()
     assert.equal(barriers.EXIT_MAX, #list, why)
   end)
 
+  it('blocks a slip road joining the route\'s road at a shallow angle, not the route\'s road', function()
+    -- a slip road off north-east, ARM_JOIN within the road north (one arm
+    -- by angle), but clear of the line where it crosses ARM_RADIUS
+    local r, ang = 2, math.rad(barriers.ARM_JOIN * 0.8)
+    assert.truthy(barriers.ARM_RADIUS * math.sin(ang) > r + barriers.ON_ROAD, 'clear of the line')
+    local g = graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, E = { 100 * math.sin(ang), 100 * math.cos(ang) } },
+      { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'E' } }, r)
+    local list, why = plan(g)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do
+      assert.truthy(b.x > r, string.format('on the slip road, not the route\'s (%.1f, %.1f)', b.x, b.y))
+    end
+  end)
+
   it('blocks a junction in the middle of a long straight piece of the line', function()
     local g = tee()
     local long = { p(0, -4 * barriers.SCAN), p(0, 4 * barriers.SCAN) }
