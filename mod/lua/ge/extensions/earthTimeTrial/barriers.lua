@@ -76,6 +76,7 @@ M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, to be measured in t
 -- other road off it...
 M.EXIT_DRIVE = 0.3     -- ...made, anything but a track: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)
 M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
+M.EXIT_BEHIND = 35     -- ...but not a road this near (degrees) the one arrived on, merging in from behind (an on-ramp)
 M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_MATCH = 5      -- m: a junction's exits kept this near the same junction's, as the car passes, are its (planned again)
@@ -2046,8 +2047,12 @@ function M.planExits(j, graph, line, length)
     return kept
   end
   arrive, leave = split(arrive), split(leave)
-  -- (one way or not: a time trial needn't keep to the rules of the road)
+  -- (one way or not: a time trial needn't keep to the rules of the road;
+  -- but a road merging in from behind, within EXIT_BEHIND of the road
+  -- arrived on, an on-ramp, would take turning nearly all the way back:
+  -- left open)
   local function keep(r)
+    if r.x * arrive.x + r.y * arrive.y >= math.cos(math.rad(M.EXIT_BEHIND)) then return false end
     local drive
     for _, q in ipairs(r.pts) do
       if q.piece.drive then drive = math.max(drive or 0, q.piece.drive) end

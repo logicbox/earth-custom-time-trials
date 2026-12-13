@@ -1347,6 +1347,19 @@ describe('barriers exits (sideExit)', function()
     end
   end)
 
+  it('leaves open a road merging in from behind, within EXIT_BEHIND of the road arrived on', function()
+    local r = 2
+    local function slip(deg, from)
+      local a = math.rad(deg)
+      return graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, E = { 100 * math.sin(a), from * 100 * math.cos(a) } },
+        { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'E' } }, r)
+    end
+    local inside, outside = barriers.EXIT_BEHIND - 5, barriers.EXIT_BEHIND + 10
+    assert.equal(0, #plan(slip(inside, -1)), 'merging in from behind (south, the way the route came)')
+    assert.truthy(#plan(slip(outside, -1)) > 0, 'further round from the road arrived on')
+    assert.truthy(#plan(slip(inside, 1)) > 0, 'splitting off ahead')
+  end)
+
   it('blocks a junction in the middle of a long straight piece of the line', function()
     local g = tee()
     local long = { p(0, -4 * barriers.SCAN), p(0, 4 * barriers.SCAN) }
