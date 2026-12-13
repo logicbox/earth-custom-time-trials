@@ -69,12 +69,13 @@ M.OPTIONAL = { bendOutside = true }
 M.OPTIONAL_SHOWN = { bendOutside = true }
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
-M.BEND_GRADUAL = 0.8   -- ...unless gentle for its turn: m round (its length over its turn) over this times its degrees...
+M.BEND_GRADUAL = 0.85  -- ...unless gentle for its turn: m round (its length over its turn) over this times its degrees...
 M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in...
 M.BEND_MAX = 3         -- ...or this many on a gentle bend (BEND_GENTLE m round or more, its turn over its length)...
 M.BEND_GENTLE = 20     -- (m: the radius of a gentle bend, at least)
 M.BEND_CURVE_MAX = 20  -- ...each barrier turned this many degrees from the next at most, round with the road...
 M.BEND_ALONG = 0.4     -- ...from this share of the way round its bend (a long bend: further round)...
+M.BEND_ALONG_LINE = 35 -- (degrees: a road piece running this near the line driven is the route's road, for that)
 M.BEND_TURN = 1        -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
@@ -953,10 +954,20 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   if cp.start and onRoad(cp.start) then start = { x = cp.start.x, y = cp.start.y } end
   if not start then return {}, 'no line round it' end
   if not onRoad(start) then return {}, 'the line is off the road there' end
-  -- (the route's own road: pieces near the line driven, not a road off it)
+  -- (the route's own road: pieces near the line driven and running along
+  -- it (within BEND_ALONG_LINE degrees), not a road off it, even one that
+  -- leaves from the line)
   local function ofRoute(e)
     local m = { x = (e.a.x + e.b.x) / 2, y = (e.a.y + e.b.y) / 2 }
-    return nearLine(m) <= math.max(e.ra, e.rb) + M.ON_ROAD
+    if nearLine(m) > math.max(e.ra, e.rb) + M.ON_ROAD then return false end
+    local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
+    if not ux then return false end
+    local best, lx, ly = nil, nil, nil
+    for i = 1, #cp.path - 1 do
+      local d = M.segDist(cp.path[i], cp.path[i + 1], m)
+      if not best or d < best then best, lx, ly = d, unit(cp.path[i + 1].x - cp.path[i].x, cp.path[i + 1].y - cp.path[i].y) end
+    end
+    return lx ~= nil and math.abs(ux * lx + uy * ly) >= math.cos(math.rad(M.BEND_ALONG_LINE))
   end
   -- Where a row stands, from the point p of the line: on along the way in
   -- to the road's edge; turned BEND_TURN of the way from square to the way

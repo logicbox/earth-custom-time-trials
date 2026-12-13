@@ -696,7 +696,8 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
       nodes[id] = { pos = { x = n[1], y = n[2], z = z or 0 }, radius = n[3], links = links }
     end
     local function pts(list) local out = {}; for i, q in ipairs(list) do out[i] = p(q[1], q[2]) end; return out end
-    local cpt = { pos = p(0, 0), width = 8, turn = case.turn, path = pts(case.path), span = pts(case.span) }
+    local cpt = { pos = p(0, 0), width = 8, turn = case.turn, path = pts(case.path), span = pts(case.span),
+                  start = case.start and p(case.start[1], case.start[2]), bendLength = case.bendLength }
     return barriers.planCheckpoint(cpt, p(case.prev[1], case.prev[2]), p(case.next[1], case.next[2]), { nodes = nodes }, 3.07)
   end
 
@@ -720,6 +721,17 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
     assert.equal(2, #list, why)
     for _, b in ipairs(list) do assert.truthy(b.arx > 0.9, 'arrows east: to the left looking south down it') end
     for _, b in ipairs(list) do assert.equal('onward', b.type) end
+  end)
+
+  it('stands a bend\'s row along its road, not along a wide side road joining at its apex', function()
+    local list, why = plan(roads.wideSideRoadOnBend)
+    local bend = {}
+    for _, b in ipairs(list) do if b.type == 'bendOutside' then bend[#bend + 1] = b end end
+    assert.truthy(#bend > 0, why)
+    -- the road there runs about north (north by west); the side road east-west
+    for _, b in ipairs(bend) do
+      assert.truthy(b.ary > 0.9, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+    end
   end)
 
   it('stands no row at the head of a T on a bend where a side road joins at a shallow angle', function()

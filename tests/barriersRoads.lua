@@ -2,8 +2,8 @@
 -- Mulholland Drive, Le Bushey and Get to Uncle Will's (BeamNG.Earth, from the
 -- barriers' debug dumps), for the barrier tests. Metres, relative to each turn; nodes within 100 m of it as
 -- { x, y, radius, links }, the links listed at both ends (as the dump saves
--- them). turn, path, span, prev and next are the turn as
--- barriers.cornerCandidates gives it. oneWay: the one-way links, as
+-- them). turn, path, span, prev and next (and start and bendLength, where
+-- given) are the turn as barriers.cornerCandidates gives it. oneWay: the one-way links, as
 -- { from, to }.
 
 return {
@@ -223,6 +223,43 @@ return {
       [55] = { -8, 79.2, 3.3, links = { 2, 38 } },
       [66] = { -10.3, 2.7, 3.3, links = { 8, 20 } },
       [68] = { -67.2, 46.1, 3, links = { 44, 49 } },
+    },
+  },
+  -- Mulholland Drive (mapped at 2 m): a left bend of the road north, a wide
+  -- side road joining it from the inside at the apex
+  wideSideRoadOnBend = {
+    turn = -51.7, bendLength = 30.0,
+    path = { { -45.8, -55.5 }, { -13.6, -16.4 }, { -3.8, 0.9 }, { -2.3, 10.9 }, { -10.9, 50.7 }, { -6.8, 59.8 } },
+    span = { { -26.3, -31.8 }, { -13.6, -16.4 }, { -3.8, 0.9 }, { -2.3, 10.9 }, { -6.6, 30.4 } },
+    start = { -13.6, -16.4 },
+    prev = { -19.1, -23.1 }, next = { -6.3, 29.3 },
+    nodes = {
+      [4] = { -4.5, -1.4, 6.6, links = { 6, 22 } },
+      [5] = { -2.3, 10.4, 6.6, links = { 6, 34, 40 } },
+      [6] = { -2.5, 6.5, 6.6, links = { 4, 5 } },
+      [9] = { -11.2, -12.2, 6.6, links = { 11, 22 } },
+      [10] = { -43.0, -47.5, 6.6, links = { 11 } },
+      [11] = { -37.0, -40.0, 6.6, links = { 9, 10 } },
+      [12] = { -63.9, 5.0, 1.8, links = { 14, 32 } },
+      [13] = { -58.5, 10.0, 1.8, links = { 14, 28 } },
+      [14] = { -62.2, 6.8, 1.8, links = { 12, 13 } },
+      [19] = { -11.1, 43.7, 6.6, links = { 21, 24, 42 } },
+      [20] = { -14.6, 43.9, 1.8, links = { 21, 48 } },
+      [21] = { -13.1, 44.3, 1.8, links = { 19, 20 } },
+      [22] = { -6.9, -6.3, 6.6, links = { 4, 9 } },
+      [23] = { -4.7, 54.6, 6.6, links = { 24 } },
+      [24] = { -10.9, 44.5, 6.6, links = { 19, 23 } },
+      [28] = { -39.8, 23.2, 6, links = { 13, 30, 35 } },
+      [29] = { -16.9, 20.1, 6, links = { 30, 34 } },
+      [30] = { -26.7, 22.4, 6, links = { 28, 29 } },
+      [32] = { -67.1, 1.3, 1.8, links = { 12, 33 } },
+      [33] = { -69.9, -2.7, 1.8, links = { 32 } },
+      [34] = { -8.5, 16.1, 6, links = { 5, 29 } },
+      [35] = { -39.8, 23.2, 1.8, links = { 28, 48 } },
+      [40] = { -2.6, 13.7, 6.6, links = { 5, 41 } },
+      [41] = { -4.8, 23.5, 6.6, links = { 40, 42 } },
+      [42] = { -11.0, 42.7, 6.6, links = { 19, 41 } },
+      [48] = { -27.2, 33.5, 1.8, links = { 20, 35 } },
     },
   },
   -- Mulholland Drive: a right bend of the main road, a side road joining it
