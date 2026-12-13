@@ -82,7 +82,6 @@ M.EXIT_OUT_FROM = 10   -- ...or one that runs that near it further out, from thi
 M.EXIT_OUT_TO = 30     -- ...to this many
 M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
-M.EXIT_MATCH = 5      -- m: a junction's exits kept this near the same junction's, as the car passes, are its (planned again)
 M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven (stored plans stand as far as any)
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
@@ -184,6 +183,7 @@ M.TILT_MAX = 15        -- degrees: a slope along a barrier steeper than this isn
 M.TILT_BEND = 0.15     -- m: the ground under its middle this far off the line between its ends: not a slope
 M.SAVE_NEAR = 200      -- m: a turn is planned for keeping (a run's plan to store) only with the car this near
 M.SETTLED = 100        -- m of the map driven past a turn, while it's still being driven, before it's planned so
+M.SET_SAME = 1         -- m: two kept rows of a type, facing the same way, this near are the same row (kept once)
 M.REC_MATCH = 20       -- m: a kept turn this near one of the finished map's is the same turn
 M.DEBUG = true         -- log every checkpoint's outcome as it changes (beamng.log)
 M.SHOW_DEBUG = false   -- and show it on screen (M.say), draw each barrier's arrow direction and its
@@ -1997,6 +1997,21 @@ local function lineAround(line, d, reach)
   return out
 end
 
+-- Does another part of the line pass within CROSS_NEAR of c (along m
+-- along it): more than 3 CROSS_NEAR along from there.
+function M.crossedAt(line, c, along)
+  local run = 0
+  for i = 1, #line - 1 do
+    local l = dist2d(line[i], line[i + 1])
+    if (run + l < along - 3 * M.CROSS_NEAR or run > along + 3 * M.CROSS_NEAR)
+        and M.segDist(line[i], line[i + 1], c) <= M.CROSS_NEAR then
+      return true
+    end
+    run = run + l
+  end
+  return false
+end
+
 -- A junction's exit rows (j from exitJunctions): across every road off it
 -- but the two the route's line takes, made (EXIT_DRIVE or more drivable;
 -- one way in or not), EXIT_FEWER fewer barriers than straight on (EXIT_MAX
@@ -2010,15 +2025,7 @@ function M.planExits(j, graph, line, length)
   local c = j.c
   -- (another part of the route through it, or near: a crossing, as for a
   -- turn's rows, none; the line more than 3 CROSS_NEAR along from here)
-  local run = 0
-  for i = 1, #line - 1 do
-    local l = dist2d(line[i], line[i + 1])
-    if (run + l < j.along - 3 * M.CROSS_NEAR or run > j.along + 3 * M.CROSS_NEAR)
-        and M.segDist(line[i], line[i + 1], c) <= M.CROSS_NEAR then
-      return {}, 'another part of the route passes it'
-    end
-    run = run + l
-  end
+  if M.crossedAt(line, c, j.along) then return {}, 'another part of the route passes it' end
   local pieces = piecesNear(graph.index, c, M.SCAN)
   if #pieces == 0 then return nil, 'no road near it in the graph' end
   local path = lineAround(line, j.along, M.SCAN)
@@ -3357,7 +3364,10 @@ local function recordPass(cps, circuit, carPos, pts, final)
     for _, e in ipairs(rec.entries) do
       local q = at(e)
       if q and (e.kind == 'exit') == (exit == true) then
-        local reach = exit and M.EXIT_MATCH or (M.REC_MATCH + (e.radius or 0))
+        -- (a junction's exits: those within ARM_RADIUS, as exitJunctions
+        -- makes a big junction's nodes one; the node it's centred on can
+        -- change as its roads load)
+        local reach = exit and M.ARM_RADIUS or (M.REC_MATCH + (e.radius or 0))
         if dist2d(q, pos) <= reach then return e end
       end
     end
@@ -3370,7 +3380,10 @@ local function recordPass(cps, circuit, carPos, pts, final)
     if not c then return end
     local sets = M.toSets(list, near)
     for _, st in ipairs(sets) do st.x, st.y, st.z = st.x - c.pos.x, st.y - c.pos.y, st.z - (c.pos.z or 0) end
-    local e = { cp = near, rel = { x = pos.x - c.pos.x, y = pos.y - c.pos.y }, sets = sets, kind = kind, radius = radius }
+    -- (partial: planned from the map so far, the route's later parts not
+    -- in it to leave crossings out)
+    local e = { cp = near, rel = { x = pos.x - c.pos.x, y = pos.y - c.pos.y }, sets = sets, kind = kind, radius = radius,
+                partial = not final }
     if old then
       for k, x in pairs(e) do old[k] = x end
       old.radius = radius
@@ -3475,18 +3488,47 @@ function M.recordFinish(cps, circuit, carPos, line, epoch)
     if not best then missing = missing + 1
     elseif best.kind == 'turn' then others[best] = c.others end
   end
+  -- (planned from the map so far: where another part of the route passes,
+  -- as planning with the whole map leaves out: a turn's junction rows with
+  -- it through the turn (CROSS_NEAR), any row with a barrier end within
+  -- OTHER_CLEAR of it; a junction's exits with it through the junction)
+  local function leftOut(e, q, pos)
+    if not e.partial then return false end
+    if e.kind == 'exit' then
+      local along = alongLine(pts, pos)
+      return along and M.crossedAt(pts, pos, along)
+    end
+    local segs = others[e] or {}
+    if q.type ~= 'bendOutside' then
+      for _, sg in ipairs(segs) do
+        if M.segDist(sg[1], sg[2], pos) <= M.CROSS_NEAR then return true end
+      end
+    end
+    for _, b in ipairs(M.fromSets({ q }, M.LENGTH)) do
+      local half = (M.LENGTHS[b.type] or M.LENGTH) / 2
+      for _, f in ipairs({ -half, 0, half }) do
+        local p = { x = b.x + b.ax * f, y = b.y + b.ay * f }
+        for _, sg in ipairs(segs) do
+          if M.segDist(sg[1], sg[2], p) < M.OTHER_CLEAR then return true end
+        end
+      end
+    end
+    return false
+  end
   local out = {}
   for _, e in ipairs(entries) do
     local c = cps[e.cp]
     if c then
+      local pos = { x = c.pos.x + e.rel.x, y = c.pos.y + e.rel.y }
       for _, st in ipairs(e.sets) do
         local q = { cp = st.cp, type = st.type, x = c.pos.x + st.x, y = c.pos.y + st.y, z = (c.pos.z or 0) + st.z,
                     arx = st.arx, ary = st.ary, count = st.count, curve = st.curve }
-        local crossed = false
-        for _, sg in ipairs(others[e] or {}) do
-          if M.segDist(sg[1], sg[2], q) <= M.CROSS_NEAR then crossed = true; break end
+        -- (the same row twice, kept by two entries: once)
+        local twice = false
+        for _, o in ipairs(out) do
+          if o.type == q.type and dist2d(o, q) <= M.SET_SAME and o.arx * q.arx + o.ary * q.ary > 0.9 then twice = true; break end
         end
-        if not crossed then out[#out + 1] = q end
+        if not twice and not leftOut(e, q, pos) then out[#out + 1] = q end
       end
     else missing = missing + 1 end
   end

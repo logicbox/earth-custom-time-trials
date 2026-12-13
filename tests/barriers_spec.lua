@@ -1588,6 +1588,36 @@ describe('barriers.update', function()
     assert.equal('onward', sets[1].type)
   end)
 
+  it('keeps a junction\'s exits once when the node it\'s centred on moves as its roads load', function()
+    local cps = { cp(0, -300), cp(40, 0), cp(300, 0) }
+    local whole = function() return { p(0, -300), p(0, 0), p(300, 0) } end
+    barriers.recordStart()
+    barriers.record(cps, false, p(0, -60), 1, whole, true)
+    -- the junction's node a few metres along the road east now (more than
+    -- the old 5 m, within ARM_RADIUS)
+    local moved = crossroads()
+    moved.nodes.J.pos = p(barriers.ARM_RADIUS / 2, 0)
+    g = moved
+    barriers.record(cps, false, p(0, -40), barriers.PLAN_EVERY, whole, true)
+    local all = barriers.recordFinish(cps, false, p(300, 0), whole)
+    local _, exits = splitExits(all)
+    assert.equal(1, #exits, 'the exit west, once')
+  end)
+
+  it('keeps a turn\'s row near another part of the route that planning keeps (the whole map known)', function()
+    -- right at the crossroads, east, then back west CROSS_NEAR + 5 m north
+    -- of it: the row straight on is nearer it than CROSS_NEAR, the junction not
+    local back = barriers.CROSS_NEAR + 5
+    local cps = { cp(0, -300), cp(40, 0), cp(-300, back) }
+    local whole = function() return { p(0, -300), p(0, 0), p(300, 0), p(300, back), p(-300, back) } end
+    barriers.recordStart()
+    barriers.record(cps, false, p(0, -60), 1, whole, true)
+    local all = barriers.recordFinish(cps, false, p(-300, back), whole)
+    local sets = splitExits(all)
+    assert.equal(1, #sets, 'the row straight on')
+    assert.truthy(back - sets[1].y < barriers.CROSS_NEAR, 'nearer the route\'s way back than CROSS_NEAR')
+  end)
+
   it('leaves out of a kept plan the rows where the route crosses itself, and says a turn not planned', function()
     local cps = { cp(0, -300), cp(40, 0), cp(300, 300) }
     -- right at the crossroads, then later back through it on a diagonal
