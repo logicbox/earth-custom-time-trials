@@ -1174,6 +1174,20 @@ describe('barriers.update', function()
     assert.is_false(barriers.recording())
   end)
 
+  it('keeps a plan with none standing (barriers off in the settings)', function()
+    local cps = { cp(0, -300), cp(40, 0), cp(300, 0) }
+    local whole = function() return { p(0, -300), p(0, 0), p(300, 0) } end
+    barriers.recordStart()
+    for _, y in ipairs({ -150, -60, 0 }) do
+      barriers.update(nil, false, nil, barriers.PLAN_EVERY)
+      barriers.record(cps, false, p(0, y), barriers.PLAN_EVERY, whole, true, 1)
+    end
+    local sets, complete = barriers.recordFinish(cps, false, p(300, 0), whole, 1)
+    assert.is_true(complete)
+    assert.equal(1, #sets, 'the row straight on')
+    assert.equal(0, #made, 'none stood')
+  end)
+
   it('keeps the newest plan of a turn made with the car near, not one from before its roads loaded', function()
     -- the car set down at the start, the roads round the crossroads not in
     -- yet: planned with none (as after Start at Uncle Will's)

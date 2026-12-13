@@ -2364,7 +2364,7 @@ local function keepBarriers(pos)
   local route = st.route
   if not barriers.recording() then
     -- (say why, when the route has no plan by this planner)
-    if settings.get('barriers') and not routeStore.routeBarriers(route, planAs()) then
+    if not routeStore.routeBarriers(route, planAs()) then
       logm('I', 'Route ' .. route.id .. ': barriers not stored (no plan kept on this run)')
     end
     return
@@ -2374,7 +2374,8 @@ local function keepBarriers(pos)
     logm('I', 'Route ' .. route.id .. ': barriers not stored (no route map)')
     return
   end
-  local sets, complete, missing = barriers.recordFinish(runFrames(), st.session.circuit, pos, barrierLine(route))
+  local sets, complete, missing = barriers.recordFinish(runFrames(), st.session.circuit, pos, barrierLine(route),
+    geo.originEpoch())
   if not sets then
     logm('I', 'Route ' .. route.id .. ': barriers not stored (the route map couldn\'t be read)')
     return
@@ -2585,11 +2586,11 @@ local function handleEvents()
         st.trace:add(tracePose())
       end
       -- no stored plan of the barriers (or one by an older planner): keep
-      -- one on this run (stored if it's clean)
-      -- (none with barriers off in the settings)
+      -- one on this run (stored if it's clean), with barriers off in the
+      -- settings too (none stood: they're ready when turned on)
       local planner = planAs()
       local _, why = routeStore.routeBarriers(st.route, planAs())
-      if settings.get('barriers') and why then
+      if why then
         barriers.recordStart()
         logm('I', string.format('Route %s: keeping a plan of the barriers on this run (planner %d; stored: %s)',
           st.route.id, planner, why))
@@ -2686,12 +2687,12 @@ end
 update = function(dtReal, dtSim, _dtRaw)
   if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
   -- barriers: only during a run and while making a route, and not with them
-  -- off in the settings
+  -- off in the settings (a run keeps a plan of them all the same)
   barriers.SHOW_DEBUG = settings.devGet('devBarrierDebug', DEV) and true or false
   if (st.mode ~= 'recording' and st.mode ~= 'run') or not settings.get('barriers') then
     barriers.update(nil, false, nil, dtReal)
-    barriers.recordStop()
   end
+  if st.mode ~= 'run' then barriers.recordStop() end
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -2858,8 +2859,9 @@ update = function(dtReal, dtSim, _dtRaw)
     end
     -- keeping a plan: from the map so far on the run recording it, else the map
     if barriers.recording() and st.session.state == 'running' and not geo.rebasing() then
-      if st.trace then barriers.record(cps, st.session.circuit, pos, dtReal, mapSoFar, false)
-      else barriers.record(cps, st.session.circuit, pos, dtReal, barrierLine(route), true) end
+      local epoch = geo.originEpoch()
+      if st.trace then barriers.record(cps, st.session.circuit, pos, dtReal, mapSoFar, false, epoch)
+      else barriers.record(cps, st.session.circuit, pos, dtReal, barrierLine(route), true, epoch) end
     end
     st.altTimer = st.altTimer + dtReal
     if st.altTimer >= 1 then

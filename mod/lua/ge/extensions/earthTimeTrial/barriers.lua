@@ -2734,9 +2734,11 @@ local function recordPass(cps, circuit, carPos, pts, final)
 end
 
 -- Each frame while keeping a plan: line, a function giving the map so far
--- (or the whole map: final) in game coordinates.
-function M.record(cps, circuit, carPos, dt, line, final)
+-- (or the whole map: final) in game coordinates; epoch, the origin's (as
+-- update's: kept with barriers off in the settings too, none standing).
+function M.record(cps, circuit, carPos, dt, line, final, epoch)
   if not rec or not cps then return end
+  if epoch ~= nil then gameEpoch = epoch end
   rec.left = rec.left - (dt or 0)
   if rec.left > 0 then return end
   rec.left = M.PLAN_EVERY
@@ -2751,8 +2753,9 @@ end
 -- plan kept as sets (toSets', in game coordinates now); also whether every
 -- turn of the map was planned (complete), and how many weren't. Stops
 -- keeping.
-function M.recordFinish(cps, circuit, carPos, line)
+function M.recordFinish(cps, circuit, carPos, line, epoch)
   if not rec then return nil, false, 0 end
+  if epoch ~= nil then gameEpoch = epoch end
   local ok, pts = pcall(line)
   if not ok or type(pts) ~= 'table' or #pts < 2 then rec = nil; return nil, false, 0 end
   local okP, err = pcall(recordPass, cps, circuit, carPos, pts, true)
