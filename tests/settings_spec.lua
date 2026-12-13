@@ -24,6 +24,12 @@ describe('settings', function()
     assert.is_false(settings.get('barriers'))
   end)
 
+  it('has bend barriers on by default', function()
+    local _, b = memory(nil)
+    settings.setBackend(b)
+    assert.is_true(settings.get('bendBarriers'))
+  end)
+
   it('reads a saved value', function()
     local _, b = memory({ gpsToNextCheckpoint = false })
     settings.setBackend(b)

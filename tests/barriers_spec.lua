@@ -47,6 +47,14 @@ end
 
 local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
 
+-- the barriers but those on the outside of a bend (bendOutside): a
+-- junction's own rows
+local function notBend(list)
+  local out = {}
+  for _, b in ipairs(list or {}) do if b.type ~= 'bendOutside' then out[#out + 1] = b end end
+  return out
+end
+
 describe('barriers.planCheckpoint', function()
   it('blocks straight on at a right turn, not the road taken nor the one across from it', function()
     -- arriving from the south going north, turning right (east)
@@ -447,6 +455,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     g.nodes.J.links.D = dirt
     local line = { p(-80, 40), p(-10, 5), p(0, 0), p(5, -100) }
     local list, why = planLine(line, g)
+    list = notBend(list)
     assert.truthy(#list > 0, why)
     for _, b in ipairs(list) do
       -- across the made road west of J, not the track
@@ -459,7 +468,7 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     -- the same, all made road: nothing (the road bending back is behind the turn)
     g.nodes.J.links.D = made
     g.index = nil
-    local none = planLine(line, g)
+    local none = notBend(planLine(line, g))
     assert.equal(0, #none)
   end)
 
@@ -482,8 +491,70 @@ describe('barriers.planCheckpoint, a turn of the route map', function()
     local g = graph({ A1 = { -100, 0 }, A2 = { 0, 0 }, A3 = { 0, 100 }, B1 = { 10, 100 }, B2 = { 10, -10 }, B3 = { -100, -10 } },
       { { 'A1', 'A2' }, { 'A2', 'A3' }, { 'B1', 'B2' }, { 'B2', 'B3' } }, 3)
     local list, why = planLine({ p(-100, 0), p(0, 0), p(0, 100) }, g)
-    assert.equal(0, #list, why)
+    assert.equal(0, #notBend(list), why)
     assert.truthy(why:find('not a junction', 1, true), why)
+  end)
+end)
+
+describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', function()
+  -- a road north up x = 0 bending east at the origin, no junction; radius 4
+  local function bend(deg)
+    local a = math.rad(deg)
+    local ex, ey = 100 * math.sin(a), 100 * math.cos(a)
+    return graph({ S = { 0, -100 }, C = { 0, 0 }, E = { ex, ey } }, { { 'S', 'C' }, { 'C', 'E' } }), p(ex, ey)
+  end
+  local function planLine(line, g)
+    local c = barriers.corners(line)[1]
+    assert.is_not_nil(c, 'a turn')
+    local cand = barriers.cornerCandidates({ c }, { cp(c.pos.x, c.pos.y) }, false, p(0, 0), 1e9, 0)[1]
+    return barriers.planCheckpoint(cand.cp, cand.prev, cand.next, g, barriers.LENGTH)
+  end
+  before_each(function() barriers.setGame(nil) end)
+
+  it('stands a row straight ahead of the way in, back from the road\'s edge, the arrows the way it turns', function()
+    local g, e = bend(90)
+    local list, why = planLine({ p(0, -100), p(0, 0), e }, g)
+    assert.equal(barriers.BEND_MAX, #list, why)
+    local y = 4 + barriers.BEND_BACK + barriers.BEND_DEPTH / 2
+    for _, b in ipairs(list) do
+      assert.equal('bendOutside', b.type)
+      assert.near(y, b.y, 0.3, 'past the road\'s north edge, BEND_BACK back')
+      assert.truthy(math.abs(b.x) <= barriers.LENGTH, string.format('(%.1f, %.1f)', b.x, b.y))
+      assert.truthy(b.arx > 0.9, 'arrows east: the way it turns')
+    end
+    -- a left bend: arrows west
+    local w = planLine({ p(0, -100), p(0, 0), p(-100, 0) }, graph({ S = { 0, -100 }, C = { 0, 0 }, W = { -100, 0 } },
+      { { 'S', 'C' }, { 'C', 'W' } }))
+    assert.equal(barriers.BEND_MAX, #w)
+    for _, b in ipairs(w) do assert.truthy(b.arx < -0.9, 'arrows west') end
+  end)
+
+  it('stands it at the road\'s edge where the ground drops away there', function()
+    barriers.setGame({ ground = function(x, y) return y > 4.25 and -(barriers.BEND_DROP + 1) or 0 end })
+    local g, e = bend(90)
+    local list, why = planLine({ p(0, -100), p(0, 0), e }, g)
+    assert.truthy(#list > 0, why)
+    assert.truthy(why:find('a drop', 1, true), why)
+    for _, b in ipairs(list) do assert.near(4 + barriers.BEND_EDGE + barriers.BEND_DEPTH / 2, b.y, 0.3) end
+    barriers.setGame(nil)
+  end)
+
+  it('only on bends from BEND_MIN, and with only that row under TURN_MIN', function()
+    local g, e = bend((barriers.BEND_MIN + barriers.TURN_MIN) / 2)
+    local list, why = planLine({ p(0, -100), p(0, 0), e }, g)
+    assert.truthy(#list > 0, why)
+    for _, b in ipairs(list) do assert.equal('bendOutside', b.type) end
+    -- (slid away from the turn, left, clear of the road out)
+    for _, b in ipairs(list) do assert.truthy(b.x < 0, string.format('(%.1f, %.1f)', b.x, b.y)) end
+    local _, e2 = bend(barriers.BEND_MIN - 10)
+    assert.is_nil(barriers.corners({ p(0, -100), p(0, 0), e2 })[1], 'not a turn')
+  end)
+
+  it('stands none where the road carries on straight ahead', function()
+    -- a crossroads: right, the road north carrying on (its onward row stands instead)
+    local list = planLine({ p(0, -300), p(0, 0), p(300, 0) }, crossroads())
+    assert.truthy(#list > 0)
+    for _, b in ipairs(list) do assert.truthy(b.type ~= 'bendOutside', b.key) end
   end)
 end)
 
@@ -512,7 +583,7 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
       assert.truthy(math.sqrt((b.x - 12.3) ^ 2 + (b.y - 1.7) ^ 2) < 4, string.format('(%.1f, %.1f)', b.x, b.y))
       -- square to it (it heads about 77 degrees there), arrows to the right
       assert.near(77, b.yaw, 5)
-      assert.equal('bendExit', b.type, 'off the outside of the hairpin')
+      assert.equal('bendExit', b.type, 'off the outside of the hairpin (no bendOutside row with it)')
       assert.truthy(b.ary < -0.9, 'arrows south, to the right looking along it')
     end
   end)
@@ -527,7 +598,7 @@ describe('barriers.planCheckpoint, real roads (the Bosch Loop, Mulholland Drive,
 
   it('stands no row at the head of a T on a bend where a side road joins at a shallow angle', function()
     local list, why = plan(roads.sideRoadOnBend)
-    assert.equal(0, #list, why)
+    assert.equal(0, #notBend(list), why)
     assert.falsy(why:find('head of the T', 1, true), why)
   end)
 
@@ -1124,6 +1195,16 @@ describe('barriers.update', function()
     barriers.update(cps, false, p(0, -100), 0.1, 1, false, line)
     assert.equal(3, barriers.count(), 'straight on, three barriers')
     for key in pairs(barriers.placed()) do assert.truthy(key:find('^turn1:'), key) end
+  end)
+
+  it('stands an optional row only with its setting on (OPTIONAL_SHOWN), planned all the same', function()
+    local sets = { { cp = 2, type = 'bendOutside', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 } }
+    barriers.OPTIONAL_SHOWN.bendOutside = false
+    barriers.update(route, false, p(0, -100), 0.1, 1, false, nil, function() return sets end)
+    assert.equal(0, barriers.count(), 'none stood')
+    barriers.OPTIONAL_SHOWN.bendOutside = true
+    barriers.update(route, false, p(0, -100), barriers.PLAN_EVERY, 1, false, nil, function() return sets end)
+    assert.equal(3, barriers.count(), 'stood once it\'s on')
   end)
 
   it('stands a stored plan as it is, planning nothing, and only the sets within range', function()

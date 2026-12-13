@@ -28,7 +28,9 @@ M.DEFAULTS = {
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   barriers = true,              -- (experimental) concrete barriers across wrong turns during a run, and while making a
-                                -- route; off: none planned or stood, a route's stored plan ignored (barriers.lua)
+                                -- route; off: none stood (a run still keeps a plan of them) (barriers.lua)
+  bendBarriers = true,          -- with barriers: rows on the outside of sharp bends too (bendOutside: optional,
+                                -- planned and kept either way) (barriers.lua)
   hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
   freeCameraAtFinish = true,    -- "Enable Cutscenes": the start cutscene on a route's first Start, and a
                                 -- sprint finish's slow motion and side-on shot (earthTimeTrial.lua); the key

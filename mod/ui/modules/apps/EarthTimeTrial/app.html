@@ -90,6 +90,8 @@
     .ett label.setting { display: block; margin-top: 6px; white-space: nowrap; }
     .ett label.setting .exp { color: #ffcf6b; font-size: 11px; margin-left: 4px; }
     .ett label.setting .hint { display: block; margin: 1px 0 0 22px; color: #9aa; font-size: 11px; white-space: normal; }
+    .ett label.setting.sub { padding-left: 22px; }   /* an option of the setting above */
+    .ett label.setting.off { opacity: 0.45; }        /* its setting above off */
     /* a number setting: no box, its name and field where a box's label starts */
     .ett label.setting.num-setting { padding-left: 23px; }
     .ett label.setting.num-setting .field { display: block; margin-top: 3px; color: #9aa; }
@@ -917,6 +919,10 @@
       <label class="setting"><input type="checkbox" ng-model="settingsForm.barriers"
                     ng-change="settingChanged('barriers')"> Enable Barriers <span class="exp">Experimental</span>
         <span class="hint">Concrete barriers across wrong turns</span></label>
+      <label class="setting sub" ng-class="{ off: !settingsForm.barriers }"><input type="checkbox"
+                    ng-model="settingsForm.bendBarriers" ng-disabled="!settingsForm.barriers"
+                    ng-change="settingChanged('bendBarriers')"> Bend Barriers
+        <span class="hint">Show the way round sharp bends</span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"
