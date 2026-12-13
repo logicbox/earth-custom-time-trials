@@ -76,6 +76,7 @@ M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, to be measured in t
 -- other road off it...
 M.EXIT_DRIVE = 0.7     -- ...made, a minor road or more: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)...
 M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
+M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_MATCH = 5      -- m: a junction's exits kept this near the same junction's, as the car passes, are its (planned again)
 M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven (stored plans stand as far as any)
@@ -227,8 +228,12 @@ function M.index(nodes)
     local data = n.links[l]
     if type(data) ~= 'table' then data = m.links and m.links[id] end
     if type(data) ~= 'table' then data = nil end
+    -- (and how wide the link itself is, where it says: a junction node is as
+    -- wide as its widest road, a side road off it much narrower)
+    local own = data and math.max(tonumber(data.inRadius) or 0, tonumber(data.outRadius) or 0)
     local e = { a = p, b = q, ra = n.radius or 3, rb = m.radius or 3, ia = id, ib = l,
-                drive = data and tonumber(data.drivability) or nil }
+                drive = data and tonumber(data.drivability) or nil,
+                own = own and own > 0 and own or nil }
     local ka = cellKey(floor(p.x / g), floor(p.y / g))
     local c = cells[ka]
     if not c then c = {}; cells[ka] = c end
@@ -404,6 +409,7 @@ local function arms(nodes, adj, pieces, c, r, path)
     if #xs > 0 and (not joined or joined[e.ia] or joined[e.ib]) and approach(e) <= M.ARM_NEAR then
       for _, q in ipairs(xs) do
         q.radius = math.max(e.ra, e.rb)
+        q.own = e.own and math.min(e.own, q.radius) or q.radius
         q.piece = e
         q.ang = deg(atan2(q.y - c.y, q.x - c.x))
         pts[#pts + 1] = q
@@ -546,9 +552,11 @@ end
 -- (how far round from straight on roads count as on the way to the road
 -- taken, so blocked), len (one barrier's length), prefix (for the keys).
 -- Returns how many roads were blocked and a note for the log.
--- opts (exits): { kind, keep (r -> whether to block road r), fewer }: every
--- road but those arrived on and left by that keep allows, a row of kind
--- across it, fewer barriers in it (at least one), nothing else.
+-- opts (exits): { kind, keep (r -> whether to block road r), fewer, most }:
+-- every road but those arrived on and left by that keep allows, a row of
+-- kind across it as wide as the road's own link (not the junction node's,
+-- as wide as its widest road), fewer barriers in it (at least one, most at
+-- most), nothing else.
 local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, len, prefix, nodes, adj, opts)
   local widest = 0
   for _, r in ipairs(found) do widest = math.max(widest, r.radius) end
@@ -562,7 +570,8 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local lo, hi, sz = math.huge, -math.huge, 0
     for _, q in ipairs(pts) do
       local o = (q.x - c.x) * ax + (q.y - c.y) * ay
-      lo, hi = math.min(lo, o - q.radius), math.max(hi, o + q.radius)
+      local qr = opts and q.own or q.radius
+      lo, hi = math.min(lo, o - qr), math.max(hi, o + qr)
       sz = sz + q.z
     end
     local mid = (lo + hi) / 2 + (shift or 0)
@@ -571,6 +580,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local pz = sz / #pts
     if at then px, py, pz = at.x, at.y, at.z or pz end
     local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)) - (opts and opts.fewer or 0))
+    if opts and opts.most then count = math.min(count, opts.most) end
     -- facing back at the junction, its arrows pointing the way the route
     -- turns, as seen from the junction (chevrons on a bend): from the -y
     -- side they point to +x, so +y goes along (dx, dy) for a right turn,
@@ -1972,21 +1982,21 @@ local function lineAround(line, d, reach)
   local out, run = {}, 0
   for i = 1, #line do
     if i > 1 then run = run + dist2d(line[i - 1], line[i]) end
-    if run >= d - reach and run <= d + reach then
+    -- (from the point before the window to the one after it: a long
+    -- straight piece of the line can span the whole of it)
+    if run >= d - reach then
       if #out == 0 and i > 1 then out[1] = line[i - 1] end
       out[#out + 1] = line[i]
-    elseif run > d + reach then
-      out[#out + 1] = line[i]
-      break
+      if run > d + reach then break end
     end
   end
   return out
 end
 
 -- A junction's exit rows (j from exitJunctions): across every road off it
--- but the two the route's line takes, made (EXIT_DRIVE or more drivable)
--- and not one way only into the junction, EXIT_FEWER fewer barriers than
--- straight on, the arrows (the race barrier's lines) the way the route
+-- but the two the route's line takes, made (EXIT_DRIVE or more drivable;
+-- one way in or not), EXIT_FEWER fewer barriers than straight on (EXIT_MAX
+-- at most), the arrows (the race barrier's lines) the way the route
 -- goes on. Returns the list and a note for the log.
 function M.planExits(j, graph, line, length)
   local nodes = graph and graph.nodes
@@ -2011,22 +2021,18 @@ function M.planExits(j, graph, line, length)
   local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS, path)
   local arrive, leave, fx, fy = pathArms(path, c, M.ARM_RADIUS, found)
   if not arrive then return {}, 'the line doesn\'t run through it' end
+  -- (one way or not: a time trial needn't keep to the rules of the road)
   local function keep(r)
-    local drive, inOnly = nil, true
+    local drive
     for _, q in ipairs(r.pts) do
-      local e = q.piece
-      if e.drive then drive = math.max(drive or 0, e.drive) end
-      -- (one way only, towards the junction: from its outer end to its inner)
-      local inner, outer = e.ia, e.ib
-      if dist2d(e.b, c) < dist2d(e.a, c) then inner, outer = e.ib, e.ia end
-      if oneWayTo(nodes, outer, inner) ~= true then inOnly = false end
+      if q.piece.drive then drive = math.max(drive or 0, q.piece.drive) end
     end
-    return (drive == nil or drive >= M.EXIT_DRIVE) and not inOnly
+    return drive == nil or drive >= M.EXIT_DRIVE
   end
   local out = {}
   local len = length or M.LENGTHS.sideExit or M.LENGTH
   local n = junctionRows(out, c, found, arrive, leave, fx, fy, 0, 0, len, j.key .. ':', nodes, adj,
-    { kind = 'sideExit', keep = keep, fewer = M.EXIT_FEWER })
+    { kind = 'sideExit', keep = keep, fewer = M.EXIT_FEWER, most = M.EXIT_MAX })
   return out, string.format('%d road(s) off of %d blocked', n, #found - 2)
 end
 

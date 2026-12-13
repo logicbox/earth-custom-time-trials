@@ -1311,11 +1311,35 @@ describe('barriers exits (sideExit)', function()
     assert.equal('/art/shapes/race/s_concrete_race_barrier.dae', barriers.SHAPES.sideExit)
   end)
 
-  it('blocks made roads only (EXIT_DRIVE), and not a road one way into the junction', function()
+  it('blocks made roads only (EXIT_DRIVE), one way either way or not', function()
     assert.truthy(#plan(tee({ drivability = barriers.EXIT_DRIVE })) > 0, 'a minor road')
     assert.equal(0, #plan(tee({ drivability = barriers.EXIT_DRIVE - 0.1 })), 'a service road or track')
-    assert.equal(0, #plan(tee({ oneWay = true, inNode = 'E', outNode = 'J' })), 'one way in')
+    assert.truthy(#plan(tee({ oneWay = true, inNode = 'E', outNode = 'J' })) > 0, 'one way in')
     assert.truthy(#plan(tee({ oneWay = true, inNode = 'J', outNode = 'E' })) > 0, 'one way out')
+  end)
+
+  it('sizes the row to the side road\'s own link, not the wide junction node, EXIT_MAX at most', function()
+    local L = barriers.LENGTHS.sideExit
+    -- a junction node as wide as a big main road, the side road off it narrow
+    local g = tee({ inRadius = 3, outRadius = 3 }, 3)
+    g.nodes.J.radius = barriers.MAX_PER_ROAD * L
+    local list, why = plan(g)
+    local own = math.ceil(2 * 3 / L - 0.01)
+    assert.equal(math.max(1, own - barriers.EXIT_FEWER), #list, why)
+    -- a wide side road: no more than EXIT_MAX
+    local wide = barriers.MAX_PER_ROAD * L / 2
+    list, why = plan(tee(nil, wide))
+    assert.truthy(math.ceil(2 * wide / L - 0.01) - barriers.EXIT_FEWER > barriers.EXIT_MAX, 'a road that would take more')
+    assert.equal(barriers.EXIT_MAX, #list, why)
+  end)
+
+  it('blocks a junction in the middle of a long straight piece of the line', function()
+    local g = tee()
+    local long = { p(0, -4 * barriers.SCAN), p(0, 4 * barriers.SCAN) }
+    local js = barriers.exitJunctions(g, long)
+    assert.equal(1, #js)
+    local list, why = barriers.planExits(js[1], g, long)
+    assert.truthy(#list > 0, why)
   end)
 
   it('finds no junction off the line, nor one by a roundabout', function()
