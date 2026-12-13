@@ -69,7 +69,10 @@ M.OPTIONAL = { bendOutside = true }
 M.OPTIONAL_SHOWN = { bendOutside = true }
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
-M.BEND_MAX = 3         -- ...of this many barriers at most, straight ahead of the way in...
+M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in...
+M.BEND_MAX = 3         -- ...or this many where the road curves gently there...
+M.BEND_FIT = 10        -- (degrees the line driven turns, at most, over the row's length there)
+M.BEND_TURN = 0.5      -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
 M.BEND_DROP = 1.5      -- ...unless the ground drops this many m below the road's edge there: then at the edge
@@ -863,8 +866,9 @@ keepRows = function(list, path, at, len, others)
 end
 
 -- A turn's row on the outside of its bend (bendOutside): straight ahead of
--- the way in (fx, fy) from the point of the line driven (cp.path) nearest
--- the turn, where that runs off the road; BEND_BACK m back from the edge
+-- the way in (fx, fy) from where its first bend is (cp.start; else the
+-- point of the line driven, cp.path, nearest the turn), where that runs off
+-- the road (on a long rounded bend, part way round); BEND_BACK m back from the edge
 -- (at the edge, BEND_EDGE, where the ground drops BEND_DROP below it within
 -- that), across the way in, the arrows the way it turns. BEND_MAX barriers,
 -- fewer (then none) where they'd reach a road, the line or another part of
@@ -905,6 +909,7 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
     local d = dist2d(q, cp.pos)
     if not sd or d < sd then start, sd = q, d end
   end
+  if cp.start and onRoad(cp.start) then start = { x = cp.start.x, y = cp.start.y } end
   if not start then return {}, 'no line round it' end
   if not onRoad(start) then return {}, 'the line is off the road there' end
   local step, run = 0.25, 0
@@ -916,6 +921,27 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   end
   if run >= M.BEND_REACH then return {}, string.format('the road carries on straight ahead (%d m)', M.BEND_REACH) end
   edge.z = heightAt(edge)
+  -- turned BEND_TURN of the way from square to the way in (facing the
+  -- driver) to along the road's edge there: the road piece by the edge
+  -- running most across the way in (at a sharp corner, the road out, not
+  -- the road in)
+  local tx, ty, across = nil, nil, nil
+  for _, e in ipairs(pieces) do
+    if M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
+      local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
+      if ux then
+        local c = math.abs(ux * fx + uy * fy)
+        if not across or c < across then tx, ty, across = ux, uy, c end
+      end
+    end
+  end
+  if tx and tx * ax + ty * ay < 0 then tx, ty = -tx, -ty end
+  if tx then
+    local s = M.BEND_TURN
+    local rx, ry = unit((1 - s) * ax + s * tx, (1 - s) * ay + s * ty)
+    if rx then ax, ay = rx, ry end
+  end
+  local dx, dy = -ay, ax   -- (the way it faces, away from the road: as fx, fy once turned)
   -- a drop by the road: the ground (as the game has it) well below the
   -- road's edge, or none within its reach, between the edge and the row's back
   local back = M.BEND_BACK
@@ -923,17 +949,45 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   local drop = false
   if hEdge then
     for d = 0.5, M.BEND_BACK + M.BEND_DEPTH, 0.5 do
-      local h = probeGround(edge.x + fx * d, edge.y + fy * d, hEdge)
+      local h = probeGround(edge.x + dx * d, edge.y + dy * d, hEdge)
       if not h or h < hEdge - M.BEND_DROP then drop = true; break end
     end
   end
   if drop then back = M.BEND_EDGE end
   local dist = back + M.BEND_DEPTH / 2
-  local cx, cy = edge.x + fx * dist, edge.y + fy * dist
+  local cx, cy = edge.x + dx * dist, edge.y + dy * dist
   local cz = edge.z
-  -- BEND_MAX barriers, slid away from the turn (up to BEND_SLIDE m) where
-  -- they'd reach the road out or the line (a shallow bend's road out runs
-  -- close by straight ahead); fewer where they still would
+  -- BEND_COUNT barriers (BEND_MAX where the road curves gently there: the
+  -- line driven turning BEND_FIT degrees at most over the row's length,
+  -- about its point nearest the row), slid away from the turn (up to
+  -- BEND_SLIDE m) where they'd reach the road out or the line (a shallow
+  -- bend's road out runs close by straight ahead); fewer where they still would
+  local P, S = cp.path, { 0 }
+  for i = 2, #P do S[i] = S[i - 1] + dist2d(P[i - 1], P[i]) end
+  local function wayAt(d)   -- the line's way d m along it
+    for i = 2, #P do
+      if S[i] >= d or i == #P then return unit(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) end
+    end
+  end
+  local function fits(list)
+    local mid = list[math.floor((#list + 1) / 2)]
+    local q = #list % 2 == 0 and { x = (list[#list / 2].x + list[#list / 2 + 1].x) / 2,
+                                   y = (list[#list / 2].y + list[#list / 2 + 1].y) / 2 } or mid
+    local at, bd = 0, nil
+    for i = 1, #P - 1 do
+      local a, b = P[i], P[i + 1]
+      local ex, ey = b.x - a.x, b.y - a.y
+      local l2 = ex * ex + ey * ey
+      local t = l2 > 1e-9 and math.max(0, math.min(1, ((q.x - a.x) * ex + (q.y - a.y) * ey) / l2)) or 0
+      local d = sqrt((a.x + t * ex - q.x) ^ 2 + (a.y + t * ey - q.y) ^ 2)
+      if not bd or d < bd then bd, at = d, S[i] + t * sqrt(l2) end
+    end
+    local span = #list * len / 2
+    local ux, uy = wayAt(at - span)
+    local vx, vy = wayAt(at + span)
+    if not (ux and vx) then return false end
+    return deg(math.acos(math.max(-1, math.min(1, ux * vx + uy * vy)))) <= M.BEND_FIT
+  end
   local function clear(list)
     for _, b in ipairs(list) do
       for _, e in ipairs({ -len / 2, 0, len / 2 }) do
@@ -944,12 +998,14 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
     return true
   end
   local away = turn > 0 and -1 or 1   -- (along the row: (ax, ay) is to the right of the way in)
-  for n = M.BEND_MAX, 1, -1 do
+  local counts = { M.BEND_MAX }
+  for n = M.BEND_COUNT, 1, -1 do counts[#counts + 1] = n end
+  for i, n in ipairs(counts) do
     for sl = 0, M.BEND_SLIDE, 0.5 do
       local sh = away * sl
       local list = {}
-      makeRow(list, 'bend', cx + ax * sh, cy + ay * sh, cz, fx, fy, n * len, turn > 0, len, 'bendOutside')
-      if clear(list) then
+      makeRow(list, 'bend', cx + ax * sh, cy + ay * sh, cz, dx, dy, n * len, turn > 0, len, 'bendOutside')
+      if clear(list) and (i > 1 or fits(list)) then
         return list, string.format('a row on its outside, %d barrier(s)%s', n, drop and ' (at the edge: a drop)' or '')
       end
     end
@@ -1286,6 +1342,7 @@ function M.corners(line, closed)
         if apart(S[i]) > M.OTHER_GAP and apart(S[i + 1]) > M.OTHER_GAP then others[#others + 1] = { P[i], P[i + 1] } end
       end
       out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
+                        start = { x = pa.x, y = pa.y, z = pa.z or 0 },   -- (where its first bend is)
                         turn = g.sum, path = path, span = span, others = others,
                         along = S[g.last], total = total }
     end
@@ -1318,7 +1375,7 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
       list[#list + 1] = { i = key, label = label, near = near, corner = c,
                           cp = { pos = c.pos, width = near and cps[near].width or nil,
                                                          path = c.path, turn = c.turn, span = c.span,
-                                                         others = c.others },
+                                                         others = c.others, start = c.start },
                           prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
                           next = { x = c.pos.x + c.outx * r, y = c.pos.y + c.outy * r } }
     end

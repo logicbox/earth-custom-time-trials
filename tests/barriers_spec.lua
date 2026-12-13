@@ -512,9 +512,10 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
   before_each(function() barriers.setGame(nil) end)
 
   it('stands a row straight ahead of the way in, back from the road\'s edge, the arrows the way it turns', function()
+    -- a sharp corner: BEND_COUNT barriers (the road turns too sharply there for BEND_MAX)
     local g, e = bend(90)
     local list, why = planLine({ p(0, -100), p(0, 0), e }, g)
-    assert.equal(barriers.BEND_MAX, #list, why)
+    assert.equal(barriers.BEND_COUNT, #list, why)
     local y = 4 + barriers.BEND_BACK + barriers.BEND_DEPTH / 2
     for _, b in ipairs(list) do
       assert.equal('bendOutside', b.type)
@@ -525,8 +526,34 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     -- a left bend: arrows west
     local w = planLine({ p(0, -100), p(0, 0), p(-100, 0) }, graph({ S = { 0, -100 }, C = { 0, 0 }, W = { -100, 0 } },
       { { 'S', 'C' }, { 'C', 'W' } }))
-    assert.equal(barriers.BEND_MAX, #w)
+    assert.equal(barriers.BEND_COUNT, #w)
     for _, b in ipairs(w) do assert.truthy(b.arx < -0.9, 'arrows west') end
+  end)
+
+  it('stands BEND_MAX on a gently rounded bend, turned part way to the road', function()
+    -- north, then round to the east on a 100 m radius
+    local R, pts, names, edges = 100, { { 0, -100 } }, {}, {}
+    for a = 0, 90, 10 do local r = math.rad(a); pts[#pts + 1] = { R - R * math.cos(r), R * math.sin(r) } end
+    pts[#pts + 1] = { R + 100, R }
+    local pos, line = {}, {}
+    for i, q in ipairs(pts) do names[i] = 'n' .. i; pos[names[i]] = q; line[i] = p(q[1], q[2]) end
+    for i = 1, #pts - 1 do edges[i] = { names[i], names[i + 1] } end
+    local list, why = planLine(line, graph(pos, edges))
+    assert.equal(barriers.BEND_MAX, #list, why)
+    for _, b in ipairs(list) do
+      -- on the outside (left, west of the road), near the bend's start
+      assert.truthy(b.x < 0 and b.y > 0 and b.y < R / 2, string.format('(%.1f, %.1f)', b.x, b.y))
+      -- arrows east, turned up towards the road's way there (north-east)
+      assert.truthy(b.arx > 0.5 and b.ary > 0.1, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+    end
+    -- the same bend tight (15 m radius): BEND_COUNT
+    R, pts, names, edges, pos, line = 15, { { 0, -100 } }, {}, {}, {}, {}
+    for a = 0, 90, 10 do local r = math.rad(a); pts[#pts + 1] = { R - R * math.cos(r), R * math.sin(r) } end
+    pts[#pts + 1] = { R + 100, R }
+    for i, q in ipairs(pts) do names[i] = 'n' .. i; pos[names[i]] = q; line[i] = p(q[1], q[2]) end
+    for i = 1, #pts - 1 do edges[i] = { names[i], names[i + 1] } end
+    local tight, whyT = planLine(line, graph(pos, edges))
+    assert.equal(barriers.BEND_COUNT, #tight, whyT)
   end)
 
   it('stands it at the road\'s edge where the ground drops away there', function()
