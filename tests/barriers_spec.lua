@@ -545,9 +545,28 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     assert.near(-barriers.BEND_MAX * L / 2, west - L / 2, 0.3, 'its west end')
   end)
 
+  it('stands none on a bend gentle for its turn (BEND_GRADUAL)', function()
+    for _, k in ipairs({ 0.9, 1.1 }) do
+      local turn = 60
+      local R = barriers.BEND_GRADUAL * turn * k
+      local pts, names, edges, pos, line = { { 0, -100 } }, {}, {}, {}, {}
+      for a = 0, turn, 10 do local r = math.rad(a); pts[#pts + 1] = { R - R * math.cos(r), R * math.sin(r) } end
+      local last, r = pts[#pts], math.rad(turn)
+      pts[#pts + 1] = { last[1] + 100 * math.sin(r), last[2] + 100 * math.cos(r) }
+      for i, q in ipairs(pts) do names[i] = 'n' .. i; pos[names[i]] = q; line[i] = p(q[1], q[2]) end
+      for i = 1, #pts - 1 do edges[i] = { names[i], names[i + 1] } end
+      local list, why = planLine(line, graph(pos, edges))
+      local bends = 0
+      for _, b in ipairs(list) do if b.type == 'bendOutside' then bends = bends + 1 end end
+      if k < 1 then assert.truthy(bends > 0, why) else assert.equal(0, bends, why) end
+    end
+  end)
+
   it('stands BEND_MAX on a gently rounded bend, turned BEND_TURN of the way to the road', function()
-    -- north, then round to the east on a 100 m radius
-    local R, pts, names, edges = 100, { { 0, -100 } }, {}, {}
+    -- north, then round to the east, as gently as a bend still gets a row
+    -- (BEND_GRADUAL) and well over BEND_GENTLE round
+    local R, pts, names, edges = math.floor(barriers.BEND_GRADUAL * 90 * 0.9), { { 0, -100 } }, {}, {}
+    assert.truthy(R >= 2 * barriers.BEND_GENTLE)
     for a = 0, 90, 10 do local r = math.rad(a); pts[#pts + 1] = { R - R * math.cos(r), R * math.sin(r) } end
     pts[#pts + 1] = { R + 100, R }
     local pos, line = {}, {}
@@ -556,8 +575,13 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     local list, why = planLine(line, graph(pos, edges))
     assert.equal(barriers.BEND_MAX, #list, why)
     for _, b in ipairs(list) do
-      -- on the outside (left, west of the road), near the bend's start
-      assert.truthy(b.x < 0 and b.y > 0 and b.y < R / 2, string.format('(%.1f, %.1f)', b.x, b.y))
+      -- on the outside (further from the bend's centre, (R, 0), than the
+      -- road), straight ahead from BEND_ALONG of the way round
+      local out = math.sqrt((b.x - R) ^ 2 + b.y ^ 2)
+      local round = math.deg(math.atan2(b.y, R - b.x))
+      local from = barriers.BEND_ALONG * 90
+      assert.truthy(out > R + 4 and round > from and round < from + 30,
+        string.format('(%.1f, %.1f): %.0f m from the centre, %.0f deg round', b.x, b.y, out, round))
       -- arrows from east (square to the way in) BEND_TURN of the way to
       -- the road's way beside it (round the bend's centre, (R, 0))
       local rx, ry = b.x - R, b.y

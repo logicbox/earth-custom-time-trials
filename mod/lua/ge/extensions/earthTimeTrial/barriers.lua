@@ -69,10 +69,12 @@ M.OPTIONAL = { bendOutside = true }
 M.OPTIONAL_SHOWN = { bendOutside = true }
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
+M.BEND_GRADUAL = 0.8   -- ...unless gentle for its turn: m round (its length over its turn) over this times its degrees...
 M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in...
 M.BEND_MAX = 3         -- ...or this many on a gentle bend (BEND_GENTLE m round or more, its turn over its length)...
-M.BEND_GENTLE = 30     -- (m: the radius of a gentle bend, at least)
+M.BEND_GENTLE = 20     -- (m: the radius of a gentle bend, at least)
 M.BEND_CURVE_MAX = 20  -- ...each barrier turned this many degrees from the next at most, round with the road...
+M.BEND_ALONG = 0.4     -- ...from this share of the way round its bend (a long bend: further round)...
 M.BEND_TURN = 1        -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
@@ -962,23 +964,24 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   -- by the edge running most across the way in: at a sharp corner, the
   -- road out, not the road in); BEND_BACK m back from the edge (BEND_EDGE
   -- at a drop). Returns it, or nil and why not.
-  local function site(p)
+  local function site(p, vx, vy)
+    vx, vy = vx or fx, vy or fy
     local step, run = 0.25, 0
     local edge = p
     while run < M.BEND_REACH do
-      local q = { x = edge.x + fx * step, y = edge.y + fy * step }
+      local q = { x = edge.x + vx * step, y = edge.y + vy * step }
       if not onRoad(q) then break end
       edge, run = q, run + step
     end
     if run >= M.BEND_REACH then return nil, string.format('the road carries on straight ahead (%d m)', M.BEND_REACH) end
     edge = { x = edge.x, y = edge.y, z = heightAt(edge) }
-    local ax, ay = fy, -fx
+    local ax, ay = vy, -vx
     local tx, ty, across = nil, nil, nil
     for _, e in ipairs(pieces) do
       if ofRoute(e) and M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
         local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
         if ux then
-          local c = math.abs(ux * fx + uy * fy)
+          local c = math.abs(ux * vx + uy * vy)
           if not across or c < across then tx, ty, across = ux, uy, c end
         end
       end
@@ -1007,14 +1010,15 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   end
   -- (the point of the line s m on from start, while it still runs within
   -- BEND_LATER_TURN degrees of the way in)
-  local function later(s)
+  local function later(s, from, limit)
+    from = from or start
     local bi, bt, bd = nil, nil, nil
     for i = 1, #cp.path - 1 do
       local a, b = cp.path[i], cp.path[i + 1]
       local ex, ey = b.x - a.x, b.y - a.y
       local l2 = ex * ex + ey * ey
-      local t = l2 > 1e-9 and math.max(0, math.min(1, ((start.x - a.x) * ex + (start.y - a.y) * ey) / l2)) or 0
-      local d = dist2d({ x = a.x + t * ex, y = a.y + t * ey }, start)
+      local t = l2 > 1e-9 and math.max(0, math.min(1, ((from.x - a.x) * ex + (from.y - a.y) * ey) / l2)) or 0
+      local d = dist2d({ x = a.x + t * ex, y = a.y + t * ey }, from)
       if not bd or d < bd then bi, bt, bd = i, t, d end
     end
     if not bi then return nil end
@@ -1024,17 +1028,48 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
       local ux, uy = unit(b.x - a.x, b.y - a.y)
       local l = dist2d(a, b) * (i == bi and (1 - bt) or 1)
       if ux then
-        if ux * fx + uy * fy < math.cos(math.rad(M.BEND_LATER_TURN)) then return nil end
+        if ux * fx + uy * fy < math.cos(math.rad(limit or M.BEND_LATER_TURN)) then return nil end
         if left <= l then
           local f = (i == bi and bt or 0) + left / dist2d(a, b)
-          return { x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f }
+          return { x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f }, ux, uy
         end
       end
       left = left - l
     end
     return nil
   end
-  local first, why = site(start)
+  -- (a point of the line, where it's off the road (the route's map is
+  -- coarse): the middle of the route's road beside it instead, its way
+  -- the road's there)
+  local function snap(q, ux, uy)
+    if not q or onRoad(q) then return q, ux, uy end
+    local best, bq, bx, by = nil, nil, nil, nil
+    for _, e in ipairs(pieces) do
+      if ofRoute(e) then
+        local ex, ey = e.b.x - e.a.x, e.b.y - e.a.y
+        local l2 = ex * ex + ey * ey
+        if l2 > 1e-9 then
+          local t = math.max(0, math.min(1, ((q.x - e.a.x) * ex + (q.y - e.a.y) * ey) / l2))
+          local c = { x = e.a.x + t * ex, y = e.a.y + t * ey }
+          local d = dist2d(c, q)
+          if d <= M.ON_ROAD + math.max(e.ra, e.rb) + 6 and (not best or d < best) then
+            local wx, wy = unit(ex, ey)
+            if wx * ux + wy * uy < 0 then wx, wy = -wx, -wy end
+            best, bq, bx, by = d, c, wx, wy
+          end
+        end
+      end
+    end
+    return bq, bx, by
+  end
+  -- (on a long bend: from part way round it, BEND_ALONG of its length)
+  local from, vx, vy = start, fx, fy
+  if (cp.bendLength or 0) > 0 and (M.BEND_ALONG or 0) > 0 then
+    local q, ux, uy = later(M.BEND_ALONG * cp.bendLength, start, 180)
+    q = snap(q, ux, uy)
+    if q then from = q end
+  end
+  local first, why = site(from, vx, vy)
   if not first then return {}, why end
   -- Bent round with the road: its way at the row's two ends (the route's
   -- road's pieces nearest them), the turn between shared out
@@ -1115,7 +1150,9 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
     local used, list = first, try(first, n, anchor)
     for s = 1, M.BEND_LATER do
       if list then break end
-      local p = later(s)
+      local p, ux, uy = later(s, from)
+      if not p then break end
+      p = snap(p, ux, uy)
       if not p then break end
       local si = site(p)
       if si then used, list = si, try(si, n, anchor) end
@@ -1168,6 +1205,11 @@ function M.planCheckpoint(cp, prevPos, nextPos, graph, length)
     local function withBend(list)
       if math.abs(turn) < M.BEND_MIN then return list, '' end
       if #list > 0 then return list, '; no row on its outside (the default set\'s rows show the way)' end
+      local a = math.abs(turn)
+      local radius = (cp.bendLength or 0) / math.rad(a)
+      if radius > M.BEND_GRADUAL * a then
+        return list, string.format('; no row on its outside (a gentle bend, %d m round)', math.floor(radius + 0.5))
+      end
       local bend, note = bendRow(cp, pieces, inx, iny, turn, len)
       for _, b in ipairs(bend) do list[#list + 1] = b end
       return list, '; ' .. note

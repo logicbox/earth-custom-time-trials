@@ -658,6 +658,16 @@ function M.closeSettings()
   pushState()
 end
 
+-- A route as it is now, for the barriers' debugging file (kept through
+-- opening it again, not once it's changed): its id and checkpoints.
+local function dumpKey(route)
+  local parts = { tostring(route.id) }
+  for _, c in ipairs(route.checkpoints or {}) do
+    parts[#parts + 1] = string.format('%.6f,%.6f', tonumber(c.lat) or 0, tonumber(c.lon) or 0)
+  end
+  return table.concat(parts, ';')
+end
+
 function M.newRoute()
   if not guard() then return end
   st.settingsDraft = nil
@@ -727,7 +737,7 @@ function M.editRoute(id)
   local trace = routeStore.routeTrace(route)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
                           original = route, traceLength = trace and trace.length }
-  barriers.resetDump()
+  barriers.resetDump(dumpKey(route))   -- (kept: the same route, till its checkpoints change)
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -1382,16 +1392,6 @@ end
 -- next run's Start.
 local function barriersDown()
   st.barriersUp, st.barriersLeft = nil, nil
-end
-
--- A route as it is now, for the barriers' debugging file (kept through
--- opening it again, not once it's changed): its id and checkpoints.
-local function dumpKey(route)
-  local parts = { tostring(route.id) }
-  for _, c in ipairs(route.checkpoints or {}) do
-    parts[#parts + 1] = string.format('%.6f,%.6f', tonumber(c.lat) or 0, tonumber(c.lon) or 0)
-  end
-  return table.concat(parts, ';')
 end
 
 local function startSession(route)
