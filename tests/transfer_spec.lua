@@ -18,7 +18,8 @@ local function route(extra)
     barriers = { planner = 1, madeAt = '2026-11-19T16:20:00Z',
                  sets = { { cp = 2, type = 'bendExit', lat = 43.9702, lon = 7.3935, alt = 1550, heading = 30, count = 3 },
                           { cp = 2, type = 'bendOutside', lat = 43.9703, lon = 7.3936, alt = 1550, heading = 90, count = 2,
-                            curve = 12.5 } } },
+                            curve = 12.5 },
+                          { cp = 2, type = 'sideExit', lat = 43.9704, lon = 7.3937, alt = 1550, heading = 180, count = 1 } } },
   }
   for k, v in pairs(extra or {}) do r[k] = v end
   return r
@@ -59,8 +60,9 @@ describe('import', function()
     assert.equal('Col de Turini', r.name); assert.equal('sprint', r.type); assert.is_nil(r.id)
     assert.equal(1500, r.estimatedDistance)   -- the map's length
     assert.equal(3, #r.trace.points); assert.is_true(r.checkpoints[2].needsAlt); assert.is_nil(r.checkpoints[2].alt)
-    assert.equal(2, #r.barriers.sets); assert.equal(3, r.barriers.sets[1].count)
+    assert.equal(3, #r.barriers.sets); assert.equal(3, r.barriers.sets[1].count)
     assert.equal(12.5, r.barriers.sets[2].curve, 'a bent set\'s curve')
+    assert.equal('sideExit', r.barriers.sets[3].type, 'an exit row (optional) kept')
     local plain = transfer.validate(transfer.toExport(route(), false))
     assert.is_nil(plain.trace); assert.is_nil(plain.barriers)
     assert.truthy(plain.estimatedDistance > 0 and plain.estimatedDistance ~= 812)   -- worked out again

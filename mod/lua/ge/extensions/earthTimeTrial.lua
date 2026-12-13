@@ -2706,6 +2706,7 @@ update = function(dtReal, dtSim, _dtRaw)
   -- off in the settings (a run keeps a plan of them all the same)
   barriers.SHOW_DEBUG = settings.devGet('devBarrierDebug', DEV) and true or false
   barriers.OPTIONAL_SHOWN.bendOutside = settings.get('bendBarriers') and true or false
+  barriers.OPTIONAL_SHOWN.sideExit = settings.get('exitBarriers') and true or false
   if (st.mode ~= 'recording' and st.mode ~= 'run') or not settings.get('barriers') then
     barriers.update(nil, false, nil, dtReal)
   end

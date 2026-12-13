@@ -923,6 +923,10 @@
                     ng-model="settingsForm.bendBarriers" ng-disabled="!settingsForm.barriers"
                     ng-change="settingChanged('bendBarriers')"> Bend Barriers
         <span class="hint">Show the way round sharp bends</span></label>
+      <label class="setting sub" ng-class="{ off: !settingsForm.barriers }"><input type="checkbox"
+                    ng-model="settingsForm.exitBarriers" ng-disabled="!settingsForm.barriers"
+                    ng-change="settingChanged('exitBarriers')"> Exit Barriers
+        <span class="hint">Block every road off the route</span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Creation</div>
       <label class="setting"><input type="checkbox" ng-model="settingsForm.roadSnapGps"

@@ -62,11 +62,23 @@ M.ROW_TYPES = {
   ringBehind = true,   -- across the ring behind where the route joins it (a small roundabout)
   ringIsland = true,   -- on a roundabout's island, straight ahead where the route joins it
   bendOutside = true,  -- on the outside of a sharp bend, straight ahead of the way in, showing the way it turns
+  sideExit = true,     -- across a road off the route anywhere along it (a junction the route runs through)
 }
 -- Rows only stood with their setting on (OPTIONAL_SHOWN: the type -> true);
 -- planned and stored all the same, so they're ready when it's turned on
-M.OPTIONAL = { bendOutside = true }
-M.OPTIONAL_SHOWN = { bendOutside = true }
+M.OPTIONAL = { bendOutside = true, sideExit = true }
+M.OPTIONAL_SHOWN = { bendOutside = true, sideExit = false }
+-- The model a row's barriers are (its type -> the shape; else SHAPE), and
+-- their length (else LENGTH)
+M.SHAPES = { sideExit = '/art/shapes/race/s_concrete_race_barrier.dae' }
+M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, to be measured in the game)
+-- Exits (sideExit): at each junction the route's line runs through, every
+-- other road off it...
+M.EXIT_DRIVE = 0.7     -- ...made, a minor road or more: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)...
+M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
+M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
+M.EXIT_MATCH = 5      -- m: a junction's exits kept this near the same junction's, as the car passes, are its (planned again)
+M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven (stored plans stand as far as any)
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
 M.BEND_GRADUAL = 0.85  -- ...unless gentle for its turn: m round (its length over its turn) over this times its degrees...
@@ -534,7 +546,10 @@ end
 -- (how far round from straight on roads count as on the way to the road
 -- taken, so blocked), len (one barrier's length), prefix (for the keys).
 -- Returns how many roads were blocked and a note for the log.
-local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, len, prefix, nodes, adj)
+-- opts (exits): { kind, keep (r -> whether to block road r), fewer }: every
+-- road but those arrived on and left by that keep allows, a row of kind
+-- across it, fewer barriers in it (at least one), nothing else.
+local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, len, prefix, nodes, adj, opts)
   local widest = 0
   for _, r in ipairs(found) do widest = math.max(widest, r.radius) end
   local s = math.max(M.MOUTH_MIN, widest + M.MOUTH_GAP)
@@ -555,7 +570,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local px, py = c.x + dx * dist + ax * mid, c.y + dy * dist + ay * mid
     local pz = sz / #pts
     if at then px, py, pz = at.x, at.y, at.z or pz end
-    local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)))
+    local count = math.max(1, math.min(M.MAX_PER_ROAD, math.ceil(width / len - 0.01)) - (opts and opts.fewer or 0))
     -- facing back at the junction, its arrows pointing the way the route
     -- turns, as seen from the junction (chevrons on a bend): from the -y
     -- side they point to +x, so +y goes along (dx, dy) for a right turn,
@@ -668,6 +683,12 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local dx, dy = unit(sx, sy)
     if dx then return dx, dy end
     return r.x, r.y
+  end
+  if opts then
+    for _, r in ipairs(found) do
+      if r ~= arrive and r ~= leave and opts.keep(r) then block(r, M.signedAngle(fx, fy, r.x, r.y), true, opts.kind) end
+    end
+    return blocked, ''
   end
   for _, r in ipairs(found) do
     local a = M.signedAngle(fx, fy, r.x, r.y)
@@ -1373,6 +1394,7 @@ function M.fromSets(sets, len, prefix)
   for i, st in ipairs(sets or {}) do
     local arx, ary = unit(st.arx or 1, st.ary or 0)
     local n = math.max(1, math.floor(st.count or 1))
+    local len = M.LENGTHS[st.type] or len
     if arx and st.curve and st.curve ~= 0 and n > 1 then
       -- bent round
       for k, b in ipairs(curvedRow(st.x, st.y, st.z or 0, arx, ary, n, len, st.curve)) do
@@ -1900,6 +1922,137 @@ function M.roundabouts(graph, line, carPos, range)
   return out
 end
 
+-- ---------------------------------------------------------------------------
+-- Exits (sideExit rows): every road off the route at each junction it runs
+-- through, not only where it turns.
+-- ---------------------------------------------------------------------------
+
+-- The junctions the route's line runs through within range m of carPos (nil:
+-- all): graph nodes with three or more roads, the line within the node's
+-- half width and ON_ROAD of it, those within ARM_RADIUS of one nearer the
+-- line left out (a big junction's several nodes are one), none within
+-- avoid's { q, radius } (a roundabout's: 2 radius and ARM_RADIUS). A list of
+-- { c, along (m along the line), key } in the order the line passes them.
+function M.exitJunctions(graph, line, carPos, range, avoid)
+  local nodes = graph and graph.nodes
+  if not nodes or not line or #line < 2 then return {} end
+  graph.index = graph.index or M.index(nodes)
+  local adj = graph.index.adj
+  local list = {}
+  for id, n in pairs(nodes) do
+    if not carPos or not range or dist2d(n.pos, carPos) <= range then
+      local k = 0
+      for _ in pairs(adj[id] or {}) do k = k + 1 end
+      if k >= 3 then
+        local along, d = alongLine(line, n.pos)
+        if d <= (n.radius or 3) + M.ON_ROAD then
+          local far = true
+          for _, a in ipairs(avoid or {}) do
+            if dist2d(a.q, n.pos) <= 2 * a.radius + M.ARM_RADIUS then far = false; break end
+          end
+          if far then list[#list + 1] = { c = { x = n.pos.x, y = n.pos.y, z = n.pos.z or 0 }, along = along, d = d } end
+        end
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a.d < b.d end)
+  local out = {}
+  for _, j in ipairs(list) do
+    local near = false
+    for _, o in ipairs(out) do if dist2d(o.c, j.c) <= M.ARM_RADIUS then near = true; break end end
+    if not near then out[#out + 1] = j end
+  end
+  table.sort(out, function(a, b) return a.along < b.along end)
+  for _, j in ipairs(out) do j.key = 'exit' .. math.floor(j.along / 10 + 0.5) end
+  return out
+end
+
+-- The part of a line within reach m along it either side of d m along it.
+local function lineAround(line, d, reach)
+  local out, run = {}, 0
+  for i = 1, #line do
+    if i > 1 then run = run + dist2d(line[i - 1], line[i]) end
+    if run >= d - reach and run <= d + reach then
+      if #out == 0 and i > 1 then out[1] = line[i - 1] end
+      out[#out + 1] = line[i]
+    elseif run > d + reach then
+      out[#out + 1] = line[i]
+      break
+    end
+  end
+  return out
+end
+
+-- A junction's exit rows (j from exitJunctions): across every road off it
+-- but the two the route's line takes, made (EXIT_DRIVE or more drivable)
+-- and not one way only into the junction, EXIT_FEWER fewer barriers than
+-- straight on, the arrows (the race barrier's lines) the way the route
+-- goes on. Returns the list and a note for the log.
+function M.planExits(j, graph, line, length)
+  local nodes = graph and graph.nodes
+  if not nodes then return nil, 'no road graph' end
+  graph.index = graph.index or M.index(nodes)
+  local adj = graph.index.adj
+  local c = j.c
+  -- (another part of the route through it, or near: a crossing, as for a
+  -- turn's rows, none; the line more than 3 CROSS_NEAR along from here)
+  local run = 0
+  for i = 1, #line - 1 do
+    local l = dist2d(line[i], line[i + 1])
+    if (run + l < j.along - 3 * M.CROSS_NEAR or run > j.along + 3 * M.CROSS_NEAR)
+        and M.segDist(line[i], line[i + 1], c) <= M.CROSS_NEAR then
+      return {}, 'another part of the route passes it'
+    end
+    run = run + l
+  end
+  local pieces = piecesNear(graph.index, c, M.SCAN)
+  if #pieces == 0 then return nil, 'no road near it in the graph' end
+  local path = lineAround(line, j.along, M.SCAN)
+  local found = arms(nodes, adj, pieces, c, M.ARM_RADIUS, path)
+  local arrive, leave, fx, fy = pathArms(path, c, M.ARM_RADIUS, found)
+  if not arrive then return {}, 'the line doesn\'t run through it' end
+  local function keep(r)
+    local drive, inOnly = nil, true
+    for _, q in ipairs(r.pts) do
+      local e = q.piece
+      if e.drive then drive = math.max(drive or 0, e.drive) end
+      -- (one way only, towards the junction: from its outer end to its inner)
+      local inner, outer = e.ia, e.ib
+      if dist2d(e.b, c) < dist2d(e.a, c) then inner, outer = e.ib, e.ia end
+      if oneWayTo(nodes, outer, inner) ~= true then inOnly = false end
+    end
+    return (drive == nil or drive >= M.EXIT_DRIVE) and not inOnly
+  end
+  local out = {}
+  local len = length or M.LENGTHS.sideExit or M.LENGTH
+  local n = junctionRows(out, c, found, arrive, leave, fx, fy, 0, 0, len, j.key .. ':', nodes, adj,
+    { kind = 'sideExit', keep = keep, fewer = M.EXIT_FEWER })
+  return out, string.format('%d road(s) off of %d blocked', n, #found - 2)
+end
+
+-- Exit barriers (sideExit) left out where another row's barrier, not an
+-- optional row's, stands within EXIT_COVERED m (a turn's rows block that
+-- road already). list: barriers or sets, each { x, y, type }.
+function M.dropCovered(list)
+  local others = {}
+  for _, b in ipairs(list) do
+    if b.type ~= 'sideExit' and not M.OPTIONAL[b.type] then others[#others + 1] = b end
+  end
+  if #others == 0 then return list end
+  local out = {}
+  for _, b in ipairs(list) do
+    local covered = false
+    if b.type == 'sideExit' then
+      for _, o in ipairs(others) do
+        if dist2d(o, b) <= M.EXIT_COVERED then covered = true; break end
+      end
+    end
+    if not covered then out[#out + 1] = b end
+  end
+  return out
+end
+
+
 -- A row of barriers centred at (px, py, pz) across direction (dx, dy) (the
 -- road's way, unit), width m wide; right: its arrows to the right of
 -- someone looking along (dx, dy), else to the left. Added to list.
@@ -2382,15 +2535,28 @@ local function gameGraph()
   return cached
 end
 
+-- (each model's size, once one's made: logged with SHOW_DEBUG, to check
+-- LENGTHS against)
+local measured = {}
+
 local function gameMake(b)
   local o = createObject('TSStatic')
-  o:setField('shapeName', 0, M.SHAPE)
+  local shape = M.SHAPES[b.type] or M.SHAPE
+  o:setField('shapeName', 0, shape)
   o:setField('collisionType', 0, 'Collision Mesh')
   o:setField('decalType', 0, 'None')
   o.canSave = false
   o:setPosRot(b.x, b.y, b.z, 0, 0, 0, 1)
   o:registerObject('')
   scenetree.MissionGroup:addObject(o)
+  if M.SHOW_DEBUG and not measured[shape] then
+    measured[shape] = true
+    local okB, ext = pcall(function() return o:getWorldBox():getExtents() end)
+    local lg = rawget(_G, 'log')
+    if okB and ext and lg then
+      lg('I', 'earthTimeTrial', string.format('barriers: %s is %.2f x %.2f x %.2f m (unturned)', shape, ext.x, ext.y, ext.z))
+    end
+  end
   local q = gameRot(b.yaw, b.tilt)
   o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
   return o
@@ -2518,7 +2684,7 @@ local function ground(b)
   local hc = groundAt(b.x, b.y, b.z)
   local dz, tilt = hc and (hc - b.z) or 0, 0
   if b.ax then
-    local half = M.LENGTH / 2 - M.TILT_INSET
+    local half = (M.LENGTHS[b.type] or M.LENGTH) / 2 - M.TILT_INSET
     local h1 = groundAt(b.x - b.ax * half, b.y - b.ay * half, b.z)
     local h2 = groundAt(b.x + b.ax * half, b.y + b.ay * half, b.z)
     if h1 and h2 and half > 0.2 then
@@ -2558,6 +2724,12 @@ local function sync()
       if not (M.OPTIONAL[b.type] and not M.OPTIONAL_SHOWN[b.type]) then want[i .. ':' .. b.key] = b end
     end
   end
+  -- (an exit's row where a turn's already blocks that road: left out)
+  local all, keyOf = {}, {}
+  for key, b in pairs(want) do all[#all + 1] = b; keyOf[b] = key end
+  local kept = {}
+  for _, b in ipairs(M.dropCovered(all)) do kept[keyOf[b]] = true end
+  for key in pairs(want) do if not kept[key] then want[key] = nil end end
   for key in pairs(objs) do
     if not want[key] then removeKey(key) end
   end
@@ -2906,6 +3078,30 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
                                     plan = function(_, _, _, g, l) return M.planRoundabout(ring, g, pts, l) end }
             end
           end
+          -- exits: the junctions the line runs through near the car
+          local ringsAt = {}
+          for _, k in pairs(rings) do ringsAt[#ringsAt + 1] = { q = pointAlong(pts, k.along), radius = k.radius } end
+          local okJ, js = pcall(M.exitJunctions, graph, pts, carPos, M.EXIT_RANGE, ringsAt)
+          if not okJ then warn('finding junctions', js); js = {} end
+          for _, j in ipairs(js) do
+            local nearC, nd = nil, nil
+            for i = 1, #cps do
+              if cps[i] then
+                local e = dist2d(cps[i].pos, j.c)
+                if not nd or e < nd then nearC, nd = i, e end
+              end
+            end
+            local label = 'exits'
+            if nearC then
+              local cname = M.label(nearC, #cps, circuit)
+              label = nd <= M.CORNER_AT and ('exits at ' .. cname) or string.format('exits %d m from %s', math.floor(nd + 0.5), cname)
+            end
+            local q, ux, uy = pointAlong(pts, j.along)
+            cands[#cands + 1] = { i = j.key, label = label, cp = { pos = j.c, width = nearC and cps[nearC].width or nil },
+                                  prev = { x = q.x - ux * M.CORNER_REACH, y = q.y - uy * M.CORNER_REACH },
+                                  next = { x = q.x + ux * M.CORNER_REACH, y = q.y + uy * M.CORNER_REACH },
+                                  plan = function(_, _, _, g) return M.planExits(j, g, pts) end }
+          end
           if source ~= 'map' then
             source = 'map'
             debug(string.format('turns from the route map: %d turn(s) of %d deg or more', #corners, M.TURN_MIN), true)
@@ -3074,11 +3270,15 @@ local function recordPass(cps, circuit, carPos, pts, final)
     local c = cps[e.cp]
     return c and { x = c.pos.x + e.rel.x, y = c.pos.y + e.rel.y } or nil
   end
-  -- the entry kept for a turn or roundabout at pos, if there's one
-  local function known(pos)
+  -- the entry kept for a turn or roundabout at pos, if there's one (exit:
+  -- a junction's exits, matched only with exits, nearer)
+  local function known(pos, exit)
     for _, e in ipairs(rec.entries) do
       local q = at(e)
-      if q and dist2d(q, pos) <= M.REC_MATCH + (e.radius or 0) then return e end
+      if q and (e.kind == 'exit') == (exit == true) then
+        local reach = exit and M.EXIT_MATCH or (M.REC_MATCH + (e.radius or 0))
+        if dist2d(q, pos) <= reach then return e end
+      end
     end
   end
   -- a plan kept (or, made again, in place of the one kept: the roads round
@@ -3127,6 +3327,19 @@ local function recordPass(cps, circuit, carPos, pts, final)
       else
         local near = nearestCp(cps, c.pos)
         if near then keep(near, c.pos, {}, 'turn', nil, old) end
+      end
+    end
+  end
+  -- exits: each junction the line runs through, near the car and settled
+  local okJ, js = pcall(M.exitJunctions, graph, pts, carPos, M.SAVE_NEAR, ringsNear)
+  if not okJ then warn('finding junctions to keep', js); return end
+  for _, j in ipairs(js) do
+    if final or j.along + M.SETTLED <= total then
+      local near = nearestCp(cps, j.c)
+      if near then
+        local ok, list = pcall(M.planExits, j, graph, pts)
+        if not ok then warn('planning exits to keep', list)
+        else keep(near, j.c, list or {}, 'exit', nil, known(j.c, true)) end
       end
     end
   end
@@ -3196,7 +3409,7 @@ function M.recordFinish(cps, circuit, carPos, line, epoch)
       end
     else missing = missing + 1 end
   end
-  return out, missing == 0, missing
+  return M.dropCovered(out), missing == 0, missing
 end
 
 -- Remove every barrier. rebuild: also rebuild the collision now (not when

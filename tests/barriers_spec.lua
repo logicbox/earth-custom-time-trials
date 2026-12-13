@@ -21,6 +21,15 @@ local function graph(points, edges, radius)
   }
 end
 
+-- Sets or barriers split: those not exits (sideExit), and the exits.
+local function splitExits(list)
+  local rest, exits = {}, {}
+  for _, b in ipairs(list or {}) do
+    if b.type == 'sideExit' then exits[#exits + 1] = b else rest[#rest + 1] = b end
+  end
+  return rest, exits
+end
+
 -- A crossroads at the origin: roads 100 m north, south, east and west, each
 -- with a bend node half way (two links) so walks carry on through it.
 local function crossroads()
@@ -1271,6 +1280,87 @@ describe('barriers.roundabouts and planRoundabout', function()
   end)
 end)
 
+describe('barriers exits (sideExit)', function()
+  -- a road north up x = 0, the route along it; a road off east at the
+  -- origin, its link data given (drivability, one way)
+  local function tee(data, radius)
+    local g = graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, E = { 100, 0 } },
+      { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'E' } }, radius)
+    if data then g.nodes.J.links.E = data end
+    return g
+  end
+  local line = { p(0, -200), p(0, 0), p(0, 200) }
+  local function plan(g)
+    local js = barriers.exitJunctions(g, line)
+    assert.equal(1, #js, 'the junction the line runs through')
+    return barriers.planExits(js[1], g, line)
+  end
+
+  it('blocks a road off the route with EXIT_FEWER fewer barriers than straight on, the race barrier', function()
+    local list, why = plan(tee(nil, 4))
+    assert.truthy(#list > 0, why)
+    local L = barriers.LENGTHS.sideExit
+    local onward = math.min(barriers.MAX_PER_ROAD, math.ceil(2 * 4 / L - 0.01))
+    assert.equal(math.max(1, onward - barriers.EXIT_FEWER), #list, why)
+    for _, b in ipairs(list) do
+      assert.equal('sideExit', b.type)
+      assert.truthy(b.x > 4, 'across the road east, off the route\'s')
+      -- the race barrier's lines the way the route goes on (north)
+      assert.truthy(b.ary > 0.9, string.format('arrows (%.2f, %.2f)', b.arx, b.ary))
+    end
+    assert.equal('/art/shapes/race/s_concrete_race_barrier.dae', barriers.SHAPES.sideExit)
+  end)
+
+  it('blocks made roads only (EXIT_DRIVE), and not a road one way into the junction', function()
+    assert.truthy(#plan(tee({ drivability = barriers.EXIT_DRIVE })) > 0, 'a minor road')
+    assert.equal(0, #plan(tee({ drivability = barriers.EXIT_DRIVE - 0.1 })), 'a service road or track')
+    assert.equal(0, #plan(tee({ oneWay = true, inNode = 'E', outNode = 'J' })), 'one way in')
+    assert.truthy(#plan(tee({ oneWay = true, inNode = 'J', outNode = 'E' })) > 0, 'one way out')
+  end)
+
+  it('finds no junction off the line, nor one by a roundabout', function()
+    local g = tee()
+    assert.equal(0, #barriers.exitJunctions(g, { p(30, -200), p(30, 200) }), 'the line 30 m off')
+    assert.equal(0, #barriers.exitJunctions(g, line, nil, nil, { { q = p(0, 10), radius = 10 } }), 'a roundabout there')
+  end)
+
+  it('leaves out an exit row where another row blocks that road', function()
+    local list = {
+      { x = 10, y = 1, type = 'sideExit' }, { x = 10, y = -1, type = 'onward' },
+      { x = 10, y = 1 + barriers.EXIT_COVERED + 1, type = 'sideExit' },
+      { x = -10, y = 0, type = 'sideExit' }, { x = -10, y = 1, type = 'bendOutside' },
+    }
+    local kept = barriers.dropCovered(list)
+    assert.equal(4, #kept)
+    for _, b in ipairs(kept) do assert.is_false(b.x == 10 and b.y == 1, 'the covered one') end
+  end)
+
+  it('stands exit rows only with them shown, and makes them as the race barrier', function()
+    local made = {}
+    barriers.setGame({
+      graph = function() return tee() end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
+      move = function() end, remove = function() end, rebuild = function() end,
+      range = function() return barriers.RANGE end,
+    })
+    local cps = { cp(0, -200), cp(0, 200) }
+    local function whole() return line end
+    local ok, err = pcall(function()
+      barriers.OPTIONAL_SHOWN.sideExit = false
+      barriers.update(cps, false, p(0, -50), barriers.PLAN_EVERY, 1, false, whole)
+      assert.equal(0, #made, 'hidden by default')
+      barriers.OPTIONAL_SHOWN.sideExit = true
+      barriers.update(cps, false, p(0, -50), barriers.PLAN_EVERY, 1, false, whole)
+      assert.truthy(#made > 0, 'shown')
+      for _, o in ipairs(made) do assert.equal('sideExit', o.b.type) end
+    end)
+    barriers.OPTIONAL_SHOWN.sideExit = false
+    barriers.clear(false)
+    barriers.setGame(nil)
+    assert(ok, err)
+  end)
+end)
+
 describe('barriers.cornerCandidates', function()
   local cps = { cp(0, -300), cp(0, 25), cp(300, 25) }
 
@@ -1382,14 +1472,20 @@ describe('barriers.update', function()
     -- the origin moves 10 m east before the finish: the checkpoints given there
     local shifted = { cp(10, -300), cp(50, 0), cp(310, 0) }
     local whole = function() return { p(10, -300), p(10, 0), p(310, 0) } end
-    local sets, complete, missing = barriers.recordFinish(shifted, false, p(310, 0), whole)
+    local all, complete, missing = barriers.recordFinish(shifted, false, p(310, 0), whole)
     assert.is_true(complete, tostring(missing))
+    local sets, exits = splitExits(all)
     assert.equal(1, #sets, 'the row straight on')
     local st = sets[1]
     assert.equal('onward', st.type)
     assert.equal(2, st.cp, 'kept against the nearest checkpoint')
     assert.near(10, st.x, 1e-6, 'moved with the origin'); assert.truthy(st.y > 4)
     assert.equal(3, st.count)
+    -- and the road off west (the turn's inside): an exit row, EXIT_FEWER
+    -- fewer than straight on across a road as wide
+    assert.equal(1, #exits, 'the exit west')
+    assert.equal(math.max(1, st.count - barriers.EXIT_FEWER), exits[1].count)
+    assert.truthy(exits[1].x < 10, 'west of the crossroads')
     assert.is_false(barriers.recording())
   end)
 
@@ -1403,7 +1499,7 @@ describe('barriers.update', function()
     end
     local sets, complete = barriers.recordFinish(cps, false, p(300, 0), whole, 1)
     assert.is_true(complete)
-    assert.equal(1, #sets, 'the row straight on')
+    assert.equal(1, #splitExits(sets), 'the row straight on')
     assert.equal(0, #made, 'none stood')
   end)
 
@@ -1419,8 +1515,9 @@ describe('barriers.update', function()
     -- the roads in a moment later, the car still near
     g = full
     barriers.record(cps, false, p(0, -60), barriers.PLAN_EVERY, whole, true)
-    local sets, complete = barriers.recordFinish(cps, false, p(300, 0), whole)
+    local all, complete = barriers.recordFinish(cps, false, p(300, 0), whole)
     assert.is_true(complete)
+    local sets = splitExits(all)
     assert.equal(1, #sets, 'the row straight on, planned again with the roads there')
     assert.equal('onward', sets[1].type)
   end)
