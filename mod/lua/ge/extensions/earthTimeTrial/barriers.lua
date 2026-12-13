@@ -2542,13 +2542,15 @@ local function gameGraph()
   return cached
 end
 
--- Each model's base, m above (positive) or below its origin, measured from
--- the first one made (its world box, unturned): a model whose origin isn't
--- at its foot (the race barrier) is stood on its foot, not its origin. Its
--- size logged with SHOW_DEBUG, to check LENGTHS against.
+-- An added model's base (one in SHAPES, the race barrier: not SHAPE, the
+-- arrow barrier, stood on its origin as it always has been), m above
+-- (positive) or below its origin, measured from the first one made (its
+-- world box, unturned): its origin isn't at its foot, so it's stood on its
+-- foot. Its size logged with SHOW_DEBUG, to check LENGTHS against.
 local bases = {}
 
 local function gameBase(o, shape, z)
+  if shape == M.SHAPE then return 0 end
   if bases[shape] then return bases[shape] end
   local okB, box = pcall(function() return o:getWorldBox() end)
   local lo = okB and box and box.minExtents
@@ -2585,7 +2587,8 @@ end
 
 local function gameMove(o, b)
   local q = gameRot(b.yaw, b.tilt)
-  o:setPosRot(b.x, b.y, b.z - (bases[M.SHAPES[b.type] or M.SHAPE] or 0), q[1], q[2], q[3], q[4])
+  local shape = M.SHAPES[b.type] or M.SHAPE
+  o:setPosRot(b.x, b.y, b.z - (shape ~= M.SHAPE and bases[shape] or 0), q[1], q[2], q[3], q[4])
 end
 
 local function gameRemove(o) o:delete() end
