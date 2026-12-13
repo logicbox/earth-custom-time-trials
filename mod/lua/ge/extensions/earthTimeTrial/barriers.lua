@@ -77,6 +77,9 @@ M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, as measured in the 
 M.EXIT_DRIVE = 0.3     -- ...made, anything but a track: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)
 M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
 M.EXIT_BEHIND = 35     -- ...but not a road this near (degrees) the one arrived on, merging in from behind (an on-ramp)
+M.EXIT_BACK_SIDE = 90  -- ...or a road leaving within this many degrees of it...
+M.EXIT_OUT_FROM = 10   -- ...or one that runs that near it further out, from this many m along past ARM_RADIUS...
+M.EXIT_OUT_TO = 30     -- ...to this many
 M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_MATCH = 5      -- m: a junction's exits kept this near the same junction's, as the car passes, are its (planned again)
@@ -2050,8 +2053,51 @@ function M.planExits(j, graph, line, length)
   -- but a road merging in from behind, within EXIT_BEHIND of the road
   -- arrived on, an on-ramp, would take turning nearly all the way back:
   -- left open)
+  -- (the way a road runs further out, EXIT_OUT_FROM to EXIT_OUT_TO m along
+  -- it past where it crosses the circle: followed out from there, at each
+  -- node the way on nearest straight on; nil where it ends before that)
+  local function runsOut(r)
+    local q = r.pts[1]
+    local e = q.piece
+    local prev, cur = e.ia, e.ib
+    if dist2d(e.a, c) > dist2d(e.b, c) then prev, cur = e.ib, e.ia end
+    local at, run = q, 0
+    local from, to
+    for _ = 1, 64 do
+      local n = nodes[cur]
+      if not n then break end
+      local l = dist2d(at, n.pos)
+      local function point(d) local t = l > 0 and (d - run) / l or 0
+        return { x = at.x + (n.pos.x - at.x) * t, y = at.y + (n.pos.y - at.y) * t } end
+      if not from and run + l >= M.EXIT_OUT_FROM then from = point(M.EXIT_OUT_FROM) end
+      if run + l >= M.EXIT_OUT_TO then to = point(M.EXIT_OUT_TO); break end
+      run = run + l
+      local ux, uy = unit(n.pos.x - at.x, n.pos.y - at.y)
+      local best, bd = nil, nil
+      for k in pairs(adj[cur] or {}) do
+        local m = nodes[k]
+        if k ~= prev and m and ux then
+          local vx, vy = unit(m.pos.x - n.pos.x, m.pos.y - n.pos.y)
+          local d = vx and (ux * vx + uy * vy) or -2
+          if not bd or d > bd then best, bd = k, d end
+        end
+      end
+      if not best then break end
+      at, prev, cur = n.pos, cur, best
+    end
+    if not (from and to) then return nil end
+    return unit(to.x - from.x, to.y - from.y)
+  end
+  local backX, backY = runsOut(arrive)
   local function keep(r)
     if r.x * arrive.x + r.y * arrive.y >= math.cos(math.rad(M.EXIT_BEHIND)) then return false end
+    -- (or one leaving on the side arrived from, within EXIT_BACK_SIDE of
+    -- it, that further out runs back alongside it: a slip road joining
+    -- from behind, curving in to meet it)
+    if r.x * arrive.x + r.y * arrive.y >= math.cos(math.rad(M.EXIT_BACK_SIDE)) then
+      local ox, oy = runsOut(r)
+      if ox and backX and ox * backX + oy * backY >= math.cos(math.rad(M.EXIT_BEHIND)) then return false end
+    end
     local drive
     for _, q in ipairs(r.pts) do
       if q.piece.drive then drive = math.max(drive or 0, q.piece.drive) end

@@ -1360,6 +1360,21 @@ describe('barriers exits (sideExit)', function()
     assert.truthy(#plan(slip(inside, 1)) > 0, 'splitting off ahead')
   end)
 
+  it('leaves open a road off the side arrived from that curves round to run back alongside it', function()
+    -- off south-west, well over EXIT_BEHIND from the road south where it
+    -- leaves, then bending to run south beside it (to = its far end)
+    local function curving(to, flip)
+      local f = flip or 1
+      return graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, A = { -16, -9 * f }, B = { -20, -30 * f }, C = to },
+        { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'A' }, { 'A', 'B' }, { 'B', 'C' } }, 2)
+    end
+    local leaves = math.deg(math.atan2(16, 9))
+    assert.truthy(leaves > barriers.EXIT_BEHIND and leaves < barriers.EXIT_BACK_SIDE, 'leaves on the side arrived from')
+    assert.equal(0, #plan(curving({ -22, -120 })), 'runs back alongside')
+    assert.truthy(#plan(curving({ -120, -40 })) > 0, 'runs off west')
+    assert.truthy(#plan(curving({ -22, 120 }, -1)) > 0, 'the same ahead, running on alongside')
+  end)
+
   it('blocks a junction in the middle of a long straight piece of the line', function()
     local g = tee()
     local long = { p(0, -4 * barriers.SCAN), p(0, 4 * barriers.SCAN) }
