@@ -529,7 +529,11 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     for _, b in ipairs(list) do hi, lo = math.max(hi, b.x), math.min(lo, b.x) end
     local L = barriers.LENGTH
     assert.near(barriers.BEND_MAX * L / 2, hi + L / 2, 0.3, 'its east end')
-    assert.near(hi - lo, (barriers.BEND_COUNT - 1) * L, 0.01)
+    -- (end to end, bent round the corner by at most BEND_CURVE_MAX each)
+    for k = 2, #list do
+      local d = math.sqrt((list[k].x - list[k - 1].x) ^ 2 + (list[k].y - list[k - 1].y) ^ 2)
+      assert.near(L * math.cos(math.rad(barriers.BEND_CURVE_MAX / 2)), d, 0.1 * L)
+    end
     -- a left bend: arrows west
     local w = planLine({ p(0, -100), p(0, 0), p(-100, 0) }, graph({ S = { 0, -100 }, C = { 0, 0 }, W = { -100, 0 } },
       { { 'S', 'C' }, { 'C', 'W' } }))
@@ -565,6 +569,52 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     for i = 1, #pts - 1 do edges[i] = { names[i], names[i + 1] } end
     local tight, whyT = planLine(line, graph(pos, edges))
     assert.equal(barriers.BEND_COUNT, #tight, whyT)
+  end)
+
+  it('takes the road\'s way from the route\'s own road, not a road off it by the edge', function()
+    -- a shallow right bend (north, then 50 degrees right); a narrow track
+    -- leaves east from by the road's edge straight ahead, square across the
+    -- way in (the road out runs north-east)
+    local a = math.rad(50)
+    local ex, ey = 100 * math.sin(a), 100 * math.cos(a)
+    local g = graph({ S = { 0, -100 }, C = { 0, 0 }, E = { ex, ey }, J = { 0.8, 5.6 }, X = { 40, 5.6 } },
+      { { 'S', 'C' }, { 'C', 'E' }, { 'J', 'X' } })
+    g.nodes.J.radius, g.nodes.X.radius = 0.5, 0.5
+    local list, why = planLine({ p(0, -100), p(0, 0), p(ex, ey) }, g)
+    assert.truthy(#list > 0, why)
+    -- arrows turned up towards the road out (north-east), not along the track (east)
+    local mid = list[math.ceil(#list / 2)]
+    assert.truthy(mid.ary > 0.3, string.format('arrows (%.2f, %.2f)', mid.arx, mid.ary))
+  end)
+
+  it('lays a bent set end to end from its middle, and keeps its curve as a set', function()
+    local L = barriers.LENGTH
+    for _, n in ipairs({ 2, 3 }) do
+      local row = barriers.curvedRow(10, 20, 1, 1, 0, n, L, 15)
+      assert.equal(n, #row)
+      -- each barrier's end meets the next one's start
+      for k = 2, n do
+        local a, b = row[k - 1], row[k]
+        assert.near(a.x + a.arx * L / 2, b.x - b.arx * L / 2, 1e-6)
+        assert.near(a.y + a.ary * L / 2, b.y - b.ary * L / 2, 1e-6)
+        -- turned 15 degrees clockwise from the one before, along its arrows
+        assert.near(15, barriers.signedAngle(a.arx, a.ary, b.arx, b.ary), 1e-6)
+      end
+      -- as a set and back: the same barriers
+      for _, b in ipairs(row) do b.key, b.type, b.row = 'bend:1', 'bendOutside', { x = 10, y = 20, z = 1, arx = 1, ary = 0, curve = 15 } end
+      local sets = barriers.toSets(row, 1)
+      assert.equal(1, #sets)
+      assert.equal(15, sets[1].curve)
+      assert.near(10, sets[1].x, 1e-6); assert.near(20, sets[1].y, 1e-6)
+      local back = barriers.fromSets(sets, L)
+      for k = 1, n do
+        assert.near(row[k].x, back[k].x, 1e-6); assert.near(row[k].y, back[k].y, 1e-6)
+        assert.near(row[k].yaw, back[k].yaw, 1e-6)
+      end
+    end
+    -- the middle barrier of three: at the set's middle, its arrows the set's
+    local three = barriers.curvedRow(0, 0, 0, 0, 1, 3, L, 10)
+    assert.near(0, three[2].x, 1e-6); assert.near(0, three[2].y, 1e-6); assert.near(1, three[2].ary, 1e-6)
   end)
 
   it('stands it at the road\'s edge where the ground drops away there', function()

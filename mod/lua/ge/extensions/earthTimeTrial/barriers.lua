@@ -70,8 +70,9 @@ M.OPTIONAL_SHOWN = { bendOutside = true }
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
 M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in...
-M.BEND_MAX = 3         -- ...or this many where the road curves gently there...
-M.BEND_FIT = 5         -- (degrees the line driven turns, at most, over the row's length there)
+M.BEND_MAX = 3         -- ...or this many on a gentle bend (BEND_GENTLE m round or more, its turn over its length)...
+M.BEND_GENTLE = 80     -- (m: the radius of a gentle bend, at least)
+M.BEND_CURVE_MAX = 20  -- ...each barrier turned this many degrees from the next at most, round with the road...
 M.BEND_TURN = 0.75     -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
@@ -865,6 +866,43 @@ keepRows = function(list, path, at, len, others)
   return kept, dropped
 end
 
+-- A row of n barriers bent round (a set's curve): its middle at (x, y, z),
+-- its arrows (arx, ary) there, each barrier turned curve degrees from the
+-- one before, clockwise along the way its arrows point, laid end to end
+-- (k counting along its arrows, as fromSets lays a straight row).
+local function curvedRow(x, y, z, arx, ary, n, len, curve)
+  local h0 = atan2(arx, ary)   -- (radians clockwise from +y)
+  local c = math.rad(curve or 0)
+  local function head(k) return h0 + (k - (n + 1) / 2) * c end
+  local pos = {}
+  local mid = (n + 1) / 2
+  local function lay(from, to, step)
+    -- from the middle out: (x, y) the end the next barrier starts at
+    local px, py = x, y
+    if n % 2 == 1 then
+      local h = head(mid)
+      px, py = x + step * math.sin(h) * len / 2, y + step * math.cos(h) * len / 2
+    end
+    for k = from, to, step do
+      local h = head(k)
+      local sx, sy = math.sin(h) * len / 2, math.cos(h) * len / 2
+      pos[k] = { px + step * sx, py + step * sy, h }
+      px, py = px + step * 2 * sx, py + step * 2 * sy
+    end
+  end
+  if n % 2 == 1 then pos[mid] = { x, y, head(mid) } end
+  lay(math.floor(mid) + 1, n, 1)
+  lay(math.ceil(mid) - 1, 1, -1)
+  local out = {}
+  for k = 1, n do
+    local q = pos[k]
+    local bx, by = math.sin(q[3]), math.cos(q[3])
+    out[k] = { x = q[1], y = q[2], z = z, arx = bx, ary = by, ax = bx, ay = by, yaw = deg(atan2(-by, bx)) }
+  end
+  return out
+end
+M.curvedRow = curvedRow
+
 -- A turn's row on the outside of its bend (bendOutside): straight ahead of
 -- the way in (fx, fy) from where its first bend is (cp.start; else the
 -- point of the line driven, cp.path, nearest the turn), where that runs off
@@ -925,9 +963,14 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   -- driver) to along the road's edge there: the road piece by the edge
   -- running most across the way in (at a sharp corner, the road out, not
   -- the road in)
+  -- (the route's own road: pieces near the line driven, not a road off it)
+  local function ofRoute(e)
+    local m = { x = (e.a.x + e.b.x) / 2, y = (e.a.y + e.b.y) / 2 }
+    return nearLine(m) <= math.max(e.ra, e.rb) + M.ON_ROAD
+  end
   local tx, ty, across = nil, nil, nil
   for _, e in ipairs(pieces) do
-    if M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
+    if ofRoute(e) and M.segDist(e.a, e.b, edge) <= math.max(e.ra, e.rb) + 0.5 then
       local ux, uy = unit(e.b.x - e.a.x, e.b.y - e.a.y)
       if ux then
         local c = math.abs(ux * fx + uy * fy)
@@ -957,36 +1000,44 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   local dist = back + M.BEND_DEPTH / 2
   local cx, cy = edge.x + dx * dist, edge.y + dy * dist
   local cz = edge.z
-  -- BEND_COUNT barriers (BEND_MAX where the road curves gently there: the
-  -- line driven turning BEND_FIT degrees at most over the row's length,
-  -- about its point nearest the row), slid away from the turn (up to
+  -- BEND_COUNT barriers (BEND_MAX on a gentle bend: BEND_GENTLE m round or
+  -- more, its turn over its length), slid away from the turn (up to
   -- BEND_SLIDE m) where they'd reach the road out or the line (a shallow
-  -- bend's road out runs close by straight ahead); fewer where they still would
-  local P, S = cp.path, { 0 }
-  for i = 2, #P do S[i] = S[i - 1] + dist2d(P[i - 1], P[i]) end
-  local function wayAt(d)   -- the line's way d m along it
-    for i = 2, #P do
-      if S[i] >= d or i == #P then return unit(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) end
+  -- bend's road out runs close by straight ahead); fewer where they still
+  -- would. Bent round with the road: its way at the row's two ends (the
+  -- route's road's pieces nearest them), the turn between shared out
+  local gentle = (cp.bendLength or 0) / math.rad(math.abs(turn)) >= M.BEND_GENTLE
+  -- (the way of the route's road beside q: a piece q is alongside, not
+  -- past its end, near enough to be the road it stands by)
+  local function roadWay(q)
+    local best, bx, by = nil, nil, nil
+    for _, e in ipairs(pieces) do
+      if ofRoute(e) then
+        local ex, ey = e.b.x - e.a.x, e.b.y - e.a.y
+        local l2 = ex * ex + ey * ey
+        local t = l2 > 1e-9 and ((q.x - e.a.x) * ex + (q.y - e.a.y) * ey) / l2 or -1
+        local d = M.segDist(e.a, e.b, q)
+        if t >= 0 and t <= 1 and d <= math.max(e.ra, e.rb) + M.BEND_BACK + M.BEND_DEPTH + 2 and (not best or d < best) then
+          best, bx, by = d, unit(ex, ey)
+        end
+      end
     end
+    return bx, by
   end
-  local function fits(list)
-    local mid = list[math.floor((#list + 1) / 2)]
-    local q = #list % 2 == 0 and { x = (list[#list / 2].x + list[#list / 2 + 1].x) / 2,
-                                   y = (list[#list / 2].y + list[#list / 2 + 1].y) / 2 } or mid
-    local at, bd = 0, nil
-    for i = 1, #P - 1 do
-      local a, b = P[i], P[i + 1]
-      local ex, ey = b.x - a.x, b.y - a.y
-      local l2 = ex * ex + ey * ey
-      local t = l2 > 1e-9 and math.max(0, math.min(1, ((q.x - a.x) * ex + (q.y - a.y) * ey) / l2)) or 0
-      local d = sqrt((a.x + t * ex - q.x) ^ 2 + (a.y + t * ey - q.y) ^ 2)
-      if not bd or d < bd then bd, at = d, S[i] + t * sqrt(l2) end
-    end
-    local span = #list * len / 2
-    local ux, uy = wayAt(at - span)
-    local vx, vy = wayAt(at + span)
-    if not (ux and vx) then return false end
-    return deg(math.acos(math.max(-1, math.min(1, ux * vx + uy * vy)))) <= M.BEND_FIT
+  local function curveOf(list)
+    local n = #list
+    if n < 2 then return 0 end
+    local a, b = list[1], list[n]
+    local ux, uy = roadWay({ x = a.x - a.arx * len / 2, y = a.y - a.ary * len / 2 })
+    local vx, vy = roadWay({ x = b.x + b.arx * len / 2, y = b.y + b.ary * len / 2 })
+    if not (ux and vx) then return 0 end
+    -- (each along the row's arrows)
+    if ux * a.arx + uy * a.ary < 0 then ux, uy = -ux, -uy end
+    if vx * b.arx + vy * b.ary < 0 then vx, vy = -vx, -vy end
+    local t = M.signedAngle(ux, uy, vx, vy)
+    if t * turn < 0 then return 0 end   -- (only round the way it turns)
+    local c = t / (n - 1)
+    return math.max(-M.BEND_CURVE_MAX, math.min(M.BEND_CURVE_MAX, c))
   end
   local function clear(list)
     for _, b in ipairs(list) do
@@ -1009,7 +1060,18 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
       local sh = anchor + away * sl
       local list = {}
       makeRow(list, 'bend', cx + ax * sh, cy + ay * sh, cz, dx, dy, n * len, turn > 0, len, 'bendOutside')
-      if clear(list) and (i > 1 or fits(list)) then
+      -- (bent round: laid again from its middle and arrows)
+      local mx, my = cx + ax * sh, cy + ay * sh
+      local arx, ary = list[1].arx, list[1].ary   -- (its middle's)
+      local curve = curveOf(list)
+      if curve ~= 0 then
+        list = curvedRow(mx, my, cz, arx, ary, n, len, curve)
+        for k, b in ipairs(list) do b.key, b.first, b.type = 'bend:' .. k, k == 1, 'bendOutside' end
+      end
+      -- (the set it's kept as: its middle, its middle's arrows, its curve)
+      local row = { x = mx, y = my, z = cz, arx = arx, ary = ary, curve = curve }
+      for _, b in ipairs(list) do b.row = row end
+      if clear(list) and (i > 1 or gentle) then
         return list, string.format('a row on its outside, %d barrier(s)%s', n, drop and ' (at the edge: a drop)' or '')
       end
     end
@@ -1185,7 +1247,14 @@ function M.toSets(list, cp)
     for _, b in ipairs(row) do x, y, z = x + b.x, y + b.y, z + (b.z or 0) end
     local n = #row
     local arx, ary = unit(row[1].arx or 1, row[1].ary or 0)
-    out[#out + 1] = { cp = cp, type = row[1].type, x = x / n, y = y / n, z = z / n, arx = arx, ary = ary, count = n }
+    local set = { cp = cp, type = row[1].type, x = x / n, y = y / n, z = z / n, arx = arx, ary = ary, count = n }
+    -- (a row bent round: its middle, its middle's arrows and its curve)
+    local r = row[1].row
+    if r and r.curve and r.curve ~= 0 then
+      set.x, set.y, set.z, set.curve = r.x, r.y, r.z or set.z, r.curve
+      set.arx, set.ary = unit(r.arx, r.ary)
+    end
+    out[#out + 1] = set
   end
   return out
 end
@@ -1198,10 +1267,16 @@ function M.fromSets(sets, len, prefix)
   local out = {}
   for i, st in ipairs(sets or {}) do
     local arx, ary = unit(st.arx or 1, st.ary or 0)
-    if arx then
+    local n = math.max(1, math.floor(st.count or 1))
+    if arx and st.curve and st.curve ~= 0 and n > 1 then
+      -- bent round
+      for k, b in ipairs(curvedRow(st.x, st.y, st.z or 0, arx, ary, n, len, st.curve)) do
+        b.key, b.first, b.type, b.cp = string.format('%s%d:%d', prefix or 'set', i, k), k == 1, st.type, st.cp
+        out[#out + 1] = b
+      end
+    elseif arx then
       -- (the model's +x is the way its arrows point: see junctionRows' row)
       local yaw = deg(atan2(-ary, arx))
-      local n = math.max(1, math.floor(st.count or 1))
       for k = 1, n do
         local off = (k - (n + 1) / 2) * len
         out[#out + 1] = { key = string.format('%s%d:%d', prefix or 'set', i, k), x = st.x + arx * off, y = st.y + ary * off,
@@ -1347,6 +1422,7 @@ function M.corners(line, closed)
       end
       out[#out + 1] = { pos = { x = pos.x, y = pos.y, z = pos.z or 0 }, inx = a.x, iny = a.y, outx = b.x, outy = b.y,
                         start = { x = pa.x, y = pa.y, z = pa.z or 0 },   -- (where its first bend is)
+                        bendLength = S[g.last] - S[g.first],             -- (m from its first bend to its last)
                         turn = g.sum, path = path, span = span, others = others,
                         along = S[g.last], total = total }
     end
@@ -1379,7 +1455,8 @@ function M.cornerCandidates(corners, cps, circuit, carPos, range, keep, had)
       list[#list + 1] = { i = key, label = label, near = near, corner = c,
                           cp = { pos = c.pos, width = near and cps[near].width or nil,
                                                          path = c.path, turn = c.turn, span = c.span,
-                                                         others = c.others, start = c.start },
+                                                         others = c.others, start = c.start,
+                                                         bendLength = c.bendLength },
                           prev = { x = c.pos.x - c.inx * r, y = c.pos.y - c.iny * r },
                           next = { x = c.pos.x + c.outx * r, y = c.pos.y + c.outy * r } }
     end
@@ -2506,7 +2583,8 @@ local function dumpCheckpoint(label, c, graph, why, sets)
     e.sets = {}
     for _, st in ipairs(sets) do
       e.sets[#e.sets + 1] = { type = st.type, count = st.count, x = r1(st.x - c.cp.pos.x), y = r1(st.y - c.cp.pos.y),
-                              z = r1((st.z or 0) - (c.cp.pos.z or 0)), arx = r1(st.arx * 100) / 100, ary = r1(st.ary * 100) / 100 }
+                              z = r1((st.z or 0) - (c.cp.pos.z or 0)), arx = r1(st.arx * 100) / 100, ary = r1(st.ary * 100) / 100,
+                              curve = st.curve and r1(st.curve) or nil }
     end
   end
   -- (a later one with fewer roads, planned from further off or the car
@@ -2979,7 +3057,7 @@ function M.recordFinish(cps, circuit, carPos, line, epoch)
     if c then
       for _, st in ipairs(e.sets) do
         local q = { cp = st.cp, type = st.type, x = c.pos.x + st.x, y = c.pos.y + st.y, z = (c.pos.z or 0) + st.z,
-                    arx = st.arx, ary = st.ary, count = st.count }
+                    arx = st.arx, ary = st.ary, count = st.count, curve = st.curve }
         local crossed = false
         for _, sg in ipairs(others[e] or {}) do
           if M.segDist(sg[1], sg[2], q) <= M.CROSS_NEAR then crossed = true; break end

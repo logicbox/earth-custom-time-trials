@@ -2315,7 +2315,8 @@ local function storedBarriers(route, preview)
       local g = geo.toGame(st.lat, st.lon, st.alt)
       local d = geo.headingToGame(st.lat, st.lon, st.alt, st.heading)
       if not g or not d then return nil end
-      out[i] = { cp = st.cp, type = st.type, x = g.x, y = g.y, z = g.z, arx = d.x, ary = d.y, count = st.count }
+      out[i] = { cp = st.cp, type = st.type, x = g.x, y = g.y, z = g.z, arx = d.x, ary = d.y, count = st.count,
+                 curve = st.curve }
     end
     cache, cacheEpoch, cacheOf = out, epoch, b
     return out
@@ -2394,6 +2395,8 @@ local function keepBarriers(pos)
     end
     out[i] = { cp = q.cp, type = q.type, lat = lat, lon = lon, alt = alt,
                heading = geo.bearing(lat, lon, lat2, lon2), count = q.count }
+    -- (a row bent round: degrees each barrier turns from the one before)
+    if q.curve and q.curve ~= 0 then out[i].curve = math.floor(q.curve * 10 + 0.5) / 10 end
   end
   local planner, build = planAs()
   routeStore.setBarriers(route, out, planner, build)

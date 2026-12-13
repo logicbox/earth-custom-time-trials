@@ -26,6 +26,7 @@ M.TRACE_POINTS_MAX = 20000
 M.HEIGHTS_MAX = 1000
 M.SETS_MAX = 2000
 M.SET_COUNT_MAX = 20   -- barriers in one set
+M.SET_CURVE_MAX = 90   -- degrees each barrier of a bent set may turn from the one before, at most
 
 -- The keys each part may have (true: required).
 local ROUTE_KEYS = { format = true, name = true, type = true, checkpoints = true, cpType = false,
@@ -36,7 +37,8 @@ local CHECKPOINT_KEYS = { lat = true, lon = true, alt = false, heading = false, 
 local TRACE_KEYS = { length = true, points = true, heights = true, checkpoints = true, climb = true, minAlt = true,
                      maxAlt = true, descent = false, recordedAt = false }
 local BARRIERS_KEYS = { planner = true, build = false, madeAt = false, sets = true }
-local SET_KEYS = { cp = true, type = true, lat = true, lon = true, alt = true, heading = true, count = true }
+local SET_KEYS = { cp = true, type = true, lat = true, lon = true, alt = true, heading = true, count = true,
+                   curve = false }
 local CREATED_WITH_KEYS = { mod = false, game = false, earth = false }
 
 local function isNumber(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
@@ -191,6 +193,9 @@ local function checkBarriers(b, cps)
     if not isNumber(st.heading) then return nil, at .. 'heading must be a number' end
     if not isNumber(st.count) or st.count % 1 ~= 0 or st.count < 1 or st.count > M.SET_COUNT_MAX then
       return nil, at .. 'count must be a whole number from 1 to ' .. M.SET_COUNT_MAX
+    end
+    if st.curve ~= nil and (not isNumber(st.curve) or math.abs(st.curve) > M.SET_CURVE_MAX) then
+      return nil, at .. 'curve must be a number from ' .. -M.SET_CURVE_MAX .. ' to ' .. M.SET_CURVE_MAX
     end
   end
   local out = copy(b)

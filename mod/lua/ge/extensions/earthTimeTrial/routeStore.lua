@@ -12,8 +12,10 @@
 -- A route's map (trace.lua), once a clean run has recorded it, is kept in its
 -- route file, as `trace`; and the barriers planned along it (barriers.lua),
 -- as `barriers`: { planner, build (a dev build's), madeAt, sets = { {cp, type, lat, lon, alt,
--- heading, count}, ... } }, each set a row of barriers keyed to the
--- checkpoint nearest it, its heading the compass way its arrows point.
+-- heading, count, curve}, ... } }, each set a row of barriers keyed to the
+-- checkpoint nearest it, its heading the compass way its arrows point (its
+-- middle's), curve (optional, a bent row's) the degrees each barrier turns
+-- from the one before, clockwise along its arrows.
 --
 -- File access goes through a small backend (BeamNG's jsonReadFile /
 -- jsonWriteFile / FS by default) so tests can swap in an in-memory one.
