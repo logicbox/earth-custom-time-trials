@@ -2639,8 +2639,9 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
   if not cps then
     if active then
       debug('off (no run or route being made)')
-      -- (the debugging file starts again with the next run or route made)
-      active, status, noneSaid, source, cpDumped, dump, rings = false, {}, false, nil, {}, {}, {}
+      -- (the debugging file keeps what's saved till another route's opened:
+      -- resetDump; barriers go off after each run)
+      active, status, noneSaid, source, cpDumped, rings = false, {}, false, nil, {}, {}
     end
     if next(plans) or next(objs) then
       plans, planPos = {}, {}
@@ -2912,6 +2913,10 @@ end
 local rec = nil   -- { entries = { { cp, rel (from that checkpoint), sets (rel), kind, radius } }, left }
 
 -- Start keeping a plan (a run begins); stop (nil: none kept).
+-- Another route opened (for a run, or to make or edit): the debugging
+-- file starts again, so the last one's roads aren't in it.
+function M.resetDump() dump, cpDumped = {}, {} end
+
 function M.recordStart() rec = { entries = {}, left = 0 } end
 function M.recordStop() rec = nil end
 function M.recording() return rec ~= nil end

@@ -1600,17 +1600,25 @@ describe('barriers.update', function()
     assert.near(3, e.sets[1].x, 1e-6); assert.near(4, e.sets[1].y, 1e-6)
   end)
 
-  it('starts the debugging file again once the barriers go off: another route\'s not in it', function()
+  it('keeps the debugging file through the barriers going off after a run, and starts it again for another route', function()
     local saved
     local realWrite = rawget(_G, 'jsonWriteFile')
     _G.jsonWriteFile = function(_, data) saved = data end
     barriers.SHOW_DEBUG = true
     local old = 'checkpoint ' .. barriers.label(2, 3, false)
     local ok, err = pcall(function()
+      barriers.resetDump()
       barriers.update(route, false, p(0, -90), 0.1, 1)
       assert.is_not_nil(saved.checkpoints[old])
+      -- off after the run, then on again (the next run, its plan stored now):
+      -- what the first run saved is still there
       barriers.update(nil, false, nil, 0.1)
+      barriers.update(route, false, p(300, -10), barriers.PLAN_EVERY, 1, false, nil,
+        function() return { { cp = 3, type = 'onward', x = 300, y = 8, z = 0, arx = 1, ary = 0, count = 2 } } end)
+      assert.is_not_nil(saved.checkpoints[old], 'the first run\'s roads kept')
       -- another route: its first two checkpoints (the second its finish)
+      barriers.update(nil, false, nil, 0.1)
+      barriers.resetDump()
       barriers.update({ route[1], route[2] }, false, p(0, -90), barriers.PLAN_EVERY, 1)
     end)
     _G.jsonWriteFile, barriers.SHOW_DEBUG = realWrite, false

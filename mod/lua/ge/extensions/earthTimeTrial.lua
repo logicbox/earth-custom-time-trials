@@ -667,6 +667,7 @@ function M.newRoute()
   -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
   st.recorder.form = { name = '', circuit = false, cpType = routeStore.NEW_ROUTE_CP_TYPE }
+  barriers.resetDump()   -- (the debugging file: this route's roads only)
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -726,6 +727,7 @@ function M.editRoute(id)
   local trace = routeStore.routeTrace(route)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
                           original = route, traceLength = trace and trace.length }
+  barriers.resetDump()
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -1395,6 +1397,7 @@ local function startSession(route)
   -- BARRIERS_AFTER s after a sprint's finish, at once when a run's
   -- stopped, cancelled or restarted (st.barriersLeft: s till they go)
   st.barriersUp, st.barriersLeft = nil, nil
+  barriers.resetDump()   -- (the debugging file: this route's roads only)
   st.session = sessionMod.new(route, geo, { fastestRun = fastestRun })
   st.mode = 'run'
   -- its map, if a clean run has recorded one (else the next clean run does)
