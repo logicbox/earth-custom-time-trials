@@ -523,11 +523,22 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
       assert.truthy(math.abs(b.x) <= barriers.LENGTH, string.format('(%.1f, %.1f)', b.x, b.y))
       assert.truthy(b.arx > 0.9, 'arrows east: the way it turns')
     end
+    -- fewer than BEND_MAX: its end on the turn's side (east) where
+    -- BEND_MAX's would be, half BEND_MAX's length east of straight ahead
+    local hi, lo = -math.huge, math.huge
+    for _, b in ipairs(list) do hi, lo = math.max(hi, b.x), math.min(lo, b.x) end
+    local L = barriers.LENGTH
+    assert.near(barriers.BEND_MAX * L / 2, hi + L / 2, 0.3, 'its east end')
+    assert.near(hi - lo, (barriers.BEND_COUNT - 1) * L, 0.01)
     -- a left bend: arrows west
     local w = planLine({ p(0, -100), p(0, 0), p(-100, 0) }, graph({ S = { 0, -100 }, C = { 0, 0 }, W = { -100, 0 } },
       { { 'S', 'C' }, { 'C', 'W' } }))
     assert.equal(barriers.BEND_COUNT, #w)
     for _, b in ipairs(w) do assert.truthy(b.arx < -0.9, 'arrows west') end
+    -- (its end on the turn's side, west, where BEND_MAX's would be)
+    local west = math.huge
+    for _, b in ipairs(w) do west = math.min(west, b.x) end
+    assert.near(-barriers.BEND_MAX * L / 2, west - L / 2, 0.3, 'its west end')
   end)
 
   it('stands BEND_MAX on a gently rounded bend, turned part way to the road', function()
@@ -571,8 +582,14 @@ describe('barriers.planCheckpoint, the outside of a bend (bendOutside)', functio
     local list, why = planLine({ p(0, -100), p(0, 0), e }, g)
     assert.truthy(#list > 0, why)
     for _, b in ipairs(list) do assert.equal('bendOutside', b.type) end
-    -- (slid away from the turn, left, clear of the road out)
-    for _, b in ipairs(list) do assert.truthy(b.x < 0, string.format('(%.1f, %.1f)', b.x, b.y)) end
+    -- (clear of the road out, close by straight ahead on a shallow bend:
+    -- each barrier's ends past its edge)
+    for _, b in ipairs(list) do
+      for _, k in ipairs({ -1, 1 }) do
+        local q = p(b.x + b.ax * k * barriers.LENGTH / 2, b.y + b.ay * k * barriers.LENGTH / 2)
+        assert.truthy(barriers.segDist(p(0, 0), e, q) > 4 + barriers.BEND_EDGE, string.format('(%.1f, %.1f)', q.x, q.y))
+      end
+    end
     local _, e2 = bend(barriers.BEND_MIN - 10)
     assert.is_nil(barriers.corners({ p(0, -100), p(0, 0), e2 })[1], 'not a turn')
   end)

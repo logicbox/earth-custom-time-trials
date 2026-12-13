@@ -71,8 +71,8 @@ M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
 M.BEND_COUNT = 2       -- ...of this many barriers, straight ahead of the way in...
 M.BEND_MAX = 3         -- ...or this many where the road curves gently there...
-M.BEND_FIT = 10        -- (degrees the line driven turns, at most, over the row's length there)
-M.BEND_TURN = 0.5      -- ...turned this share of the way from facing the way in to along the road's edge...
+M.BEND_FIT = 5         -- (degrees the line driven turns, at most, over the row's length there)
+M.BEND_TURN = 0.75     -- ...turned this share of the way from facing the way in to along the road's edge...
 M.BEND_BACK = 1        -- ...its face this many m back from the road's edge...
 M.BEND_DEPTH = 0.6     -- (m, a barrier's depth, front to back, about)
 M.BEND_DROP = 1.5      -- ...unless the ground drops this many m below the road's edge there: then at the edge
@@ -992,7 +992,8 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
     for _, b in ipairs(list) do
       for _, e in ipairs({ -len / 2, 0, len / 2 }) do
         local q = { x = b.x + b.ax * e, y = b.y + b.ay * e }
-        if onRoad(q, M.BEND_EDGE) or nearLine(q) < M.LINE_CLEAR then return false end
+        -- (its face towards the road, half its depth in front of its middle, clear too)
+        if onRoad(q, M.BEND_EDGE + M.BEND_DEPTH / 2) or nearLine(q) < M.LINE_CLEAR then return false end
       end
     end
     return true
@@ -1001,8 +1002,11 @@ bendRow = function(cp, pieces, fx, fy, turn, len)
   local counts = { M.BEND_MAX }
   for n = M.BEND_COUNT, 1, -1 do counts[#counts + 1] = n end
   for i, n in ipairs(counts) do
+    -- (fewer than BEND_MAX: its end on the turn's side where BEND_MAX's
+    -- is, the barriers left off the other end)
+    local anchor = -away * (M.BEND_MAX - n) * len / 2
     for sl = 0, M.BEND_SLIDE, 0.5 do
-      local sh = away * sl
+      local sh = anchor + away * sl
       local list = {}
       makeRow(list, 'bend', cx + ax * sh, cy + ay * sh, cz, dx, dy, n * len, turn > 0, len, 'bendOutside')
       if clear(list) and (i > 1 or fits(list)) then
