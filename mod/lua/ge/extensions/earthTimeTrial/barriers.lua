@@ -71,7 +71,7 @@ M.OPTIONAL_SHOWN = { bendOutside = true, sideExit = false }
 -- The model a row's barriers are (its type -> the shape; else SHAPE), and
 -- their length (else LENGTH)
 M.SHAPES = { sideExit = '/art/shapes/race/s_concrete_race_barrier.dae' }
-M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, to be measured in the game)
+M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, as measured in the game: 3.07 x 0.75 x 1.21)
 -- Exits (sideExit): at each junction the route's line runs through, every
 -- other road off it...
 M.EXIT_DRIVE = 0.3     -- ...made, anything but a track: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)
@@ -173,7 +173,6 @@ M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
 M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
 M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
 M.GROUND_REACH = 5     -- m below it the ground may be (further: the measurement isn't trusted)
-M.BASE_MAX = 1.5      -- m: a model's base measured further than this from its origin isn't trusted (stood on its origin)
 M.REGROUND_MOVE = 4    -- m: a barrier moved further (its plan changed) has its ground measured again
 M.STALE_NEAR = 4.5     -- m: a new barrier this near where one stood before moving or going waits for the rebuild
 M.NEAR_SLACK = 50      -- m: a newer plan made no further than this beyond a kept one replaces it
@@ -2571,32 +2570,9 @@ local function gameGraph()
   return cached
 end
 
--- An added model's base (one in SHAPES, the race barrier: not SHAPE, the
--- arrow barrier, stood on its origin as it always has been), m above
--- (positive) or below its origin, measured from the first one made (its
--- world box, unturned): its origin isn't at its foot, so it's stood on its
--- foot. Its size logged with SHOW_DEBUG, to check LENGTHS against.
-local bases = {}
-
-local function gameBase(o, shape, z)
-  if shape == M.SHAPE then return 0 end
-  if bases[shape] then return bases[shape] end
-  local okB, box = pcall(function() return o:getWorldBox() end)
-  local lo = okB and box and box.minExtents
-  local base = lo and tonumber(lo.z) and (lo.z - z) or 0
-  -- (more than BASE_MAX off: not trusted)
-  if math.abs(base) > M.BASE_MAX then base = 0 end
-  bases[shape] = base
-  local lg = rawget(_G, 'log')
-  if M.SHOW_DEBUG and lg then
-    local okE, ext = pcall(function() return box:getExtents() end)
-    if okE and ext then
-      lg('I', 'earthTimeTrial', string.format('barriers: %s is %.2f x %.2f x %.2f m (unturned), its base %+.2f m from its origin',
-        shape, ext.x, ext.y, ext.z, base))
-    end
-  end
-  return base
-end
+-- (an added model's size, the first one made: logged with SHOW_DEBUG, to
+-- check LENGTHS against; not SHAPE, the arrow barrier)
+local measured = {}
 
 local function gameMake(b)
   local o = createObject('TSStatic')
@@ -2608,16 +2584,22 @@ local function gameMake(b)
   o:setPosRot(b.x, b.y, b.z, 0, 0, 0, 1)
   o:registerObject('')
   scenetree.MissionGroup:addObject(o)
-  local base = gameBase(o, shape, b.z)
+  if M.SHOW_DEBUG and shape ~= M.SHAPE and not measured[shape] then
+    measured[shape] = true
+    local okB, ext = pcall(function() return o:getWorldBox():getExtents() end)
+    local lg = rawget(_G, 'log')
+    if okB and ext and lg then
+      lg('I', 'earthTimeTrial', string.format('barriers: %s is %.2f x %.2f x %.2f m (unturned)', shape, ext.x, ext.y, ext.z))
+    end
+  end
   local q = gameRot(b.yaw, b.tilt)
-  o:setPosRot(b.x, b.y, b.z - base, q[1], q[2], q[3], q[4])
+  o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
   return o
 end
 
 local function gameMove(o, b)
   local q = gameRot(b.yaw, b.tilt)
-  local shape = M.SHAPES[b.type] or M.SHAPE
-  o:setPosRot(b.x, b.y, b.z - (shape ~= M.SHAPE and bases[shape] or 0), q[1], q[2], q[3], q[4])
+  o:setPosRot(b.x, b.y, b.z, q[1], q[2], q[3], q[4])
 end
 
 local function gameRemove(o) o:delete() end
