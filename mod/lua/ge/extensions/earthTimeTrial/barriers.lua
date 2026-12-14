@@ -76,11 +76,12 @@ M.LENGTHS = { sideExit = 3.07 }   -- (m: the race barrier's, as measured in the 
 -- other road off it...
 M.EXIT_DRIVE = 0.3     -- ...made, anything but a track: drivability at least this (BeamNG.Earth: residential 0.8, living street 0.5, service 0.4, track 0.2)
 M.EXIT_FEWER = 1       -- ...in a row of this many fewer barriers than one straight on across that road would have (at least one)...
-M.EXIT_BEHIND = 35     -- ...but not a road this near (degrees) the one arrived on, merging in from behind (an on-ramp)
-M.EXIT_BACK_SIDE = 90  -- ...or a road leaving within this many degrees of it...
-M.EXIT_OUT_FROM = 10   -- ...or one that runs that near it further out, from this many m along past ARM_RADIUS...
+M.EXIT_BACK_SIDE = 90  -- ...but not a road leaving within this many degrees of the one arrived on...
+M.EXIT_ALONGSIDE = 35  -- ...that runs this near (degrees) its way further out, from...
+M.EXIT_OUT_FROM = 10   -- ...this many m along past ARM_RADIUS...
 M.EXIT_OUT_TO = 30     -- ...to this many
 M.EXIT_MAX = 3         -- ...and this many at most
+M.EXIT_LEAN = 5        -- ...left out where its arrows lean this many degrees or more away from the way the route arrives and the way it leaves, out toward the road it blocks (a road joining from behind)
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven
 M.STORED_ROAD = 25     -- m: a stored plan's set stood once the road graph has a road this near it (its ground loaded)
@@ -2060,9 +2061,8 @@ function M.planExits(j, graph, line, length)
   end
   arrive, leave = split(arrive), split(leave)
   -- (one way or not: a time trial needn't keep to the rules of the road;
-  -- but a road merging in from behind, within EXIT_BEHIND of the road
-  -- arrived on, an on-ramp, would take turning nearly all the way back:
-  -- left open)
+  -- but a road joining from behind, an on-ramp, would take turning nearly
+  -- all the way back: left open, by its row's lean, below)
   -- (the way a road runs further out, EXIT_OUT_FROM to EXIT_OUT_TO m along
   -- it past where it crosses the circle: followed out from there, at each
   -- node the way on nearest straight on; nil where it ends before that)
@@ -2100,13 +2100,12 @@ function M.planExits(j, graph, line, length)
   end
   local backX, backY = runsOut(arrive)
   local function keep(r)
-    if r.x * arrive.x + r.y * arrive.y >= math.cos(math.rad(M.EXIT_BEHIND)) then return false end
-    -- (or one leaving on the side arrived from, within EXIT_BACK_SIDE of
+    -- (one leaving on the side arrived from, within EXIT_BACK_SIDE of
     -- it, that further out runs back alongside it: a slip road joining
     -- from behind, curving in to meet it)
     if r.x * arrive.x + r.y * arrive.y >= math.cos(math.rad(M.EXIT_BACK_SIDE)) then
       local ox, oy = runsOut(r)
-      if ox and backX and ox * backX + oy * backY >= math.cos(math.rad(M.EXIT_BEHIND)) then return false end
+      if ox and backX and ox * backX + oy * backY >= math.cos(math.rad(M.EXIT_ALONGSIDE)) then return false end
     end
     local drive
     for _, q in ipairs(r.pts) do
@@ -2122,6 +2121,24 @@ function M.planExits(j, graph, line, length)
   -- left out. Where the line runs off its road's middle, the road it's on
   -- can be taken for another: the row'd stand across the route)
   local onLine = {}
+  -- (and one whose arrows, square to its road where it stands, lean
+  -- EXIT_LEAN or more away from the way the route arrives and from the way
+  -- it leaves, out toward the row's own side: a road joining from behind,
+  -- or curving round to. Both: at a turn, a road on the far side of it is
+  -- square to the one, well off the other)
+  local leans = {}
+  local flip = M.FLIP and -1 or 1
+  local function leanFrom(b, wx, wy)
+    local side = wx * (b.y - c.y) - wy * (b.x - c.x)
+    if side == 0 then return 0 end
+    local ax, ay = b.arx * flip, b.ary * flip
+    return deg(atan2((wx * ay - wy * ax) * (side > 0 and 1 or -1), wx * ax + wy * ay))
+  end
+  for _, b in ipairs(out) do
+    if math.min(leanFrom(b, -arrive.x, -arrive.y), leanFrom(b, leave.x, leave.y)) >= M.EXIT_LEAN then
+      leans[b.key:match('^(.*):%d+$')] = true
+    end
+  end
   for _, b in ipairs(out) do
     for _, e in ipairs({ -len / 2, 0, len / 2 }) do
       local q = { x = b.x + b.ax * e, y = b.y + b.ay * e }
@@ -2132,12 +2149,17 @@ function M.planExits(j, graph, line, length)
   end
   local kept = {}
   for _, b in ipairs(out) do
-    if not onLine[b.key:match('^(.*):%d+$')] then kept[#kept + 1] = b end
+    local k = b.key:match('^(.*):%d+$')
+    if not onLine[k] and not leans[k] then kept[#kept + 1] = b end
   end
-  local dropped = 0
-  for _ in pairs(onLine) do dropped = dropped + 1 end
-  return kept, string.format('%d road(s) off of %d blocked%s', n - dropped, #found - 2,
-    dropped > 0 and string.format(' (%d left open: its row on the route\'s line)', dropped) or '')
+  local lined, leaned = 0, 0
+  for k in pairs(onLine) do lined = lined + 1 end
+  for k in pairs(leans) do if not onLine[k] then leaned = leaned + 1 end end
+  local open = {}
+  if lined > 0 then open[#open + 1] = string.format('%d with a row on the route\'s line', lined) end
+  if leaned > 0 then open[#open + 1] = string.format('%d joining from behind', leaned) end
+  return kept, string.format('%d road(s) off of %d blocked%s', n - lined - leaned, #found - 2,
+    #open > 0 and ' (left open: ' .. table.concat(open, ', ') .. ')' or '')
 end
 
 -- Exit barriers (sideExit) left out where another row's barrier, not an

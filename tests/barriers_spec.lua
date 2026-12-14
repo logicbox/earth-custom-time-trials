@@ -1363,31 +1363,35 @@ describe('barriers exits (sideExit)', function()
     end
   end)
 
-  it('leaves open a road merging in from behind, within EXIT_BEHIND of the road arrived on', function()
+  it('leaves open a road whose row\'s arrows lean EXIT_LEAN or more away from the route, joining from behind', function()
     local r = 2
+    -- a road off east, deg from the road south (from -1: behind; 1: ahead);
+    -- its row square to it, its arrows north 90 - deg off the route's way
     local function slip(deg, from)
       local a = math.rad(deg)
       return graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, E = { 100 * math.sin(a), from * 100 * math.cos(a) } },
         { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'E' } }, r)
     end
-    local inside, outside = barriers.EXIT_BEHIND - 5, barriers.EXIT_BEHIND + 10
-    assert.equal(0, #plan(slip(inside, -1)), 'merging in from behind (south, the way the route came)')
-    assert.truthy(#plan(slip(outside, -1)) > 0, 'further round from the road arrived on')
-    assert.truthy(#plan(slip(inside, 1)) > 0, 'splitting off ahead')
+    local away, square = 90 - barriers.EXIT_LEAN - 3, 90 - barriers.EXIT_LEAN + 3
+    local list, why = plan(slip(away, -1))
+    assert.equal(0, #list, 'joining from behind (south, the way the route came)')
+    assert.truthy(why:find('joining from behind', 1, true), why)
+    assert.truthy(#plan(slip(square, -1)) > 0, 'nearer square to the route')
+    assert.truthy(#plan(slip(away, 1)) > 0, 'splitting off ahead')
   end)
 
   it('leaves open a road off the side arrived from that curves round to run back alongside it', function()
-    -- off south-west, well over EXIT_BEHIND from the road south where it
-    -- leaves, then bending to run south beside it (to = its far end)
+    -- off west, just behind square (its row's lean under EXIT_LEAN), then
+    -- bending to run south beside the road south (to = its far end)
     local function curving(to, flip)
       local f = flip or 1
-      return graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, A = { -16, -9 * f }, B = { -20, -30 * f }, C = to },
+      return graph({ S = { 0, -200 }, J = { 0, 0 }, N = { 0, 200 }, A = { -16, -0.5 * f }, B = { -20, -21 * f }, C = to },
         { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'A' }, { 'A', 'B' }, { 'B', 'C' } }, 2)
     end
-    local leaves = math.deg(math.atan2(16, 9))
-    assert.truthy(leaves > barriers.EXIT_BEHIND and leaves < barriers.EXIT_BACK_SIDE, 'leaves on the side arrived from')
+    local leaves = math.deg(math.atan2(16, 0.5))
+    assert.truthy(90 - leaves < barriers.EXIT_LEAN and leaves < barriers.EXIT_BACK_SIDE, 'leaves on the side arrived from')
     assert.equal(0, #plan(curving({ -22, -120 })), 'runs back alongside')
-    assert.truthy(#plan(curving({ -120, -40 })) > 0, 'runs off west')
+    assert.truthy(#plan(curving({ -120, -30 })) > 0, 'runs off west')
     assert.truthy(#plan(curving({ -22, 120 }, -1)) > 0, 'the same ahead, running on alongside')
   end)
 
