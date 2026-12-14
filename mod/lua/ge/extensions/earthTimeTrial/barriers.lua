@@ -562,9 +562,9 @@ end
 -- Returns how many roads were blocked and a note for the log.
 -- opts (exits): { kind, keep (r -> whether to block road r), fewer, most }:
 -- every road but those arrived on and left by that keep allows, a row of
--- kind across it as wide as the road's own link (not the junction node's,
--- as wide as its widest road), fewer barriers in it (at least one, most at
--- most), nothing else.
+-- kind across it, fewer barriers in it (at least one, most at most),
+-- nothing else. Every row is as wide as the road it stands across, its own
+-- link's (not the junction node's, as wide as its widest road).
 local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, len, prefix, nodes, adj, opts)
   local widest = 0
   for _, r in ipairs(found) do widest = math.max(widest, r.radius) end
@@ -578,7 +578,7 @@ local function junctionRows(out, c, found, arrive, leave, fx, fy, turn, inner, l
     local lo, hi, sz = math.huge, -math.huge, 0
     for _, q in ipairs(pts) do
       local o = (q.x - c.x) * ax + (q.y - c.y) * ay
-      local qr = opts and q.own or q.radius
+      local qr = q.own or q.radius
       lo, hi = math.min(lo, o - qr), math.max(hi, o + qr)
       sz = sz + q.z
     end

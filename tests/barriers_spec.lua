@@ -88,6 +88,17 @@ describe('barriers.planCheckpoint', function()
     assert.near(-3, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(3, xs[3], 1e-6)
   end)
 
+  it('sizes the row straight on to that road\'s own link, not the wide junction node', function()
+    -- the junction's node as wide as a big road; the road north a narrow one
+    local g = crossroads()
+    local wide, own = barriers.MAX_PER_ROAD * 3 / 2, 2
+    g.nodes.J.radius, g.nodes.N1.radius = wide, wide
+    g.nodes.J.links.N1 = { inRadius = own, outRadius = own }
+    local north = byRoad(barriers.planCheckpoint(cp(0, 0), p(0, -300), p(300, 0), g, 3))['0']
+    assert.equal(math.max(1, math.min(barriers.MAX_PER_ROAD, math.ceil(2 * own / 3 - 0.01))), #north)
+    assert.truthy(#north < math.min(barriers.MAX_PER_ROAD, math.ceil(2 * wide / 3 - 0.01)), 'fewer than the node\'s width takes')
+  end)
+
   it('points the arrows towards the road taken', function()
     -- right turn: straight on (north), the right is +x: the model's +y along
     -- the road (north, yaw 0) puts the viewer on its -y side, arrows to +x
