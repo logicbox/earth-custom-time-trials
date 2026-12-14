@@ -1374,7 +1374,7 @@ describe('barriers exits (sideExit)', function()
     end
   end)
 
-  it('leaves open a road whose row\'s arrows lean EXIT_LEAN or more away from the route, joining from behind', function()
+  it('leaves open a road running back EXIT_LEAN or more past square to the route where its row stands, joining from behind', function()
     local r = 2
     -- a road off east, deg from the road south (from -1: behind; 1: ahead);
     -- its row square to it, its arrows north 90 - deg off the route's way
@@ -1389,6 +1389,21 @@ describe('barriers exits (sideExit)', function()
     assert.truthy(why:find('joining from behind', 1, true), why)
     assert.truthy(#plan(slip(square, -1)) > 0, 'nearer square to the route')
     assert.truthy(#plan(slip(away, 1)) > 0, 'splitting off ahead')
+    -- straight back from the road left on (its arrows' way a toss-up), the
+    -- route arriving from 30 degrees east of south; out past ARM_RADIUS,
+    -- then bending off west (not back alongside the road arrived on)
+    for _, off in ipairs({ 0, 3 }) do
+      local a, o, out = math.rad(30), math.rad(off), barriers.ARM_RADIUS + 10
+      local ax, ay = out * math.sin(o), -out * math.cos(o)
+      local from = { 200 * math.sin(a), -200 * math.cos(a) }
+      local g = graph({ S = from, J = { 0, 0 }, N = { 0, 200 }, A = { ax, ay }, B = { ax - 100, ay } },
+        { { 'S', 'J' }, { 'J', 'N' }, { 'J', 'A' }, { 'A', 'B' } }, r)
+      local bent = { p(from[1], from[2]), p(0, 0), p(0, 200) }
+      local js = barriers.exitJunctions(g, bent)
+      list, why = barriers.planExits(js[1], g, bent)
+      assert.equal(0, #list, string.format('straight back, %d degrees east: %s', off, why))
+      assert.truthy(why:find('joining from behind', 1, true), why)
+    end
   end)
 
   it('leaves open a road off the side arrived from that curves round to run back alongside it', function()

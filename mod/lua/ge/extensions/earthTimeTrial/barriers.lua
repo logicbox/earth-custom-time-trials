@@ -81,7 +81,7 @@ M.EXIT_ALONGSIDE = 35  -- ...that runs this near (degrees) its way further out, 
 M.EXIT_OUT_FROM = 10   -- ...this many m along past ARM_RADIUS...
 M.EXIT_OUT_TO = 30     -- ...to this many
 M.EXIT_MAX = 3         -- ...and this many at most
-M.EXIT_LEAN = 5        -- ...left out where its arrows lean this many degrees or more away from the way the route arrives and the way it leaves, out toward the road it blocks (a road joining from behind)
+M.EXIT_LEAN = 5        -- ...left out where its road runs back this many degrees or more past square to the way the route arrives and the way it leaves, where its row stands (a road joining from behind: the row's arrows lean that far away from the route)
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven
 M.STORED_ROAD = 25     -- m: a stored plan's set stood once the road graph has a road this near it (its ground loaded)
@@ -2121,21 +2121,22 @@ function M.planExits(j, graph, line, length)
   -- left out. Where the line runs off its road's middle, the road it's on
   -- can be taken for another: the row'd stand across the route)
   local onLine = {}
-  -- (and one whose arrows, square to its road where it stands, lean
-  -- EXIT_LEAN or more away from the way the route arrives and from the way
-  -- it leaves, out toward the row's own side: a road joining from behind,
-  -- or curving round to. Both: at a turn, a road on the far side of it is
-  -- square to the one, well off the other)
+  -- (and one whose road, where its row stands, runs back EXIT_LEAN or
+  -- more past square to the way the route arrives and to the way it
+  -- leaves: a road joining from behind, or curving round to; its arrows,
+  -- square to it, lean that far away from the route. By the road, not the
+  -- arrows: for a road nearly straight back, which way they point is a
+  -- toss-up. Both: at a turn, a road on the far side of it is square to
+  -- the one, well behind the other)
   local leans = {}
-  local flip = M.FLIP and -1 or 1
-  local function leanFrom(b, wx, wy)
-    local side = wx * (b.y - c.y) - wy * (b.x - c.x)
-    if side == 0 then return 0 end
-    local ax, ay = b.arx * flip, b.ary * flip
-    return deg(atan2((wx * ay - wy * ax) * (side > 0 and 1 or -1), wx * ax + wy * ay))
+  local function back(b, wx, wy)
+    -- (the road's way out from the junction there: square to the row)
+    local ux, uy = -b.ay, b.ax
+    if ux * (b.x - c.x) + uy * (b.y - c.y) < 0 then ux, uy = -ux, -uy end
+    return deg(math.acos(math.max(-1, math.min(1, ux * wx + uy * wy)))) - 90
   end
   for _, b in ipairs(out) do
-    if math.min(leanFrom(b, -arrive.x, -arrive.y), leanFrom(b, leave.x, leave.y)) >= M.EXIT_LEAN then
+    if math.min(back(b, -arrive.x, -arrive.y), back(b, leave.x, leave.y)) >= M.EXIT_LEAN then
       leans[b.key:match('^(.*):%d+$')] = true
     end
   end
