@@ -1503,13 +1503,15 @@ describe('barriers.update', function()
 
   it('stands a stored plan as it is, planning nothing, and only the sets within range', function()
     local planned = false
-    g = { nodes = setmetatable({}, { __index = function() planned = true end }) }
+    local plan = barriers.planCheckpoint
+    barriers.planCheckpoint = function(...) planned = true; return plan(...) end
     local sets = {
       { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 },
       { cp = 3, type = 'tHead', x = 300, y = barriers.RANGE + 50, z = 0, arx = 0, ary = 1, count = 2 },
     }
     barriers.update(route, false, p(0, -100), 0.1, 1, false, nil, function() return sets end)
-    assert.is_false(planned, 'the road graph not looked at')
+    barriers.planCheckpoint = plan
+    assert.is_false(planned, 'nothing planned')
     assert.equal(3, barriers.count(), 'the near set\'s three; the far one out of range')
     local xs = {}
     for key, b in pairs(barriers.placed()) do
@@ -1522,14 +1524,25 @@ describe('barriers.update', function()
     assert.near(-L, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(L, xs[3], 1e-6)
   end)
 
-  it('stands a stored set only once the car\'s within STORED_RANGE (the ground there to stand it on)', function()
-    local sets = { { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 } }
+  it('stands a stored set only once the road graph has a road near it (its ground loaded)', function()
+    -- a set off the crossroads' roads, STORED_ROAD + 20 m east of its
+    -- eastern end, the car near
+    local x = 100 + barriers.STORED_ROAD + 20
+    local sets = { { cp = 2, type = 'onward', x = x, y = 0, z = 0, arx = 0, ary = 1, count = 3 } }
     local function stored() return sets end
-    assert.truthy(barriers.STORED_RANGE < barriers.RANGE, 'nearer than planning\'s range')
-    barriers.update(route, false, p(0, 8 - barriers.STORED_RANGE - 50), 0.1, 1, false, nil, stored)
-    assert.equal(0, barriers.count(), 'not yet')
-    barriers.update(route, false, p(0, 8 - barriers.STORED_RANGE + 10), barriers.PLAN_EVERY, 1, false, nil, stored)
-    assert.equal(3, barriers.count(), 'stood once near')
+    barriers.update(route, false, p(x, -100), 0.1, 1, false, nil, stored)
+    assert.equal(0, barriers.count(), 'not yet: no road there')
+    -- its road loads
+    local more = crossroads()
+    more.nodes.E.links.F = true
+    more.nodes.F = { pos = p(x + 100, 0), radius = 4, links = {} }
+    g = more
+    barriers.update(route, false, p(x, -100), barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(3, barriers.count(), 'stood once its road\'s there')
+    -- (and stays, the road graph gone again)
+    g = { nodes = {} }
+    barriers.update(route, false, p(x, -90), barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(3, barriers.count(), 'kept')
   end)
 
   it('keeps a plan on a run, each turn once the map\'s driven past it, moved with a rebase', function()

@@ -83,7 +83,7 @@ M.EXIT_OUT_TO = 30     -- ...to this many
 M.EXIT_MAX = 3         -- ...and this many at most
 M.EXIT_COVERED = 4     -- ...left out where another row's barrier (not an optional one) stands this near one of its barriers, m
 M.EXIT_RANGE = 300     -- m from the car: the junctions planned as it's driven
-M.STORED_RANGE = 300   -- m from the car: a stored plan's sets stood (the ground's collision loaded there, to stand them on)
+M.STORED_ROAD = 25     -- m: a stored plan's set stood once the road graph has a road this near it (its ground loaded)
 M.TURN_MIN = 45        -- degrees: a turn at least this sharp gets barriers
 M.BEND_MIN = 40        -- degrees: a turn of the route's map at least this sharp gets a row on its outside (bendOutside)...
 M.BEND_GRADUAL = 0.85  -- ...unless gentle for its turn: m round (its length over its turn) over this times its degrees...
@@ -3070,13 +3070,22 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
           debug(string.format('the route\'s stored plan: %d set(s) of barriers', #sets), true)
         end
         local fresh, near = {}, 0
+        -- (a set's roads loaded: the road graph has a road within STORED_ROAD
+        -- of it. Where they haven't, nor has the ground's collision, to
+        -- stand it on; planning waits for them the same way)
+        if graph and graph.nodes and not graph.index then graph.index = M.index(graph.nodes) end
+        local function loaded(st)
+          if not (graph and graph.index) then return false end
+          for _, e in ipairs(piecesNear(graph.index, st, M.STORED_ROAD)) do
+            if M.segDist(e.a, e.b, st) <= M.STORED_ROAD then return true end
+          end
+          return false
+        end
         for n, st in ipairs(sets) do
           local d = carPos and dist2d(st, carPos) or 0
           local key = 'cp' .. tostring(st.cp or 0)
-          -- (nearer than planning's range: the ground's collision there, to
-          -- stand them on as they're made, as a junction's exits are planned)
-          local near = math.min(range, M.STORED_RANGE)
-          if d <= near or (had[key] and d <= near + M.RANGE_KEEP) then
+          local standing = objs[key .. ':set' .. n .. ':1'] ~= nil
+          if (d <= range or (had[key] and d <= range + M.RANGE_KEEP)) and (standing or loaded(st)) then
             near = near + 1
             fresh[key] = fresh[key] or {}
             local label = st.cp and ('checkpoint ' .. M.label(st.cp, #cps, circuit)) or 'stored'
