@@ -1636,6 +1636,38 @@ describe('barriers.update', function()
     for key in pairs(barriers.placed()) do assert.truthy(key:find('^2:'), key) end
   end)
 
+  it('measures the ground again beside a barrier once the car\'s near, where it wasn\'t found when made', function()
+    local loaded, probes, movedTo = false, {}, {}
+    barriers.setGame({
+      graph = function() return g end,
+      make = function(b) local o = { b = b }; made[#made + 1] = o; return o end,
+      move = function(o, b) movedTo[#movedTo + 1] = b end,
+      remove = function() removed = removed + 1 end,
+      rebuild = function() rebuilds = rebuilds + 1 end,
+      range = function() return barriers.RANGE end,
+      -- (the ground's collision only there once the car's near)
+      ground = function(x, y, z) probes[#probes + 1] = p(x, y); if loaded then return z - 1 end end,
+    })
+    local sets = { { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 1 } }
+    local function stored() return sets end
+    local far = p(0, -(barriers.REGROUND_NEAR + 100))
+    barriers.update(route, false, far, 0.1, 1, false, nil, stored)
+    assert.equal(1, #made)
+    assert.near(0, made[1].b.z, 1e-6, 'at its planned height: no ground found')
+    loaded = true
+    barriers.update(route, false, far, barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(0, #movedTo, 'not measured again while the car\'s far')
+    probes = {}
+    barriers.update(route, false, p(0, -(barriers.REGROUND_NEAR - 10)), barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(1, #movedTo, 'measured again near')
+    assert.near(-1, movedTo[1].z, 1e-6, 'stood on the ground')
+    for _, q in ipairs(probes) do
+      assert.near(barriers.BESIDE, math.abs(q.y - 8), 1e-6, 'beside it, not under it')
+    end
+    barriers.update(route, false, p(0, -10), barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(1, #movedTo, 'once')
+  end)
+
   it('stands them on the ground, keeping that height when they move', function()
     local grounds = 0
     local movedTo = {}

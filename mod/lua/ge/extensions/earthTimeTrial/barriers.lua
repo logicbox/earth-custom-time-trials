@@ -175,6 +175,8 @@ M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
 M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
 M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
 M.GROUND_REACH = 5     -- m below it the ground may be (further: the measurement isn't trusted)
+M.REGROUND_NEAR = 150  -- m from the car: a barrier whose ground wasn't found when made is measured again (its collision loaded)
+M.BESIDE = 0.8         -- m either side of a barrier's line: where it's measured again (not its own top)
 M.REGROUND_MOVE = 4    -- m: a barrier moved further (its plan changed) has its ground measured again
 M.STALE_NEAR = 4.5     -- m: a new barrier this near where one stood before moving or going waits for the rebuild
 M.NEAR_SLACK = 50      -- m: a newer plan made no further than this beyond a kept one replaces it
@@ -2764,17 +2766,35 @@ local function groundAt(x, y, z)
   return nil
 end
 
+-- The ground just beside (x, y), BESIDE m either side of a barrier lying
+-- along (ax, ay), not under it (where it would be the barrier's own top):
+-- the side nearer z, or nil.
+local function groundBeside(ax, ay)
+  return function(x, y, z)
+    local best
+    for _, sd in ipairs({ -1, 1 }) do
+      local h = groundAt(x - ay * sd * M.BESIDE, y + ax * sd * M.BESIDE, z)
+      if h and (not best or math.abs(h - z) < math.abs(best - z)) then best = h end
+    end
+    return best
+  end
+end
+
 -- How far below (negative) or above b's planned height the ground is (0
 -- when it can't be measured), and its tilt (degrees its length rises
 -- towards the model's +x, from the ground under its two ends, TILT_INSET in:
--- 0 on a slope too steep, uneven or unmeasured).
-local function ground(b)
-  local hc = groundAt(b.x, b.y, b.z)
+-- 0 on a slope too steep, uneven or unmeasured); and whether it was found.
+-- at: where to measure (groundAt, under it, unless given).
+local function ground(b, at)
+  at = at or groundAt
+  local hc = at(b.x, b.y, b.z)
   local dz, tilt = hc and (hc - b.z) or 0, 0
+  local found = hc ~= nil
   if b.ax then
     local half = (M.LENGTHS[b.type] or M.LENGTH) / 2 - M.TILT_INSET
-    local h1 = groundAt(b.x - b.ax * half, b.y - b.ay * half, b.z)
-    local h2 = groundAt(b.x + b.ax * half, b.y + b.ay * half, b.z)
+    local h1 = at(b.x - b.ax * half, b.y - b.ay * half, b.z)
+    local h2 = at(b.x + b.ax * half, b.y + b.ay * half, b.z)
+    found = found or (h1 ~= nil and h2 ~= nil)
     if h1 and h2 and half > 0.2 then
       local t = deg(atan2(h2 - h1, 2 * half))
       local even = not hc or math.abs(hc - (h1 + h2) / 2) <= M.TILT_BEND
@@ -2791,7 +2811,7 @@ local function ground(b)
       end
     end
   end
-  return dz, tilt
+  return dz, tilt, found
 end
 
 -- b, as made or moved: at its planned height plus dz, tilted.
@@ -2802,6 +2822,31 @@ local function onGround(b, dz, tilt)
   c.z = b.z + (dz or 0)
   c.tilt = tilt
   return c
+end
+
+-- Barriers whose ground wasn't found when made (too far off for its
+-- collision to have loaded: a stored plan's stand as far as RANGE) measured
+-- again once the car's within REGROUND_NEAR, beside them, and stood on it;
+-- tried again each PLAN_EVERY till it's found.
+local function regroundNear(carPos)
+  if not carPos then return end
+  for _, e in pairs(objs) do
+    if e.found == false and (e.retry or 0) <= clock and dist2d(e.b, carPos) <= M.REGROUND_NEAR then
+      e.retry = clock + M.PLAN_EVERY
+      local dz, tilt, found = ground(e.b, groundBeside(e.b.ax or 1, e.b.ay or 0))
+      if found then
+        e.dz, e.tilt, e.found = dz, tilt, true
+        local ok, err = pcall(game.move, e.obj, onGround(e.b, dz, tilt))
+        if not ok then warn('moving one', err) end
+        counts.regrounded = (counts.regrounded or 0) + 1
+        dirty, quiet = true, 0
+      end
+    end
+  end
+  if counts.regrounded then
+    debug(string.format('stood %d on the ground, measured again near the car', counts.regrounded))
+    counts.regrounded = nil
+  end
 end
 
 -- Make, move or remove objects to match the plans.
@@ -2828,7 +2873,7 @@ local function sync()
       stale[#stale + 1] = { x = e.b.x, y = e.b.y }
       -- the same ground as when made (measuring again would find the barrier
       -- itself), unless its plan moved it well away in the same frame
-      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz, e.tilt = ground(b) end
+      if e.epoch == planEpoch and dist2d(e.b, b) > M.REGROUND_MOVE then e.dz, e.tilt, e.found = ground(b) end
       e.epoch = planEpoch
       local ok, err = pcall(game.move, e.obj, onGround(b, e.dz, e.tilt))
       if not ok then warn('moving one', err) end
@@ -2847,13 +2892,13 @@ local function sync()
     if not e and not wait then
       -- stood on the ground (the road graph's heights are the road's, not
       -- always the ground's where a barrier stands)
-      local dz, tilt = ground(b)
+      local dz, tilt, found = ground(b)
       counts.dzLo = math.min(counts.dzLo or dz, dz)
       counts.dzHi = math.max(counts.dzHi or dz, dz)
       counts.tiltMax = math.max(counts.tiltMax or 0, math.abs(tilt))
       local ok, o = pcall(game.make, onGround(b, dz, tilt))
       if ok and o then
-        objs[key] = { obj = o, b = b, dz = dz, tilt = tilt, epoch = planEpoch }
+        objs[key] = { obj = o, b = b, dz = dz, tilt = tilt, epoch = planEpoch, found = found }
         counts.made = counts.made + 1
         counts.by = counts.by or {}
         local who = b.label or '?'
@@ -3293,6 +3338,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
         sync()
       end
     end
+    regroundNear(carPos)
   end
   if dirty then
     quiet = quiet + (dt or 0)
