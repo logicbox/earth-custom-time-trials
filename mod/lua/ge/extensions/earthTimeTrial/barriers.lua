@@ -2118,7 +2118,26 @@ function M.planExits(j, graph, line, length)
   local len = length or M.LENGTHS.sideExit or M.LENGTH
   local n = junctionRows(out, c, found, arrive, leave, fx, fy, 0, 0, len, j.key .. ':', nodes, adj,
     { kind = 'sideExit', keep = keep, fewer = M.EXIT_FEWER, most = M.EXIT_MAX })
-  return out, string.format('%d road(s) off of %d blocked', n, #found - 2)
+  -- (a row with a barrier end within LINE_CLEAR of the line, as a turn's:
+  -- left out. Where the line runs off its road's middle, the road it's on
+  -- can be taken for another: the row'd stand across the route)
+  local onLine = {}
+  for _, b in ipairs(out) do
+    for _, e in ipairs({ -len / 2, 0, len / 2 }) do
+      local q = { x = b.x + b.ax * e, y = b.y + b.ay * e }
+      for i = 1, #path - 1 do
+        if M.segDist(path[i], path[i + 1], q) < M.LINE_CLEAR then onLine[b.key:match('^(.*):%d+$')] = true end
+      end
+    end
+  end
+  local kept = {}
+  for _, b in ipairs(out) do
+    if not onLine[b.key:match('^(.*):%d+$')] then kept[#kept + 1] = b end
+  end
+  local dropped = 0
+  for _ in pairs(onLine) do dropped = dropped + 1 end
+  return kept, string.format('%d road(s) off of %d blocked%s', n - dropped, #found - 2,
+    dropped > 0 and string.format(' (%d left open: its row on the route\'s line)', dropped) or '')
 end
 
 -- Exit barriers (sideExit) left out where another row's barrier, not an

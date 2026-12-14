@@ -1311,6 +1311,22 @@ describe('barriers exits (sideExit)', function()
     assert.equal('/art/shapes/race/s_concrete_race_barrier.dae', barriers.SHAPES.sideExit)
   end)
 
+  it('leaves out a road\'s row with a barrier end within LINE_CLEAR of the line', function()
+    -- the line run off its road's middle, over toward the road off east
+    local g = tee(nil, 4)
+    local rowX = plan(g)[1].x
+    local function along(x)
+      local off = { p(x, -200), p(x, 0), p(x, 200) }
+      local js = barriers.exitJunctions(g, off)
+      assert.equal(1, #js)
+      return barriers.planExits(js[1], g, off)
+    end
+    local list, why = along(rowX - barriers.LINE_CLEAR / 2)
+    assert.equal(0, #list, why)
+    assert.truthy(why:find('left open', 1, true), why)
+    assert.truthy(#along(rowX - barriers.LINE_CLEAR * 1.5) > 0, 'clear of the line')
+  end)
+
   it('blocks made roads only (EXIT_DRIVE), one way either way or not', function()
     assert.truthy(#plan(tee({ drivability = barriers.EXIT_DRIVE })) > 0, 'a minor road')
     assert.equal(0, #plan(tee({ drivability = barriers.EXIT_DRIVE - 0.1 })), 'a service road or track')
@@ -1637,10 +1653,10 @@ describe('barriers.update', function()
     local whole = function() return { p(0, -300), p(0, 0), p(300, 0) } end
     barriers.recordStart()
     barriers.record(cps, false, p(0, -60), 1, whole, true)
-    -- the junction's node a few metres along the road east now (more than
-    -- the old 5 m, within ARM_RADIUS)
+    -- the junction's node a few metres back down the road south now (more
+    -- than the old 5 m, within ARM_RADIUS)
     local moved = crossroads()
-    moved.nodes.J.pos = p(barriers.ARM_RADIUS / 2, 0)
+    moved.nodes.J.pos = p(0, -barriers.ARM_RADIUS / 3)
     g = moved
     barriers.record(cps, false, p(0, -40), barriers.PLAN_EVERY, whole, true)
     local all = barriers.recordFinish(cps, false, p(300, 0), whole)
