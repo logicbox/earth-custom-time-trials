@@ -171,7 +171,9 @@ M.RANGE = 900          -- m from the car to a checkpoint (BeamNG.Earth drops roa
 M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
 M.LOOK_AROUND = 300    -- m round a checkpoint looked at while making a route: barriers shown (the extension)
 M.PLAN_EVERY = 1       -- s between plans
-M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild
+M.REBUILD_AFTER = 0.5  -- s with no change before the collision rebuild...
+M.REBUILD_NEAR = 200   -- ...at once with a barrier made, moved or removed this near the car (m)...
+M.REBUILD_FAR_EVERY = 5 -- ...else this many s at most since the last
 M.MOVE_EPS = 0.05      -- m: a barrier moved less than this isn't set again
 M.KEEP_MOVE = 2        -- m: a checkpoint moved further (edited) loses barriers its new plan doesn't have
 M.GROUND_ABOVE = 3     -- m above a barrier's planned height: where the search down for the ground starts
@@ -2706,6 +2708,14 @@ local plans = {}      -- checkpoint index -> its list (planCheckpoint), this fra
 local planEpoch = nil
 local planLeft = 0
 local dirty, quiet = false, 0
+-- (the collision's rebuilt, once quiet, at once for a change within
+-- REBUILD_NEAR of the car; for ones only further off, REBUILD_FAR_EVERY at
+-- most: each rebuild's a hitch, and a barrier far off needs none yet)
+local nearChange, sinceRebuild, carAt = false, 0, nil
+local function changedAt(b)
+  dirty, quiet = true, 0
+  if not carAt or not b or dist2d(b, carAt) <= M.REBUILD_NEAR then nearChange = true end
+end
 local failed = false
 
 local function warn(what, err)
@@ -2749,7 +2759,7 @@ local function removeKey(key)
     if not ok then warn('removing one', err) end
   end
   counts.removed = counts.removed + 1
-  dirty, quiet = true, 0
+  changedAt(e and e.b)
 end
 
 local function changed(a, b)
@@ -2836,7 +2846,7 @@ local function sync()
       if not ok then warn('moving one', err) end
       e.b = b
       counts.moved = counts.moved + 1
-      dirty, quiet = true, 0
+      changedAt(b)
     end
   end
   for key, b in pairs(want) do
@@ -2861,7 +2871,7 @@ local function sync()
         counts.by = counts.by or {}
         local who = b.label or '?'
         counts.by[who] = (counts.by[who] or 0) + 1
-        dirty, quiet = true, 0
+        changedAt(b)
       elseif not ok then warn('making one', o) end
     end
   end
@@ -3018,6 +3028,7 @@ local source = nil    -- what the turns came from last ('map', 'checkpoints' or 
 local storedSaid = nil -- how many stored sets were in range, last logged
 function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
   if rebasing then return end
+  carAt = carPos
   clock = clock + (dt or 0)
   drawDebug()
   if not cps then
@@ -3310,10 +3321,11 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
       end
     end
   end
+  sinceRebuild = sinceRebuild + (dt or 0)
   if dirty then
     quiet = quiet + (dt or 0)
-    if quiet >= M.REBUILD_AFTER then
-      dirty = false
+    if quiet >= M.REBUILD_AFTER and (nearChange or sinceRebuild >= M.REBUILD_FAR_EVERY) then
+      dirty, nearChange, sinceRebuild = false, false, 0
       local ok, err = pcall(game.rebuild)
       if not ok then warn('rebuilding the collision', err)
       else
@@ -3563,7 +3575,7 @@ function M.clear(rebuild)
   cpDumped, dump, rings, stale = {}, {}, {}, {}
   dumpMerged = false
   rec = nil
-  dirty = false
+  dirty, nearChange, sinceRebuild = false, false, 0
   planEpoch, planLeft = nil, 0
   if rebuild then pcall(game.rebuild) end
 end

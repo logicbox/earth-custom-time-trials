@@ -1545,6 +1545,27 @@ describe('barriers.update', function()
     assert.equal(3, barriers.count(), 'kept')
   end)
 
+  it('rebuilds the collision for barriers far off only every REBUILD_FAR_EVERY s, near ones once quiet', function()
+    local sets = { { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 } }
+    local function stored() return sets end
+    local far = p(0, -(barriers.REBUILD_NEAR + 50))
+    barriers.update(route, false, far, 0.1, 1, false, nil, stored)
+    assert.equal(3, barriers.count())
+    local t = 0
+    while t < barriers.REBUILD_FAR_EVERY - 1 do
+      barriers.update(route, false, far, 0.5, 1, false, nil, stored); t = t + 0.5
+    end
+    assert.equal(0, rebuilds, 'not yet: all of them far off')
+    barriers.update(route, false, far, 1.5, 1, false, nil, stored)
+    assert.equal(1, rebuilds, 'within REBUILD_FAR_EVERY')
+    -- near the car: once quiet
+    sets[2] = { cp = 2, type = 'onward', x = 0, y = -60, z = 0, arx = 1, ary = 0, count = 1 }
+    local near = p(0, -100)
+    barriers.update(route, false, near, barriers.PLAN_EVERY, 1, false, nil, stored)
+    barriers.update(route, false, near, barriers.REBUILD_AFTER, 1, false, nil, stored)
+    assert.equal(2, rebuilds, 'once quiet')
+  end)
+
   it('keeps a plan on a run, each turn once the map\'s driven past it, moved with a rebase', function()
     -- the route: north up x = 0, right at the crossroads, east; the map
     -- grows as it's driven
