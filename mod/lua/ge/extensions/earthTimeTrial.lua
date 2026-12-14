@@ -2287,6 +2287,12 @@ end
 -- (nil without a map, or before the world is there). The last route's is
 -- kept (not a new function each frame).
 local lineRoute, lineFn = nil, nil
+-- Barriers only on a Gates route (its cpType; a route without one is
+-- Simple): planned, kept and stood on none other.
+local function gatesRoute(cpType)
+  return (cpType or routeStore.DEFAULT_CP_TYPE) == routeStore.CP_GATES
+end
+
 local function barrierLine(route)
   if route == lineRoute and lineFn then return lineFn end
   local f = function()
@@ -2610,7 +2616,7 @@ local function handleEvents()
       -- settings too (none stood: they're ready when turned on)
       local planner = planAs()
       local _, why = routeStore.routeBarriers(st.route, planAs())
-      if why then
+      if why and gatesRoute(st.route.cpType) then
         barriers.recordStart()
         logm('I', string.format('Route %s: keeping a plan of the barriers on this run (planner %d; stored: %s)',
           st.route.id, planner, why))
@@ -2706,8 +2712,9 @@ end
 
 update = function(dtReal, dtSim, _dtRaw)
   if st.mode ~= 'recording' then clearEditRamp() end   -- (the dev ramp: only while making a route)
-  -- barriers: only during a run and while making a route, and not with them
-  -- off in the settings (a run keeps a plan of them all the same)
+  -- barriers: only during a run and while making a route, on a Gates route
+  -- (gatesRoute), and not with them off in the settings (a run keeps a plan
+  -- of them all the same)
   barriers.SHOW_DEBUG = settings.devGet('devBarrierDebug', DEV) and true or false
   barriers.OPTIONAL_SHOWN.bendOutside = settings.get('bendBarriers') and true or false
   barriers.OPTIONAL_SHOWN.sideExit = settings.get('exitBarriers') and true or false
@@ -2798,7 +2805,7 @@ update = function(dtReal, dtSim, _dtRaw)
       local form = st.recorder.form
       local mapped = ed and ed.original and routeStore.routeTrace(ed.original)
         and not st.recorder:changesCourse(ed.original, form and form.circuit or false)
-      if settings.get('barriers') and mapped then
+      if settings.get('barriers') and mapped and gatesRoute(form and form.cpType) then
         barriers.update(frames, circuit or false, barrierFocus(frames, carPos), dtReal,
           geo.originEpoch(), geo.rebasing(), line, ed.storedBarriers)
       else
@@ -2874,7 +2881,7 @@ update = function(dtReal, dtSim, _dtRaw)
       st.barriersLeft = st.barriersLeft - dtReal
       if st.barriersLeft <= 0 then barriersDown() end
     end
-    if settings.get('barriers') and st.barriersUp and routeStore.routeTrace(route) then
+    if settings.get('barriers') and st.barriersUp and routeStore.routeTrace(route) and gatesRoute(route.cpType) then
       barriers.update(cps, st.session.circuit, pos, dtReal, geo.originEpoch(), geo.rebasing(), barrierLine(route),
         storedBarriers(route))
     else
