@@ -116,6 +116,20 @@ describe('settings', function()
     assert.equal(r[2], settings.get('checkpointWidth'))
   end)
 
+  it('keeps the barrier distance a whole number of metres within its range', function()
+    local r = settings.RANGES.barrierDistance
+    local _, b = memory({ barrierDistance = r[1] - 1 })
+    settings.setBackend(b)
+    assert.equal(settings.DEFAULTS.barrierDistance, settings.get('barrierDistance'))   -- out of range: the default
+    assert.truthy(settings.DEFAULTS.barrierDistance >= r[1] and settings.DEFAULTS.barrierDistance <= r[2])
+    assert.is_true(settings.valid('barrierDistance', r[1]))
+    assert.is_true(settings.valid('barrierDistance', r[2]))
+    assert.is_false(settings.valid('barrierDistance', r[2] + 1))
+    assert.is_false(settings.valid('barrierDistance', r[1] + 0.5))
+    assert.is_true(settings.set('barrierDistance', r[1]))
+    assert.equal(r[1], settings.get('barrierDistance'))
+  end)
+
   it('keeps the barrier planner version to plan as a whole number in range, off by default', function()
     local r = settings.RANGES.devBarrierPlanner
     local _, b = memory({ devBarrierPlanner = 1.5 })

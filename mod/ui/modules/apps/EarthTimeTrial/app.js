@@ -107,6 +107,7 @@ angular.module('beamng.apps')
           } else if (!scope.settingsSynced) {
             scope.settingsForm = angular.copy(scope.s.settings.draft || {})
             scope.settingsWidth = { text: widthText(scope.settingsForm.checkpointWidth), bad: false }
+            scope.settingsDistance = { text: distanceText(scope.settingsForm.barrierDistance), bad: false }
             scope.settingsPlanner = { text: plannerText(scope.settingsForm.devBarrierPlanner), bad: false }
             scope.settingsSynced = true
           }
@@ -959,6 +960,34 @@ angular.module('beamng.apps')
         if (!ok) return
         scope.settingsForm.checkpointWidth = v
         scope.settingChanged('checkpointWidth')
+      }
+      // Barrier Distance: typed in the player's units (m or ft), kept in whole m
+      // its range in m, from the extension (settings.RANGES)
+      function distanceRange () {
+        var r = scope.s.settings && scope.s.settings.ranges && scope.s.settings.ranges.barrierDistance
+        return r || [300, 900]
+      }
+      scope.settingsDistance = { text: '', bad: false }
+      function distanceText (m) {
+        if (typeof m !== 'number') return ''
+        return String(Math.round(imperial() ? m / FT : m))
+      }
+      scope.distanceRange = function () {
+        var r = distanceRange()
+        return imperial() ? Math.ceil(r[0] / FT) + ' to ' + Math.floor(r[1] / FT) + ' ft'
+                          : r[0] + ' to ' + r[1] + ' m'
+      }
+      scope.settingDistanceChanged = function () {
+        var t = (scope.settingsDistance.text || '').trim()
+        var v = t === '' ? NaN : Number(t)
+        if (!isNaN(v) && imperial()) v = v * FT
+        v = Math.round(v)
+        var r = distanceRange()
+        var ok = !isNaN(v) && v >= r[0] && v <= r[1]
+        scope.settingsDistance.bad = !ok
+        if (!ok) return
+        scope.settingsForm.barrierDistance = v
+        scope.settingChanged('barrierDistance')
       }
       // Plan Barriers as Release (dev): a planner version, blank for none (0)
       scope.settingsPlanner = { text: '', bad: false }

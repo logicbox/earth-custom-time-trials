@@ -33,6 +33,8 @@ M.DEFAULTS = {
                                 -- planned and kept either way) (barriers.lua)
   exitBarriers = false,         -- with barriers: rows across every road off the route at its junctions, the race
                                 -- barrier (sideExit: optional, planned and kept either way) (barriers.lua)
+  barrierDistance = 600,        -- m from the car: barriers stood within this (RANGES), turns' and a stored plan's
+                                -- sets; exits planned during a run nearer still (barriers.lua SHOW_RANGE, EXIT_RANGE)
   hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
   freeCameraAtFinish = true,    -- "Enable Cutscenes": the start cutscene on a route's first Start, and a
                                 -- sprint finish's slow motion and side-on shot (earthTimeTrial.lua); the key
@@ -121,9 +123,10 @@ end
 
 -- Number settings' ranges: { min, max }.
 M.RANGES = { checkpointWidth = { checkpointDetector.MIN_WIDTH, checkpointDetector.MAX_WIDTH },
+             barrierDistance = { 300, 900 },   -- (900: barriers.RANGE, BeamNG.Earth's roads loaded to ~960 m)
              devBarrierPlanner = { 0, 999 } }
 -- Number settings that are whole numbers.
-M.WHOLE = { devBarrierPlanner = true }
+M.WHOLE = { barrierDistance = true, devBarrierPlanner = true }
 
 -- Is value a valid value for a known setting?
 function M.valid(key, value)

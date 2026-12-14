@@ -1570,6 +1570,27 @@ describe('barriers.update', function()
     assert.near(-L, xs[1], 1e-6); assert.near(0, xs[2], 1e-6); assert.near(L, xs[3], 1e-6)
   end)
 
+  it('stands barriers only within the player\'s distance (SHOW_RANGE), RANGE at most', function()
+    local sets = { { cp = 2, type = 'onward', x = 0, y = 8, z = 0, arx = 1, ary = 0, count = 3 } }
+    local function stored() return sets end
+    local car = p(0, -100)
+    local d = 108   -- (the car to the set)
+    barriers.SHOW_RANGE = d - 10
+    barriers.update(route, false, car, 0.1, 1, false, nil, stored)
+    assert.equal(0, barriers.count(), 'past the distance')
+    barriers.SHOW_RANGE = d + 10
+    barriers.update(route, false, car, barriers.PLAN_EVERY, 1, false, nil, stored)
+    assert.equal(3, barriers.count(), 'within it')
+    -- (no further than RANGE, whatever it's set to)
+    barriers.reset(); barriers.clear()
+    sets[1].y = barriers.RANGE + 50
+    barriers.SHOW_RANGE = barriers.RANGE + 200
+    barriers.update(route, false, car, 0.1, 1, false, nil, stored)
+    barriers.SHOW_RANGE = nil
+    assert.equal(0, barriers.count(), 'past RANGE')
+    assert.equal(barriers.RANGE, require('earthTimeTrial/settings').RANGES.barrierDistance[2], 'the setting\'s most')
+  end)
+
   it('stands a stored set only once the road graph has a road near it (its ground loaded)', function()
     -- a set off the crossroads' roads, STORED_ROAD + 20 m east of its
     -- eastern end, the car near

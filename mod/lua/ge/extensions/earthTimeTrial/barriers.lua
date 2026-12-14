@@ -169,6 +169,7 @@ M.GRID = 50            -- m: the road graph's search grid
 M.LENGTH = 3.07        -- m, one barrier's length: the model's (s_concrete_arrow_barrier, measured in the game)
 M.MAX_PER_ROAD = 6     -- barriers in one row at most
 M.RANGE = 900          -- m from the car to a checkpoint (BeamNG.Earth drops road tiles past ~960 m)
+M.SHOW_RANGE = nil      -- m from the car, the player's setting (barrierDistance): barriers stood within it, RANGE at most; nil: RANGE
 M.RANGE_KEEP = 100     -- m more before a checkpoint's barriers go again
 M.LOOK_AROUND = 300    -- m round a checkpoint looked at while making a route: barriers shown (the extension)
 M.PLAN_EVERY = 1       -- s between plans
@@ -3102,6 +3103,7 @@ function M.update(cps, circuit, carPos, dt, epoch, rebasing, line, stored)
         debug(string.format('road graph searched: %d nodes in %.0f ms', nodes, graph.ms))
       end
       local range = game.range()
+      if M.SHOW_RANGE then range = math.min(range, M.SHOW_RANGE) end
       if not active then
         local nodes = 0
         if graph then for _ in pairs(graph.nodes) do nodes = nodes + 1 end end
