@@ -1,10 +1,8 @@
 -- renderer: draws checkpoints, every frame, as the game's own race markers
 -- (raceMarkers.lua): a gate as its side columns, a simple checkpoint as its
--- cylinder marker, declared here each frame. With the debugCylinders setting,
--- simple checkpoints are tall translucent cylinders drawn with the GE
--- debugDrawer instead; redrawing each frame means origin shifts and
--- streaming never leave stale objects behind. Labels and a sprint's
--- chequered flag are drawn with the debugDrawer either way. The same
+-- cylinder marker, declared here each frame. Labels and a sprint's
+-- chequered flag are drawn with the GE debugDrawer; redrawing each frame
+-- means origin shifts and streaming never leave stale objects behind. The same
 -- checkpoints are marked on the game's minimap (minimapMarks.lua), whatever
 -- their distance.
 
@@ -15,61 +13,14 @@ local minimapMarks = require('earthTimeTrial/minimapMarks')
 local M = {}
 
 M.MAX_DRAW_DISTANCE = 2000 -- m; beyond this the HUD is enough
-M.HEIGHT = 100             -- m; the shortest a column is (close by, on the level)
--- Taller with distance, so it still pokes up over hills and the horizon: its
--- top is at least SIGHT_ABOVE m above the car or its own base, whichever is
--- higher, plus SIGHT_GRADE of the distance (so a car on a ridge sees it rise
--- out of the valley, and one in a valley sees it over the slope up to it),
--- never more than MAX_HEIGHT tall. The terrain between isn't known (it only streams in
--- near the car), so this goes by the car and the distance alone.
--- Fading as the car closes in, so a column doesn't
--- fill the view: its usual opacity until NEAR_FADE_START m from its edge,
--- down to NEAR_MIN_ALPHA at NEAR_FADE_END m and closer; never gone. A
--- sprint's finish doesn't fade.
-M.NEAR_FADE_START = 100    -- m from the column's edge
-M.NEAR_FADE_END = 10       -- m
-M.NEAR_MIN_ALPHA = 0.1    -- the opacity from there in
-M.SIGHT_ABOVE = 20         -- m
-M.SIGHT_GRADE = 0.08       -- of the horizontal distance
-M.MAX_HEIGHT = 1500        -- m
-M.SINK = 2                 -- m below the base, so it doesn't float on a slope
 M.LABEL_HEIGHT = 6         -- m; at eye level, not at the top
-
--- Translucent, so the road stays visible through the next checkpoint.
-local STYLES = {
-  next     = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },  -- green, like the start (orange was murky)
-  after    = { r = 1.0, g = 1.0, b = 1.0, a = 0.12 },
-  start    = { r = 0.2, g = 0.9, b = 0.3, a = 0.35 },
-  recorded = { r = 0.3, g = 0.7, b = 1.0, a = 0.3 },
-}
 
 local function v3(x, y, z) return vec3(x, y, z) end
 
--- The column's top (game z) for a checkpoint whose base is at `base`, seen
--- from the car at carPos (or just base + HEIGHT without a car).
-function M.columnTop(base, pos, carPos)
-  local top = base + M.HEIGHT
-  if not carPos then return top end
-  local d = checkpointDetector.horizontalDistance(pos, carPos)
-  top = math.max(top, math.max(carPos.z, base) + M.SIGHT_ABOVE + d * M.SIGHT_GRADE)
-  return math.min(top, base + M.MAX_HEIGHT)
-end
-
--- The column's opacity with the car at carPos: alpha (its style's) far off,
--- fading to NEAR_MIN_ALPHA close by (never more than alpha).
-function M.nearAlpha(alpha, checkpoint, carPos)
-  if not carPos then return alpha end
-  local edge = math.max(0, checkpointDetector.horizontalDistance(checkpoint.pos, carPos) - checkpoint.width / 2)
-  local lo = math.min(alpha, M.NEAR_MIN_ALPHA)
-  local span = M.NEAR_FADE_START - M.NEAR_FADE_END
-  local k = span > 0 and math.max(0, math.min(1, (edge - M.NEAR_FADE_END) / span)) or (edge > M.NEAR_FADE_END and 1 or 0)
-  return lo + (alpha - lo) * k
-end
-
 -- A checkpoint as a race marker this frame (raceMarkers.lua), in the
--- marker's mode, and its label as a column's: a gate (a frame with a gate
+-- marker's mode, and its label: a gate (a frame with a gate
 -- direction) as its side columns, any other as a cylinder. key: unique to
--- the checkpoint. Within MAX_DRAW_DISTANCE of the car, like the columns.
+-- the checkpoint. Within MAX_DRAW_DISTANCE of the car.
 function M.drawMarker(frame, key, mode, label, carPos)
   if not frame then return end
   if carPos and checkpointDetector.horizontalDistance(frame.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
@@ -86,30 +37,7 @@ function M.drawMarker(frame, key, mode, label, carPos)
   end
 end
 
--- checkpoint: a game-space frame from session:checkpointFrame. style: a key of STYLES.
--- noNearFade: draw it at full opacity however close (a sprint's finish).
-function M.drawCheckpoint(checkpoint, style, label, carPos, fade, noNearFade)
-  local dd = rawget(_G, 'debugDrawer')
-  if not dd or not checkpoint then return end
-  fade = fade or 1
-  if fade <= 0 then return end
-  if carPos and checkpointDetector.horizontalDistance(checkpoint.pos, carPos) > M.MAX_DRAW_DISTANCE then return end
-  local c = STYLES[style] or STYLES.next
-  local p = checkpoint.pos
-  -- a checkpoint still waiting for its altitude sits at height 0: draw it
-  -- from the car's height instead, which is near enough to see
-  local base = (checkpoint.needsAlt and carPos) and carPos.z or p.z
-  pcall(function()
-    dd:drawCylinder(v3(p.x, p.y, base - M.SINK), v3(p.x, p.y, M.columnTop(base, p, carPos)),
-      checkpoint.width / 2, ColorF(c.r, c.g, c.b, (noNearFade and c.a or M.nearAlpha(c.a, checkpoint, carPos)) * fade))
-    if label then
-      dd:drawTextAdvanced(v3(p.x, p.y, base + M.LABEL_HEIGHT), String(label),
-        ColorF(1, 1, 1, fade), true, false, ColorI(0, 0, 0, math.floor(160 * fade + 0.5)))
-    end
-  end)
-end
-
--- The finish of a sprint: its column, with a chequered flag inside it,
+-- The finish of a sprint: its marker, with a chequered flag inside it,
 -- FLAG_HEIGHT m up, turned to face the car.
 --
 -- debugDrawer draws immediately and has no objects to parent, so the flag is
@@ -190,12 +118,11 @@ end
 -- start itself is hidden once Start is pressed). carDir: the car's forward
 -- direction, for the finish flag.
 -- opts (all optional): noLabels, draw the checkpoints without their labels
--- (the showLabels setting); debug, simple checkpoints as debugDrawer columns
--- (the debugCylinders setting); flagLift, m to raise a sprint's finish flag
--- by (the finish ramp).
+-- (the showLabels setting); flagLift, m to raise a sprint's finish flag by
+-- (the finish ramp).
 function M.drawSession(session, carPos, showAfter, carDir, opts)
   opts = opts or {}
-  local noLabels, debug = opts.noLabels, opts.debug
+  local noLabels = opts.noLabels
   local n = #session.route.checkpoints
   -- the route's page (approach): every checkpoint in range, so the course
   -- can be seen before Start, labelled as in a run (n/N, FINISH) unless
@@ -210,17 +137,11 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
         elseif isFinish then label = 'FINISH'
         else label = string.format('%d/%d', ci - 1, session.route.type == 'circuit' and n or n - 1) end
       end
-      if frame and debug and not frame.gate then
-        -- columns: the start green, the rest blue
-        M.drawCheckpoint(frame, ci == 1 and 'start' or 'recorded', label, carPos, nil, isFinish)
-        minimapMarks.add(frame, ci == 1 and 'column' or 'recorded', ci ~= 1, ci == 1)
-      else
-        -- markers: the start green, a sprint's finish blue, the rest dark (the
-        -- course ahead); on the minimap the start to go for (an edge arrow
-        -- while off the map), the rest paler
-        M.drawMarker(frame, 'cp' .. ci, ci == 1 and 'start' or (isFinish and 'final' or 'next'), label, carPos)
-        minimapMarks.add(frame, ci == 1 and 'start' or (isFinish and 'final' or 'after'), ci ~= 1, ci == 1)
-      end
+      -- markers: the start green, a sprint's finish blue, the rest dark (the
+      -- course ahead); on the minimap the start to go for (an edge arrow
+      -- while off the map), the rest paler
+      M.drawMarker(frame, 'cp' .. ci, ci == 1 and 'start' or (isFinish and 'final' or 'next'), label, carPos)
+      minimapMarks.add(frame, ci == 1 and 'start' or (isFinish and 'final' or 'after'), ci ~= 1, ci == 1)
       if isFinish then M.drawFinishFlag(frame, carPos, carDir, true) end
     end
     return
@@ -240,25 +161,18 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
       if noLabels then label = nil end
       local isFinish = session.route.type ~= 'circuit' and ci == n and ci ~= 1
       local frame = session:checkpointFrame(ci)
-      if frame and debug and not frame.gate then
-        -- columns: the one to go for green, the one after faint white
-        local style = (k == 1) and ((ci == 1 and session.state ~= 'running') and 'start' or 'next') or 'after'
-        M.drawCheckpoint(frame, style, label, carPos, nil, isFinish)
-        minimapMarks.add(frame, k == 1 and 'column' or 'after', false, true)
-      else
-        -- markers: the one to go for red (a sprint's finish blue, a circuit's
-        -- line green), the one after it dark
-        local mode
-        if isFinish then mode = 'final'
-        elseif ci == 1 then mode = (k == 1) and ((session.state == 'running') and 'lap' or 'start') or 'next'
-        else mode = (k == 1) and 'default' or 'next' end
-        M.drawMarker(frame, 'cp' .. ci, mode, label, carPos)
-        -- on the minimap: the one to go for in its colour, with an edge
-        -- arrow while off the map; the one after grey, with its own arrow (it's
-        -- often off the map: without one it wouldn't show at all)
-        local colour = ({ default = 'next', final = 'final', lap = 'start', start = 'start' })[mode] or 'after'
-        minimapMarks.add(frame, colour, false, true)
-      end
+      -- markers: the one to go for red (a sprint's finish blue, a circuit's
+      -- line green), the one after it dark
+      local mode
+      if isFinish then mode = 'final'
+      elseif ci == 1 then mode = (k == 1) and ((session.state == 'running') and 'lap' or 'start') or 'next'
+      else mode = (k == 1) and 'default' or 'next' end
+      M.drawMarker(frame, 'cp' .. ci, mode, label, carPos)
+      -- on the minimap: the one to go for in its colour, with an edge
+      -- arrow while off the map; the one after grey, with its own arrow (it's
+      -- often off the map: without one it wouldn't show at all)
+      local colour = ({ default = 'next', final = 'final', lap = 'start', start = 'start' })[mode] or 'after'
+      minimapMarks.add(frame, colour, false, true)
       if isFinish then
         -- a sprint's finish: a chequered flag in it
         M.drawFinishFlag(frame, carPos, carDir, k ~= 1, opts.flagLift)
@@ -271,29 +185,17 @@ end
 -- frames. carDir: the car's forward direction;
 -- circuit: the route is ticked as a circuit. preview: a frame (start: it's
 -- the start) for where a checkpoint being edited would move to, drawn as a
--- temporary one, unlabelled (a column at full opacity however close).
--- debug: simple checkpoints as debugDrawer columns (the debugCylinders
--- setting).
-function M.drawRecorder(frames, carPos, carDir, circuit, preview, debug)
+-- temporary one, unlabelled.
+function M.drawRecorder(frames, carPos, carDir, circuit, preview)
   if preview then
-    if debug and not preview.gate then
-      M.drawCheckpoint(preview, preview.start and 'start' or 'recorded', nil, carPos, nil, true)
-    else
-      M.drawMarker(preview, 'preview', preview.start and 'start' or 'default', nil, carPos)
-    end
+    M.drawMarker(preview, 'preview', preview.start and 'start' or 'default', nil, carPos)
   end
   for i, f in ipairs(frames) do
     local label = i == 1 and 'START' or tostring(i - 1)
-    if debug and not f.gate then
-      -- columns: the start green, the rest blue
-      M.drawCheckpoint(f, i == 1 and 'start' or 'recorded', label, carPos)
-      minimapMarks.add(f, i == 1 and 'column' or 'recorded')
-    else
-      -- markers: the start green, a sprint's finish blue, the rest red
-      local mode = i == 1 and 'start' or ((not circuit and i == #frames) and 'final' or 'default')
-      M.drawMarker(f, 'cp' .. i, mode, label, carPos)
-      minimapMarks.add(f, ({ start = 'start', final = 'final' })[mode] or 'next')
-    end
+    -- markers: the start green, a sprint's finish blue, the rest red
+    local mode = i == 1 and 'start' or ((not circuit and i == #frames) and 'final' or 'default')
+    M.drawMarker(f, 'cp' .. i, mode, label, carPos)
+    minimapMarks.add(f, ({ start = 'start', final = 'final' })[mode] or 'next')
   end
 end
 

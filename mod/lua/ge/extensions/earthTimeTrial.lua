@@ -2819,7 +2819,7 @@ update = function(dtReal, dtSim, _dtRaw)
         end
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,
-        st.recorder.form and st.recorder.form.circuit or false, preview, settings.get('debugCylinders'))
+        st.recorder.form and st.recorder.form.circuit or false, preview)
       -- (an edited route's map, until the edit changes its course)
       local ed = st.recorder.editing
       if ed and ed.original and not ed.barrierLine then
@@ -2903,7 +2903,7 @@ update = function(dtReal, dtSim, _dtRaw)
   if geo.ready() then
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
     renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil,
-      { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
+      { noLabels = not settings.get('showLabels'),
         flagLift = rampOn() and finishRamp.height() or nil })
     updateFinishRamp(veh, pos)
     local cps = runFrames()

@@ -116,13 +116,15 @@ describe('settings', function()
     assert.equal(r[2], settings.get('checkpointWidth'))
   end)
 
-  it('ignores a saved setting it no longer has (Use Arrows, removed)', function()
-    local _, b = memory({ useArrows = true, showLabels = true })
+  it('ignores saved settings it no longer has (Use Arrows, Use Debug Cylinders: removed)', function()
+    local _, b = memory({ useArrows = true, debugCylinders = true, showLabels = true })
     settings.setBackend(b)
-    assert.is_nil(settings.get('useArrows'))
-    assert.is_nil(settings.all().useArrows)
+    for _, key in ipairs({ 'useArrows', 'debugCylinders' }) do
+      assert.is_nil(settings.get(key))
+      assert.is_nil(settings.all()[key])
+      assert.is_false(settings.set(key, true))
+    end
     assert.is_true(settings.get('showLabels'))
-    assert.is_false(settings.set('useArrows', true))
   end)
 
   it('keeps the barrier distance a whole number of metres within its range', function()

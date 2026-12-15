@@ -25,7 +25,6 @@ M.DEFAULTS = {
                                 -- build, a stored plan of it stood); 0: as this build (earthTimeTrial.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
-  debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   barriers = true,              -- (experimental) concrete barriers across wrong turns during a run, and while making a
                                 -- route; off: none stood (a run still keeps a plan of them) (barriers.lua)
   bendBarriers = true,          -- with barriers: rows on the outside of sharp bends too (bendOutside: optional,

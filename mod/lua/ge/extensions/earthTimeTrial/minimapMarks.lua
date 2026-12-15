@@ -13,14 +13,12 @@
 
 local M = {}
 
--- The colours, 0..255, as the race markers' and the columns' (renderer.lua).
+-- The colours, 0..255, as the race markers' (renderer.lua).
 M.COLOURS = {
   start = { 102, 255, 51 },    -- green: the start, a circuit's line
   next = { 255, 18, 0 },       -- red: the gate to go for
   after = { 150, 150, 150 },   -- grey: the one after, as its marker (a lighter grey: near black is lost on the map)
   final = { 26, 77, 255 },     -- blue: a sprint's finish
-  column = { 51, 230, 77 },    -- green: a cylinder to go for (its column's colour)
-  recorded = { 77, 179, 255 }, -- blue: a cylinder while making a route (its column's colour)
 }
 M.ALPHA = 255
 M.FAINT_ALPHA = 140            -- the one after, and the rest of a route being looked at

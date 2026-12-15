@@ -81,60 +81,6 @@ describe('finish flag', function()
   end)
 end)
 
-describe('fading close up', function()
-  local cp = { pos = p(0, 0), width = 8 }   -- its edge 4 m from the middle
-
-  -- (from the tuning values, so changing them doesn't break the test)
-  local START, END, MIN = renderer.NEAR_FADE_START, renderer.NEAR_FADE_END, renderer.NEAR_MIN_ALPHA
-  local function at(edge) return p(0, -(edge + 4)) end   -- edge m from its edge
-
-  it('keeps its opacity far off, fades to its minimum close up, and never goes', function()
-    assert.near(0.35, renderer.nearAlpha(0.35, cp, at(START * 2)), 1e-9)                       -- far off
-    assert.near(0.35, renderer.nearAlpha(0.35, cp, at(START)), 1e-9)                           -- starts fading
-    assert.near((0.35 + MIN) / 2, renderer.nearAlpha(0.35, cp, at((START + END) / 2)), 1e-9)   -- halfway
-    assert.near(MIN, renderer.nearAlpha(0.35, cp, at(END)), 1e-9)                              -- faded
-    assert.near(MIN, renderer.nearAlpha(0.35, cp, p(0, 0)), 1e-9)                              -- inside it: still there
-    assert.is_true(MIN > 0)
-  end)
-
-  it('never makes a faint column brighter', function()
-    local faint = MIN / 2
-    assert.near(faint, renderer.nearAlpha(faint, cp, at(START * 2)), 1e-9)
-    assert.near(faint, renderer.nearAlpha(faint, cp, p(0, -5)), 1e-9)
-  end)
-end)
-
-describe('column height', function()
-  -- (from the tuning values, so changing them doesn't break the test)
-  local HEIGHT, ABOVE, GRADE, MAX = renderer.HEIGHT, renderer.SIGHT_ABOVE, renderer.SIGHT_GRADE, renderer.MAX_HEIGHT
-  local base = 100
-  local cp = p(0, 0, base)
-  local far = 2 * HEIGHT / GRADE   -- far enough that the line of sight sets the height
-
-  it('is its least height close by on the level', function()
-    assert.is_true(ABOVE < HEIGHT)
-    assert.near(base + HEIGHT, renderer.columnTop(base, cp, p(0, -1, base)), 1e-9)
-  end)
-
-  it('grows with distance: a share of it above the car, plus a margin', function()
-    assert.is_true(ABOVE + far * GRADE < MAX)
-    assert.near(base + ABOVE + far * GRADE, renderer.columnTop(base, cp, p(0, -far, base)), 1e-9)
-  end)
-
-  it('rises above the car when the car is higher', function()
-    local up = 300
-    assert.near(base + up + ABOVE + 1000 * GRADE, renderer.columnTop(base, cp, p(0, -1000, base + up)), 1e-9)
-  end)
-
-  it('measures from its own base when the car is below it', function()
-    assert.near(base + ABOVE + far * GRADE, renderer.columnTop(base, cp, p(0, -far, base - 400)), 1e-9)
-  end)
-
-  it('is never taller than its most', function()
-    assert.near(base + MAX, renderer.columnTop(base, cp, p(0, -1000, base + MAX * 2)), 1e-9)
-  end)
-end)
-
 describe('drawing a run', function()
   local DT = 1 / 60
   local function running(type)
@@ -155,7 +101,7 @@ describe('drawing a run', function()
     renderer.drawSession(s, fake.carPos(0, 190, 0), true, { x = 0, y = 1 })   -- close up: still its marker
     assert.equal(1, #drawn.markers)
     assert.equal('final', drawn.markers[1].mode); assert.equal(raceMarkers.CYLINDER, drawn.markers[1].kind)
-    assert.equal(0, drawn.cylinders)   -- no debug columns in a run
+    assert.equal(0, drawn.cylinders)   -- race markers, not debugDrawer cylinders
     assert.is_true(#drawn.prisms >= 48)
   end)
 
@@ -203,18 +149,6 @@ describe('drawing a run', function()
     renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 })
     assert.equal('default,next', modesOf(drawn.markers))   -- checkpoints 1 and 2
   end)
-
-  it('draws debug cylinders instead with the debugCylinders setting, the one after faint', function()
-    local s, fake = running('sprint')
-    fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, { debug = true })
-    assert.equal(2, drawn.cylinders); assert.equal(0, #drawn.markers)
-    assert.truthy(drawn.columns[2].colour.a < drawn.columns[1].colour.a)
-    fakeDrawer()   -- and on the route's page
-    local page = sessionMod.new(s.route, fake, {})
-    renderer.drawSession(page, fake.carPos(0, -50, 0), true, { x = 0, y = 1 }, { debug = true })
-    assert.equal(3, drawn.cylinders); assert.equal(0, #drawn.markers)
-  end)
 end)
 
 describe('making a route', function()
@@ -235,26 +169,6 @@ describe('making a route', function()
     renderer.drawRecorder(frames, p(0, 100), { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 })
     assert.equal('preview', drawn.markers[1].key); assert.equal('default', drawn.markers[1].mode)
     assert.equal(4, #drawn.markers); assert.equal(3, #drawn.labels)
-  end)
-
-  it('draws debug cylinders instead with the debugCylinders setting, the start green and the rest blue', function()
-    fakeDrawer()
-    renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, false, nil, true)
-    assert.equal(3, drawn.cylinders); assert.equal(0, #drawn.markers)
-    assert.truthy(drawn.columns[1].colour.g > drawn.columns[1].colour.b)   -- green
-    assert.truthy(drawn.columns[2].colour.b > drawn.columns[2].colour.g)   -- blue
-  end)
-
-  it('with debug cylinders, draws a draft moved from the car unlabelled, not faded however close', function()
-    local car = p(0, 100)
-    fakeDrawer()
-    renderer.drawRecorder(frames, car, { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 }, true)
-    assert.equal(4, drawn.cylinders)
-    assert.equal(3, #drawn.labels)                 -- the three placed checkpoints only
-    local draft, placed = drawn.columns[1], drawn.columns[3]   -- (drawn first), checkpoint 1 under the car
-    assert.near(1, draft.a.x, 1e-9)
-    assert.near(renderer.NEAR_MIN_ALPHA, placed.colour.a, 1e-9)   -- faded right up close
-    assert.truthy(draft.colour.a > placed.colour.a)                -- the draft isn't
   end)
 end)
 
