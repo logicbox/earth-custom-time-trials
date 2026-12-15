@@ -673,6 +673,7 @@ function M.saveSettings()
     if settings.get(k) ~= v then ok = settings.set(k, v) and ok end
   end
   if not ok then notify('Could not save the settings') end
+  if not settings.get('finishRamp') then finishRamp.clear() end   -- (one left from a run's finish)
   pushState()
 end
 
@@ -2318,10 +2319,15 @@ local function altitudeFromCar(i)
 end
 
 -- A sprint with cutscenes (the freeCameraAtFinish setting): the finish's
--- slow motion and side-on shot (startFinishShot), and, experimental, the
--- Metal Ramp on its finish line (finishRamp.lua) to jump.
-local function rampOn()
+-- slow motion and side-on shot (startFinishShot).
+local function finishShotOn()
   return st.route and st.route.type ~= 'circuit' and settings.get('freeCameraAtFinish')
+end
+
+-- A sprint with the finishRamp setting: the Metal Ramp (a physics object) on its
+-- finish line (finishRamp.lua) to jump, with or without cutscenes.
+local function rampOn()
+  return st.route and st.route.type ~= 'circuit' and settings.get('finishRamp')
 end
 
 -- A route's map (the line its first clean run drove) in game coordinates,
@@ -2569,7 +2575,7 @@ local function handleEvents()
       onFinished()
       clearRunGps()
       -- (a sprint, with cutscenes: slow motion, then the side-on shot)
-      if rampOn() then startFinishShot() end
+      if finishShotOn() then startFinishShot() end
     elseif e.event == 'split' then
       playSound(CHECKPOINT_SOUND)
       altitudeFromCar(e.checkpoint)

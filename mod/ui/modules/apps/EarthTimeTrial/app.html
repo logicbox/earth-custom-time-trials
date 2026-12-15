@@ -929,6 +929,9 @@
                ng-disabled="!settingsForm.barriers" ng-class="{ bad: settingsDistance.bad }" aria-label="Barrier distance"> m
           <span class="hint-inline" ng-if="settingsDistance.bad">{{ distanceRange() }}</span></span>
         <span class="hint">How far ahead barriers appear {{ distanceSpan() }}</span></label>
+      <label class="setting"><input type="checkbox" ng-model="settingsForm.finishRamp"
+                    ng-change="settingChanged('finishRamp')"> Enable Finish Ramp <span class="exp">Physics Object</span>
+        <span class="hint">A jump ramp on a sprint's finish line</span></label>
       <!-- dev builds only (any version but a release's X.Y.Z) -->
       <div ng-if="s.dev">
         <div class="setting-sep"></div>

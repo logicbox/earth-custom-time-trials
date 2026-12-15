@@ -33,6 +33,8 @@ M.DEFAULTS = {
                                 -- barrier (sideExit: optional, planned and kept either way) (barriers.lua)
   barrierDistance = 600,        -- m from the car: barriers stood within this (RANGES), turns' and a stored plan's
                                 -- sets; exits planned during a run nearer still (barriers.lua SHOW_RANGE, EXIT_RANGE)
+  finishRamp = true,            -- the Metal Ramp (a physics object) on a sprint's finish line, to jump, with or
+                                -- without cutscenes (finishRamp.lua; earthTimeTrial.lua decides when)
   hideSectorTimes = true,       -- a circuit's timing list: lap rows only, no sector rows (the app)
   freeCameraAtFinish = true,    -- "Enable Cutscenes": the start cutscene on a route's first Start, and a
                                 -- sprint finish's slow motion and side-on shot (earthTimeTrial.lua); the key

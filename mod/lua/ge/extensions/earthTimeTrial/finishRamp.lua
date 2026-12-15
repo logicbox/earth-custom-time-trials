@@ -1,7 +1,7 @@
 -- finishRamp (experimental): the game's Metal Ramp prop (a vehicle,
 -- 'metal_ramp') set down on a sprint's finish line, facing the way the route
--- arrives, for a jump at the finish, in its slow motion (only with the
--- cutscenes setting, freeCameraAtFinish; the extension decides when).
+-- arrives, for a jump at the finish (the finishRamp setting; in slow motion
+-- with cutscenes on; the extension decides when).
 --
 -- It's spawned once the car is within SPAWN_WITHIN m of the finish (by then
 -- the ground there has streamed in, so it lands on the road), its centre
