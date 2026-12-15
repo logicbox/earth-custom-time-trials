@@ -991,6 +991,10 @@ angular.module('beamng.apps')
         var r = distanceRange()
         return r[0] + ' to ' + r[1] + ' m'
       }
+      scope.distanceSpan = function () {
+        var r = distanceRange()
+        return '(' + r[0] + '-' + r[1] + 'm)'
+      }
       scope.settingDistanceChanged = function () {
         var t = (scope.settingsDistance.text || '').trim()
         var v = t === '' ? NaN : Number(t)
