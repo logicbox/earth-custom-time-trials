@@ -29,7 +29,7 @@ M.DEFAULTS = {
                                 -- route; off: none stood (a run still keeps a plan of them) (barriers.lua)
   bendBarriers = true,          -- with barriers: rows on the outside of sharp bends too (bendOutside: optional,
                                 -- planned and kept either way) (barriers.lua)
-  exitBarriers = false,         -- with barriers: rows across every road off the route at its junctions, the race
+  exitBarriers = true,          -- with barriers: rows across every road off the route at its junctions, the race
                                 -- barrier (sideExit: optional, planned and kept either way) (barriers.lua)
   barrierDistance = 600,        -- m from the car: barriers stood within this (RANGES), turns' and a stored plan's
                                 -- sets; exits planned during a run nearer still (barriers.lua SHOW_RANGE, EXIT_RANGE)
