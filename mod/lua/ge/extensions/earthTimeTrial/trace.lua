@@ -3,7 +3,7 @@
 --
 -- While a run is driven, the car's position is kept every STEP m travelled
 -- (by distance, not time, so the points are evenly spaced at any speed). A
--- jump of more than JUMP m between two frames (a teleport, a warp) spoils the
+-- jump of more than JUMP m between two frames (a teleport) spoils the
 -- trace, as does anything the caller counts as unclean (a reset). At the
 -- finish (a sprint) or the end of the first lap (a circuit) it's boiled down:
 --   points      the line, simplified: no point within SIMPLIFY m of the line
@@ -20,7 +20,7 @@ local geo = require('earthTimeTrial/geo')
 local M = {}
 
 M.STEP = 10        -- m between samples
-M.JUMP = 50        -- m in one frame: a teleport or warp, not driving
+M.JUMP = 50        -- m in one frame: a teleport, not driving
 M.SIMPLIFY = 2     -- m: Douglas-Peucker tolerance
 M.SMOOTH = 50      -- m either side the altitude is averaged over
 M.HEIGHTS = 100    -- points in the height graph

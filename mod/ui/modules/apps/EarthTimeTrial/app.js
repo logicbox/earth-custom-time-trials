@@ -305,7 +305,7 @@ angular.module('beamng.apps')
       }
       scope.modal = function () {
         var e = scope.s.mode === 'recording' && scope.s.recorder && scope.s.recorder.edit
-        // a question asked from the edit dialog (its warp link) shows over it, the edit back after
+        // a question asked from the edit dialog (its teleport link) shows over it, the edit back after
         if (e && !scope.gateEdit() && !scope.confirmBox) {
           editModal.title = 'Edit ' + scope.checkpointLabel(e.index - 1)
           editModal.okDisabled = !!(e.error || e.fieldError)
@@ -378,19 +378,19 @@ angular.module('beamng.apps')
           ok: function () { call('cloneRoute') }
         })
       }
-      // a checkpoint's name in the list: warp there?
-      scope.askWarp = function (i) {
+      // a checkpoint's name in the list: teleport there?
+      scope.askTeleport = function (i) {
         var g = scope.s.recorder && scope.s.recorder.checkpoints[i]
         if (!g) return
         var ed = scope.s.recorder.edit
         if (ed && ed.index === i + 1) g = ed.point   // (being edited: where its draft is)
         var name = scope.checkpointLabel(i)
         scope.confirm({
-          title: 'Warp to ' + name,
-          text: 'Warp your vehicle to ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
+          title: 'Teleport to ' + name,
+          text: 'Teleport your vehicle to ' + (i === 0 ? 'the start' : 'Checkpoint ' + i) + '?',
           detail: g.lat.toFixed(6) + ', ' + g.lon.toFixed(6),
-          okLabel: 'Warp',
-          ok: function () { call('warpToCheckpoint', i + 1) }
+          okLabel: 'Teleport',
+          ok: function () { call('teleportToCheckpoint', i + 1) }
         })
       }
       // a checkpoint's red X: remove it?

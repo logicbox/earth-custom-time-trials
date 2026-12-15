@@ -375,7 +375,7 @@
     .ett .cp-edit a.look:hover { color: #b5dcff; }
     .ett .cp-edit a.look.disabled { opacity: .35; cursor: default; }
     .ett .cp-edit a.look.disabled:hover { color: #8cc8ff; }
-    .ett a.link.warp svg { vertical-align: -3px; margin-right: 2px; }   /* (its bar on the text's baseline, the pin the digits' height) */
+    .ett a.link.teleport svg { vertical-align: -3px; margin-right: 2px; }   /* (its bar on the text's baseline, the pin the digits' height) */
     .ett .cp-edit span.car-dist { flex: none; display: flex; align-items: center; gap: 3px; margin: 0 4px 0 auto; color: #9aa; }   /* (right: the row's padding, as the eye had) */
     .ett .cp-edit p.btns { display: flex; justify-content: space-between; margin: auto 0 0; padding-top: 8px; border-top: 1px solid #c77d10;}
     .ett .cp-edit p.btns button { margin: 0; }
@@ -528,12 +528,12 @@
     .ett.gate-editing .ett-panel-recording .ett-body-recording,
     .ett.gate-editing .ett-panel-recording .ett-body-recording-cp-list,
     .ett.gate-editing .ett-panel-recording .ett-foot { filter: brightness(0.35); pointer-events: none; }
-    .ett.gate-editing .ett-modal .ett-foot { filter: none; pointer-events: auto; }   /* (a dialog over it, as its warp's: not its buttons) */
+    .ett.gate-editing .ett-modal .ett-foot { filter: none; pointer-events: auto; }   /* (a dialog over it, as its teleport's: not its buttons) */
     .ett .ett-modal { box-sizing: border-box; width: 260px; max-width: 100%; max-height: 100%; overflow: auto; padding: 10px 12px;
                       background: #22262d; border: 1px solid #455; border-radius: 6px;
                       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 24px 8px rgba(0, 0, 0, 0.8); }
     .ett .ett-modal .ett-foot { margin-top: 8px; }
-    .ett .ett-modal p.warp-row { margin: 0 0 6px; }
+    .ett .ett-modal p.teleport-row { margin: 0 0 6px; }
     .ett .ett-modal .coordrow { display: flex; align-items: center; gap: 4px; }
     .ett .ett-modal .coordrow button { margin: 0; padding: 4px 6px; }
     .ett .ett-modal input.coords { width: 170px; font-variant-numeric: tabular-nums; }
@@ -785,7 +785,7 @@
         <li>Add checkpoints from your vehicle, or the world map (M) destination with
           <b>Add from GPS</b>. <b>Insert Checkpoint</b> adds one at your vehicle, between the two you're driving between.</li>
         <li>Edit a gate for <b>Checkpoint Fine-tuning</b>: move, rotate, width and height. The eye looks at it,
-          the padlock locks the camera on it. Warp to any checkpoint from its edit.</li>
+          the padlock locks the camera on it. Teleport to any checkpoint from its edit.</li>
         <li>Tick <b>Circuit</b> for hot laps (3+ checkpoints).</li>
         <li>If <b>GPS routing</b> isn't working for you, disable it in settings.</li>
       </ul>
@@ -1028,7 +1028,7 @@
               <!-- shown on hover: the row opens the edit dialog -->
               <span class="edit" aria-hidden="true"></span>
               <span class="name">{{ checkpointLabel($index) }}</span>
-              <!-- (blue, as the edit's warp link, but the row opens the edit: warp from there) -->
+              <!-- (blue, as the edit's teleport link, but the row opens the edit: teleport from there) -->
               <span class="pos coord">{{ g.lat.toFixed(5) }}, {{ g.lon.toFixed(5) }}</span>
               <!-- how far the car is from it (Material Icons "directions_car", Apache-2.0) -->
               <span class="car-dist" title="From your vehicle"><span ng-if="s.recorder.carDistances">
@@ -1084,7 +1084,7 @@
           </ul>
         </div>
         <!-- editing a gate (a route of gates): over the whole of the list's room, in
-             place of the dialog. Its row as in the list (no buttons, but its warp
+             place of the dialog. Its row as in the list (no buttons, but its teleport
              link and its distance from the car), a Checkpoint fieldset (the eye at
              its top right), then Update and Cancel -->
         <div class="cp-edit" ng-if="gateEdit()">
@@ -1092,8 +1092,8 @@
             <li>
               <span class="name">{{ checkpointLabel(gateEdit().index - 1) }}</span>
               <!-- the teleport icon first, as the Teleport button's (Material Icons "pin_drop", Apache-2.0) -->
-              <span class="pos"><a href="" class="link warp" ng-click="askWarp(gateEdit().index - 1)"
-                    title="Warp to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ gateEdit().point.lat.toFixed(5) }}, {{ gateEdit().point.lon.toFixed(5) }}</a></span>
+              <span class="pos"><a href="" class="link teleport" ng-click="askTeleport(gateEdit().index - 1)"
+                    title="Teleport to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ gateEdit().point.lat.toFixed(5) }}, {{ gateEdit().point.lon.toFixed(5) }}</a></span>
               <!-- how far the car is from it (Material Icons "directions_car", Apache-2.0) -->
               <span class="car-dist" ng-if="s.recorder.editDistance != null" title="From your vehicle">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>{{ fmtDist(s.recorder.editDistance) }}</span>
@@ -1546,10 +1546,10 @@
       </div>
       <!-- moving a checkpoint: type a position, or take the car's or the GPS destination -->
       <div ng-if="modal().kind === 'editCheckpoint'">
-        <!-- where it is (its draft), a link to warp there, as the gate edit's
+        <!-- where it is (its draft), a link to teleport there, as the gate edit's
              (Material Icons "pin_drop", Apache-2.0) -->
-        <p class="warp-row"><a href="" class="link warp" ng-click="askWarp(s.recorder.edit.index - 1)"
-              title="Warp to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ s.recorder.edit.point.lat.toFixed(5) }}, {{ s.recorder.edit.point.lon.toFixed(5) }}</a></p>
+        <p class="teleport-row"><a href="" class="link teleport" ng-click="askTeleport(s.recorder.edit.index - 1)"
+              title="Teleport to it"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18 8c0-3.31-2.69-6-6-6S6 4.69 6 8c0 4.5 6 11 6 11s6-6.5 6-11zm-8 0c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zM5 20v2h14v-2H5z"/></svg>{{ s.recorder.edit.point.lat.toFixed(5) }}, {{ s.recorder.edit.point.lon.toFixed(5) }}</a></p>
         <!-- the position, with the car and GPS buttons beside it (icons only, to fit) -->
         <div class="coordrow">
           <input type="text" class="coords" ng-model="editForm.text" ng-change="editTextChanged()"

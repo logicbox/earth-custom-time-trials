@@ -81,9 +81,9 @@ local st = {
   pendingCar = nil,    -- Restart with a record's car: s left waiting for the new car to spawn, then to the start
   turnPending = false, -- turn the car to the start's heading once the world is ready
   ownResetLeft = nil,  -- s to treat a vehicle reset as our own placement's
-  warpPending = false, -- a warp to a checkpoint: turn the car once the world is ready
-  warpTurnReady = false,
-  warpHeading = nil,
+  cpTeleportPending = false, -- a teleport to a checkpoint: turn the car once the world is ready
+  cpTeleportTurnReady = false,
+  cpTeleportHeading = nil,
   gpsSetShown = nil,   -- making a route: whether the app was last told Add from GPS can be pressed
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   parkHold = false,    -- the car held still where Teleport to start set it down, until it's driven (holdInput)
@@ -833,12 +833,12 @@ function M.addCheckpointFromGps()
   return g
 end
 
--- Warp to a placed checkpoint (its name in the list, then Warp in the
+-- Teleport to a placed checkpoint (its name in the list, then Teleport in the
 -- dialog): BeamNG.Earth's own teleport to its position, so the player can
 -- look at it or drive on from there, then (once the world is ready) the car
 -- turned to the checkpoint's heading, unless it's a GPS point without one.
 -- The route being made is kept.
-function M.warpToCheckpoint(i)
+function M.teleportToCheckpoint(i)
   if st.mode ~= 'recording' or not st.recorder.checkpoints[i] then return end
   local g = st.recorder.checkpoints[i]
   local e = st.recorder.edit
@@ -846,11 +846,11 @@ function M.warpToCheckpoint(i)
   local name = i == 1 and 'start' or ('checkpoint ' .. (i - 1))
   local ok, why = geo.teleport(g.lat, g.lon, 'Route ' .. name)
   if not ok then
-    notify('Could not warp: ' .. tostring(why))
+    notify('Could not teleport: ' .. tostring(why))
   elseif not g.fromGps or g.headingSet then
     -- then face its heading, once the world is there (a GPS point has none)
-    st.warpHeading = routeStore.normalHeading(g.heading) or routeStore.DEFAULT_HEADING
-    st.warpPending = true
+    st.cpTeleportHeading = routeStore.normalHeading(g.heading) or routeStore.DEFAULT_HEADING
+    st.cpTeleportPending = true
   end
   pushState()
 end
@@ -1366,14 +1366,14 @@ local function startTurn()
   pushState()
 end
 
--- After a warp: turn the car to the checkpoint's heading where it stands.
-local function turnAfterWarp()
-  st.warpTurnReady = false
+-- After a teleport to a checkpoint: turn the car to the checkpoint's heading where it stands.
+local function turnAfterCpTeleport()
+  st.cpTeleportTurnReady = false
   local pose = geo.pose()
-  if not pose or not pose.lat or pose.camera or not st.warpHeading then return end
-  local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, st.warpHeading)
+  if not pose or not pose.lat or pose.camera or not st.cpTeleportHeading then return end
+  local dir = geo.headingToGame(pose.lat, pose.lon, pose.alt, st.cpTeleportHeading)
   if dir then placeCar(dir) end
-  st.warpHeading = nil
+  st.cpTeleportHeading = nil
 end
 
 -- Set the car down behind the start line, along its heading
@@ -2769,7 +2769,7 @@ update = function(dtReal, dtSim, _dtRaw)
   if not veh then return end
 
   if st.mode == 'recording' then
-    if st.warpTurnReady and geo.ready() then turnAfterWarp() end
+    if st.cpTeleportTurnReady and geo.ready() then turnAfterCpTeleport() end
     if geo.ready() then
       local frames = {}
       -- a route of gates: each with its gate's direction, as it would be saved
@@ -2972,10 +2972,10 @@ end
 
 function M.onBeamNGEarthWorldReady(_info)
   pushRoutes()   -- after a teleport: the distances to the routes changed
-  -- a warp to a checkpoint while making a route: turn the car next frame
-  if st.warpPending then
-    st.warpPending = false
-    st.warpTurnReady = true
+  -- a teleport to a checkpoint while making a route: turn the car next frame
+  if st.cpTeleportPending then
+    st.cpTeleportPending = false
+    st.cpTeleportTurnReady = true
   end
   if st.pendingTeleport then
     st.pendingTeleport = false
