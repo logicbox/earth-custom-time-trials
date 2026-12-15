@@ -24,6 +24,8 @@ Have feedback or need help see our thread on the [BeamNG.Earth Discord](https://
   Checkpoints added from the map get their height as you first drive by.
 - **Sprints and circuits**: point to point, or hot laps of a loop until you
   stop.
+- **Automatic barriers** (experimental, Gate routes): concrete barriers
+  close off wrong turns and side roads, so it's clear which way to go.
 - **Accurate timing**: a big stopwatch-style timer, splits at every
   checkpoint and deltas against your best.
 - **Records**: every run is kept, and each route's Records page shows its
