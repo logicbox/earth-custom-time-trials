@@ -65,6 +65,24 @@ function Trace:mark(lat, lon, alt)
   if self.ok and s then self.marks[#self.marks + 1] = s[4] end
 end
 
+-- A possible end here (a checkpoint placed while making a route, which may
+-- be its finish): the car's position, kept with it as a sample and a mark,
+-- for cut to go back to. nil if the trace is spoilt.
+function Trace:endHere(lat, lon, alt)
+  self:mark(lat, lon, alt)
+  if not self.ok then return nil end
+  return { n = #self.samples, marks = #self.marks, lat = lat, lon = lon, alt = alt }
+end
+
+-- Back to an end endHere gave (what was driven after it dropped), so that
+-- finish ends the trace there.
+function Trace:cut(e)
+  for i = #self.samples, e.n + 1, -1 do self.samples[i] = nil end
+  for i = #self.marks, e.marks + 1, -1 do self.marks[i] = nil end
+  local s = self.samples[#self.samples]
+  self.last = s and { s[1], s[2] } or nil
+end
+
 -- Indices of the points Douglas-Peucker keeps, in order. xy: { {x, y}, ... }.
 function M.simplify(xy, tol)
   local n = #xy

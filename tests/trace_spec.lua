@@ -70,6 +70,27 @@ describe('trace', function()
     assert.is_nil(t3:finish(30 * M1, 0, 0))
   end)
 
+  it('ends where endHere was, dropping what was driven after it (a route being made)', function()
+    local t = trace.new()
+    drive(t, 300, 2, function() return 0 end)
+    t:endHere(300 * M1, 0, 0)                                -- checkpoint 1
+    drive(t, 600, 2, function() return 0 end, 302)
+    local finish = t:endHere(600 * M1, 0, 0)                 -- checkpoint 2: the finish, maybe
+    drive(t, 900, 2, function() return 0 end, 602)           -- driven on past it
+    t:cut(finish)
+    local r = t:finish(finish.lat, finish.lon, finish.alt)
+    assert.near(600, r.length, 1)
+    assert.equal(1, #r.checkpoints)                          -- checkpoint 1; the finish left out
+    assert.near(0.5, r.checkpoints[1], 0.01)
+  end)
+
+  it('gives no end once spoilt', function()
+    local t = trace.new()
+    drive(t, 100, 2, function() return 0 end)
+    t:add(100 * M1 + (trace.JUMP + 1) * M1, 0, 0)            -- a jump
+    assert.is_nil(t:endHere(200 * M1, 0, 0))
+  end)
+
   it('simplifies a line, keeping the corners', function()
     local xy = { { 0, 0 }, { 5, 0.5 }, { 10, 0 }, { 10, 10 }, { 10, 20 } }
     assert.equal('1,3,5', table.concat(trace.simplify(xy, 1), ','))

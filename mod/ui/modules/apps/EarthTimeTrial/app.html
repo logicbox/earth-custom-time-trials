@@ -162,6 +162,7 @@
     .ett .title-row h4 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ett .title-row > span { flex: none; white-space: nowrap; }
     .ett .rec { color: #ffcf6b; font-size: 12px; }   /* recording the route map */
+    .ett .title-act .rec { letter-spacing: -0.4px; }   /* (Create Route's, in Import's place: tighter, to fit by the title) */
     /* the route page's map and height graph */
     /* a route's page: its lines spaced as paragraphs; Edit top right
        (floated, so the first lines run beside them) */
@@ -962,7 +963,10 @@
         <h3>{{ s.recorder.editing ? 'Edit Route' : 'Create Route' }}</h3>
         <!-- Import (a new route) or Export (the route being edited), as the route list's sort pill -->
         <div class="title-act" ng-class="{ rounds: s.recorder.editing }">
-          <button class="pill" ng-if="!s.recorder.editing" ng-click="importRoute()" title="Import a route">
+          <!-- a new route: its map recorded as it's made, from its start placed from the car (in
+               Import's place: importing leaves the route being made) -->
+          <span class="rec" ng-if="s.recorder.mapping">Recording route map</span>
+          <button class="pill" ng-if="!s.recorder.editing && !s.recorder.mapping" ng-click="importRoute()" title="Import a route">
             <!-- an arrow down into a tray -->
             <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#fff" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 15h2v4h12v-4h2v6H4z"/></svg>Import</button>
           <!-- Reset Map (the route being edited): its map and barrier plan cleared, to be made again;

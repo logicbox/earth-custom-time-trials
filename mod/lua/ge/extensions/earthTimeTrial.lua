@@ -84,6 +84,7 @@ local st = {
   cpTeleportPending = false, -- a teleport to a checkpoint: turn the car once the world is ready
   cpTeleportTurnReady = false,
   cpTeleportHeading = nil,
+  mapEnd = nil,        -- making a new route: where its map may end (its last checkpoint: trace:endHere)
   gpsSetShown = nil,   -- making a route: whether the app was last told Add from GPS can be pressed
   frozenVehId = nil,   -- the car held still for the countdown (syncFreeze)
   parkHold = false,    -- the car held still where Teleport to start set it down, until it's driven (holdInput)
@@ -213,6 +214,7 @@ end
 local dropRoute   -- closes the loaded route (defined with closeRoute)
 local carWaiting  -- the game's loading icon while the car changes over (defined with raceWith)
 local endCutscene -- ends the start cutscene (defined with M.start)
+local mapping     -- making a new route: its map as it's made (defined with keepBarriers)
 local startFinishShot, endFinishShot, pollFinishShot   -- a sprint finish's slow motion and side-on shot (defined with the cutscene)
 local lookCameraBack   -- the car's camera back after looking at a checkpoint (defined with lookAtCheckpoint)
 
@@ -349,6 +351,7 @@ local function buildState()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
+                   mapping = st.trace and true or nil,   -- a new route: its map being recorded as it's made
                    mapped = st.recorder.editing and st.recorder.editing.original
                      and (st.recorder.editing.original.trace or st.recorder.editing.original.barriers) and true or nil,   -- (its Reset Map)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
@@ -706,6 +709,7 @@ function M.newRoute()
   -- the name and circuit box as typed: kept here, not only in the UI app,
   -- since the game can recreate the app mid-route and it would lose them
   st.recorder.form = { name = '', circuit = false, cpType = routeStore.NEW_ROUTE_CP_TYPE }
+  mapping.drop()   -- (its map: from its start, placed from the car)
   barriers.resetDump()   -- (the debugging file: this route's roads only)
   st.mode = 'recording'
   st.message = nil
@@ -729,6 +733,7 @@ function M.cancelRecording()
   -- editing a saved route: back to its page, where Edit was pressed
   local ed = st.recorder and st.recorder.editing
   lookCameraBack()
+  mapping.drop()
   st.routesOpen = false
   st.recorder = nil
   st.mode = 'idle'
@@ -763,6 +768,7 @@ function M.editRoute(id)
   st.recorder.editing = { id = route.id, createdAt = route.createdAt, createdWith = route.createdWith,
                           original = route, traceLength = trace and trace.length }
   barriers.resetDump(dumpKey(route))   -- (kept: the same route, till its checkpoints change)
+  mapping.drop()   -- (mapped as it's made: new routes only)
   st.mode = 'recording'
   st.message = nil
   pushState()
@@ -774,6 +780,8 @@ function M.addCheckpointFromCar()
   if g then
     local n = #st.recorder.checkpoints - 1
     logm('I', string.format('%s heading set to %.1f degrees', n == 0 and 'Start' or ('Checkpoint ' .. n), g.heading))
+    -- a new route: its map from its start; each checkpoint after, where it may end
+    if n == 0 and not st.recorder.editing then mapping.start() else mapping.checkpoint() end
   end
   st.message = err
   pushState()
@@ -786,7 +794,10 @@ function M.insertCheckpointFromCar(i)
   if st.mode ~= 'recording' then return end
   st.recorder.edit = nil
   local g, err = st.recorder:insertFromCar(i, geo.pose(), st.recorder.form and st.recorder.form.circuit)
-  if g then logm('I', string.format('Checkpoint %d inserted, heading %.1f degrees', i, g.heading)) end
+  if g then
+    logm('I', string.format('Checkpoint %d inserted, heading %.1f degrees', i, g.heading))
+    mapping.cancel('a checkpoint was inserted')
+  end
   st.message = err
   pushState()
   return g
@@ -829,6 +840,7 @@ function M.addCheckpointFromGps()
   end
   local g, err = st.recorder:addFromGps(gps, at)
   st.message = err or (g and note) or nil
+  if g then mapping.cancel('a checkpoint was added from the GPS') end
   pushState()
   return g
 end
@@ -845,6 +857,7 @@ function M.teleportToCheckpoint(i)
   if e and e.index == i then g = e.point end   -- (being edited: where its draft is)
   local name = i == 1 and 'start' or ('checkpoint ' .. (i - 1))
   local ok, why = geo.teleport(g.lat, g.lon, 'Route ' .. name)
+  if ok then mapping.cancel('teleported') end
   if not ok then
     notify('Could not teleport: ' .. tostring(why))
   elseif not g.fromGps or g.headingSet then
@@ -962,7 +975,9 @@ function M.applyEdit()
   local e = st.mode == 'recording' and st.recorder.edit
   if not e then return end
   if e.error or e.fieldError then return pushState() end
+  local moved = recorderMod.pointDiffers(e.point, st.recorder.checkpoints[e.index], e.gateHeading)
   local g = st.recorder:replace(e.index, e.point)
+  if g and moved then mapping.cancel('a checkpoint was edited') end
   if g and e.index == 1 and (not e.point.fromGps or e.point.headingSet) then
     logm('I', string.format('Start heading set to %.1f degrees', g.heading))
   end
@@ -986,6 +1001,7 @@ function M.makeStart(i)
   if st.mode ~= 'recording' or not (st.recorder.form and st.recorder.form.circuit) then return end
   st.recorder.edit = nil
   local g = st.recorder:makeStart(i)
+  if g then mapping.cancel('the start was moved') end
   if g then logm('I', string.format('Checkpoint %d made the start, heading %.1f degrees', i - 1, g.heading)) end
   st.message = nil
   pushState()
@@ -999,6 +1015,7 @@ function M.removeCheckpoint(i)
   st.recorder.edit = nil
   local ok, err = st.recorder:remove(i)
   st.message = (not ok and err) or nil
+  if ok then mapping.cancel('a checkpoint was deleted') end
   if st.recorder.form and st.recorder.form.circuit and not st.recorder:canCircuit() then
     st.recorder.form.circuit = false
   end
@@ -1041,6 +1058,9 @@ function M.saveRoute(name, circuit, cpType)
     if t.length then route.estimatedDistance = math.floor(t.length + 0.5) end
     route.barriers = saved.barriers   -- (planned along the map: kept, or cleared, with it)
   end
+  -- a new route mapped as it was made: its map (and plan) with it
+  local mapped = false
+  if ed then mapping.drop() else mapped = mapping.finish(route) end
   local ok, serr = routeStore.saveRoute(route)
   if not ok then
     st.message = 'Could not save: ' .. tostring(serr)
@@ -1052,7 +1072,7 @@ function M.saveRoute(name, circuit, cpType)
     logm('I', 'Route ' .. ed.id .. ': course changed, times and map cleared')
     notify('Route updated: ' .. route.name .. ' (its times and map were cleared)')
   else
-    notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name)
+    notify((ed and 'Route updated: ' or 'Route saved: ') .. route.name .. (mapped and ' (map recorded)' or ''))
   end
   lookCameraBack()
   st.recorder = nil
@@ -2407,12 +2427,13 @@ local function carPos()
   return veh and (carState(veh)) or nil
 end
 
--- A clean run's end (after its map's saved, if it recorded one): the plan
--- of the barriers kept along the way, stored with the route if every turn
--- of its map was planned (else they're planned as they're driven, as
--- before, and the next clean run tries again).
-local function keepBarriers(pos)
-  local route = st.route
+-- The plan of the barriers kept along the way, given the route (with its
+-- map), its checkpoints in game coordinates (frames: false where not
+-- known), whether it's a circuit and where the car is: stored with the
+-- route if every turn of its map was planned (else they're planned as
+-- they're driven, as before, and the next clean run tries again). Saves the
+-- route unless noSave (the caller saves it). Stops keeping.
+local function storePlan(route, frames, circuit, pos, noSave)
   if not barriers.recording() then
     -- (say why, when the route has no plan by this planner)
     if not routeStore.routeBarriers(route, planAs()) then
@@ -2425,7 +2446,7 @@ local function keepBarriers(pos)
     logm('I', 'Route ' .. route.id .. ': barriers not stored (no route map)')
     return
   end
-  local sets, complete, missing = barriers.recordFinish(runFrames(), st.session.circuit, pos, barrierLine(route),
+  local sets, complete, missing = barriers.recordFinish(frames, circuit, pos, barrierLine(route),
     geo.originEpoch())
   if not sets then
     logm('I', 'Route ' .. route.id .. ': barriers not stored (the route map couldn\'t be read)')
@@ -2450,12 +2471,109 @@ local function keepBarriers(pos)
   end
   local planner, build = planAs()
   routeStore.setBarriers(route, out, planner, build)
-  if not routeStore.saveRoute(route) then
+  if not noSave and not routeStore.saveRoute(route) then
     logm('W', 'Route ' .. route.id .. ': could not save its barriers')
     return
   end
   logm('I', string.format('Route %s: barriers stored (%d set(s), planner %d%s)', route.id, #out, planner,
     build and (', build ' .. build) or (DEV and ', as a release' or '')))
+end
+
+-- A clean run's end (after its map's saved, if it recorded one): the plan
+-- of the barriers kept along the way, stored with the route.
+local function keepBarriers(pos)
+  storePlan(st.route, runFrames(), st.session.circuit, pos)
+end
+
+-- Making a new route: its map recorded as it's made (st.trace, as on a
+-- run), from the start placed from the car, and its plan of the barriers
+-- kept along the way. Each checkpoint placed from the car is where the map
+-- may end (st.mapEnd: a sprint's ends at its last); a circuit's ends where
+-- the car is on Save, once it's back at the start. Anything that changes
+-- the course behind the car (a checkpoint edited, deleted, inserted, or
+-- added from the GPS), or moves the car other than by driving (a reset, a
+-- teleport, a jump), cancels it, with a notification: the route's first
+-- clean run maps it, as before.
+mapping = {}
+
+function mapping.start()
+  st.trace = traceMod.new()
+  st.trace:add(tracePose())
+  st.mapEnd = nil
+  barriers.recordStart()
+  logm('I', 'New route: recording its map as it\'s made')
+end
+
+-- Dropped without a word (the route closed).
+function mapping.drop()
+  if st.trace then barriers.recordStop() end
+  st.trace, st.mapEnd = nil, nil
+end
+
+function mapping.cancel(why)
+  if not st.trace then return end
+  mapping.drop()
+  logm('I', 'New route: map cancelled (' .. why .. ')')
+  notify('Route map cancelled: ' .. why)
+  pushState()
+end
+
+-- A checkpoint placed from the car (not the start).
+function mapping.checkpoint()
+  if not st.trace then return end
+  st.mapEnd = st.trace:endHere(tracePose())
+  if not st.mapEnd then mapping.cancel('the vehicle was moved') end
+end
+
+-- Each frame: cps, the checkpoints in game coordinates (false where not
+-- known); circuit, the form's box.
+function mapping.update(cps, circuit, pos, dtReal)
+  if not st.trace then return end
+  st.trace:add(tracePose())
+  if not st.trace.ok then return mapping.cancel('the vehicle was moved') end
+  if pos and not geo.rebasing() then
+    barriers.record(cps, circuit, pos, dtReal, mapSoFar, false, geo.originEpoch())
+  end
+end
+
+-- Save: the map (and plan) given to the route before it's saved, if it
+-- ends right. Returns whether it was.
+function mapping.finish(route)
+  local t, e = st.trace, st.mapEnd
+  st.trace, st.mapEnd = nil, nil
+  if not t then return false end
+  local circuit = route.type == 'circuit'
+  local map
+  if circuit then
+    -- one lap: the car back at the start
+    local p, s = geo.pose(), route.checkpoints[1]
+    if p and p.lat and s and geo.distance(p.lat, p.lon, s.lat, s.lon) <= (s.width or checkpointDetector.DEFAULT_WIDTH) then
+      map = t:finish(p.lat, p.lon, p.alt)
+    end
+  elseif e then
+    -- ends at the finish, what was driven after it left out
+    t:cut(e)
+    map = t:finish(e.lat, e.lon, e.alt)
+  end
+  if not map then
+    barriers.recordStop()
+    logm('I', 'Route ' .. route.id .. ': map not kept (' .. (circuit and 'not back at the start' or 'too short') .. ')')
+    return false
+  end
+  routeStore.setTrace(route, map)
+  route.estimatedDistance = math.floor(map.length + 0.5)
+  logm('I', string.format('Route %s: map recorded as it was made (%d points, %.0f m)', route.id, #map.points, map.length))
+  if gatesRoute(route.cpType) then
+    local frames = {}
+    for i, g in ipairs(route.checkpoints) do
+      local pos = geo.toGame(g.lat, g.lon, g.alt or 0)
+      frames[i] = pos and { pos = pos, width = g.width or checkpointDetector.DEFAULT_WIDTH } or false
+    end
+    storePlan(route, frames, circuit, carPos(), true)
+  else
+    barriers.recordStop()
+  end
+  return true
 end
 
 -- Where the barriers are stood round while making a route: the car; or,
@@ -2749,7 +2867,8 @@ update = function(dtReal, dtSim, _dtRaw)
   if (st.mode ~= 'recording' and st.mode ~= 'run') or not settings.get('barriers') then
     barriers.update(nil, false, nil, dtReal)
   end
-  if st.mode ~= 'run' then barriers.recordStop() end
+  -- (keeping a plan: on a run, or making a new route mapped as it's made)
+  if st.mode ~= 'run' and not (st.mode == 'recording' and st.trace) then barriers.recordStop() end
   if st.mode == 'unavailable' then
     st.checkTimer = st.checkTimer + dtReal
     if st.checkTimer >= CHECK_INTERVAL then
@@ -2778,6 +2897,7 @@ update = function(dtReal, dtSim, _dtRaw)
       local headings = gates and st.recorder:gateHeadings(cpType)
       -- a gate being edited: drawn at its draft, as its buttons move it
       local ed = gates and st.recorder.edit
+      local byIndex = {}   -- (each checkpoint's, false where not known: for mapping)
       for i, g in ipairs(st.recorder.checkpoints) do
         local h = headings and headings[i]
         if ed and i == ed.index and not ed.carPreview then
@@ -2790,6 +2910,7 @@ update = function(dtReal, dtSim, _dtRaw)
           if gates then f.gate = gateDir(g.lat, g.lon, g.alt, h) end
           frames[#frames + 1] = f
         end
+        byIndex[i] = (pos and frames[#frames]) or false
       end
       -- a sprint's finish: the way it faces (arrivalDir), for its ramp
       local cps, last = st.recorder.checkpoints, frames[#frames]
@@ -2799,6 +2920,7 @@ update = function(dtReal, dtSim, _dtRaw)
       end
       editRamp(cps, last, circuit, carState(veh))
       local carPos = carState(veh)
+      mapping.update(byIndex, circuit or false, carPos, dtReal)
       local okDir, dir = pcall(function() return veh:getDirectionVector() end)
       -- a checkpoint's draft moved from the car, in the dialog: where it would go
       local e, preview = st.recorder.edit, nil
@@ -2964,6 +3086,7 @@ function M.onBeamNGEarthRebased(info)
 end
 
 function M.onBeamNGEarthTeleported(_info)
+  if st.mode == 'recording' then mapping.cancel('teleported') end
   if st.session then
     st.session:onTeleported()
     handleEvents()
@@ -2988,6 +3111,7 @@ end
 
 function M.onVehicleResetted(vehId)
   local veh = playerVehicle()
+  if st.mode == 'recording' and veh and veh:getID() == vehId then mapping.cancel('vehicle reset') end
   if st.session and veh and veh:getID() == vehId then
     -- our own placement at the start isn't the player's reset (it would
     -- cancel the countdown it comes with)
