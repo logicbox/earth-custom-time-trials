@@ -608,32 +608,23 @@ angular.module('beamng.apps')
       }
       scope.editCheckpoint = function (i) { call('editCheckpoint', i + 1) }
       scope.editFrom = function (source) { call('setEditFrom', source) }
-      // Advanced: the altitude and width in the player's units (m or ft), the heading in degrees
-      function imperial () {
-        var units = window.UiUnits
-        try {
-          var conv = units && units.length && units.length(1000)
-          return !!conv && (conv.unit === 'mi' || conv.unit === 'ft')
-        } catch (e) { return false }
-      }
-      scope.heightUnit = function () { return imperial() ? 'ft' : 'm' }
-      var FT = 0.3048
+      // Advanced: the altitude and width in metres, whatever the game's units
+      // (one unit to type, not two: the settings' fields too), the heading in degrees
       function showAdvanced (pt, ed) {
         var active = document.activeElement
         var inputs = element[0].querySelectorAll('.ett-modal .advanced input, .cp-edit .cp-grid input')
         var typing = Array.prototype.indexOf.call(inputs, active) >= 0
         if (typing) return   // don't overwrite what's being typed
         scope.editForm.alt = (typeof pt.alt === 'number' && !pt.needsAlt)
-          ? String(Math.round((imperial() ? pt.alt / FT : pt.alt) * 10) / 10) : ''
+          ? String(Math.round(pt.alt * 10) / 10) : ''
         // (a gate's: the heading its gate shows, until one's set)
         var heading = (!pt.headingSet && ed && typeof ed.gateHeading === 'number') ? ed.gateHeading : (pt.heading || 0)
         scope.editForm.heading = String(Math.round(heading * 10) / 10)
         scope.editForm.width = typeof pt.width === 'number'
-          ? String(Math.round((imperial() ? pt.width / FT : pt.width) * 10) / 10) : ''
+          ? String(Math.round(pt.width * 10) / 10) : ''
       }
       scope.editFieldChanged = function (field) {
         var v = (scope.editForm[field] || '').trim()
-        if ((field === 'alt' || field === 'width') && v !== '' && !isNaN(Number(v)) && imperial()) v = String(Number(v) * FT)
         call('setEditField', field, v)
       }
       scope.editTextChanged = function () {
@@ -959,7 +950,7 @@ angular.module('beamng.apps')
         call('openSettings')
       }
       scope.settingChanged = function (key) { call('setSettingDraft', key, scope.settingsForm[key]) }
-      // Default Checkpoint Width: typed in the player's units (m or ft), kept in m
+      // Default Checkpoint Width: typed and kept in m
       // its range in m, from the extension (settings.RANGES)
       function widthRange () {
         var r = scope.s.settings && scope.s.settings.ranges && scope.s.settings.ranges.checkpointWidth
@@ -968,17 +959,15 @@ angular.module('beamng.apps')
       scope.settingsWidth = { text: '', bad: false }
       function widthText (m) {
         if (typeof m !== 'number') return ''
-        return String(Math.round((imperial() ? m / FT : m) * 10) / 10)
+        return String(Math.round(m * 10) / 10)
       }
       scope.widthRange = function () {
         var r = widthRange()
-        return imperial() ? Math.ceil(r[0] / FT) + ' to ' + Math.floor(r[1] / FT) + ' ft'
-                          : r[0] + ' to ' + r[1] + ' m'
+        return r[0] + ' to ' + r[1] + ' m'
       }
       scope.settingWidthChanged = function () {
         var t = (scope.settingsWidth.text || '').trim()
         var v = t === '' ? NaN : Number(t)
-        if (!isNaN(v) && imperial()) v = v * FT
         v = Math.round(v * 10) / 10
         var r = widthRange()
         var ok = !isNaN(v) && v >= r[0] && v <= r[1]
@@ -987,7 +976,7 @@ angular.module('beamng.apps')
         scope.settingsForm.checkpointWidth = v
         scope.settingChanged('checkpointWidth')
       }
-      // Barrier Distance: typed in the player's units (m or ft), kept in whole m
+      // Barrier Distance: typed and kept in whole m
       // its range in m, from the extension (settings.RANGES)
       function distanceRange () {
         var r = scope.s.settings && scope.s.settings.ranges && scope.s.settings.ranges.barrierDistance
@@ -996,17 +985,15 @@ angular.module('beamng.apps')
       scope.settingsDistance = { text: '', bad: false }
       function distanceText (m) {
         if (typeof m !== 'number') return ''
-        return String(Math.round(imperial() ? m / FT : m))
+        return String(Math.round(m))
       }
       scope.distanceRange = function () {
         var r = distanceRange()
-        return imperial() ? Math.ceil(r[0] / FT) + ' to ' + Math.floor(r[1] / FT) + ' ft'
-                          : r[0] + ' to ' + r[1] + ' m'
+        return r[0] + ' to ' + r[1] + ' m'
       }
       scope.settingDistanceChanged = function () {
         var t = (scope.settingsDistance.text || '').trim()
         var v = t === '' ? NaN : Number(t)
-        if (!isNaN(v) && imperial()) v = v * FT
         v = Math.round(v)
         var r = distanceRange()
         var ok = !isNaN(v) && v >= r[0] && v <= r[1]

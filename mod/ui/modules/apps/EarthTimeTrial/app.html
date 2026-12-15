@@ -912,7 +912,7 @@
       <!-- a number, not a box: its name and field lined up with the boxes' labels -->
       <label class="setting num-setting"><span class="name">Default Checkpoint Width</span>
         <span class="field"><input type="text" class="num" ng-model="settingsWidth.text" ng-change="settingWidthChanged()"
-               ng-class="{ bad: settingsWidth.bad }" aria-label="Default checkpoint width"> {{ heightUnit() }}
+               ng-class="{ bad: settingsWidth.bad }" aria-label="Default checkpoint width"> m
           <span class="hint-inline" ng-if="settingsWidth.bad">{{ widthRange() }}</span></span></label>
       <div class="setting-sep"></div>
       <div class="setting-group">Props</div>
@@ -929,7 +929,7 @@
         <span class="hint">Block every road off the route</span></label>
       <label class="setting num-setting" ng-class="{ off: !settingsForm.barriers }"><span class="name">Barrier Distance</span>
         <span class="field"><input type="text" class="num" ng-model="settingsDistance.text" ng-change="settingDistanceChanged()"
-               ng-disabled="!settingsForm.barriers" ng-class="{ bad: settingsDistance.bad }" aria-label="Barrier distance"> {{ heightUnit() }}
+               ng-disabled="!settingsForm.barriers" ng-class="{ bad: settingsDistance.bad }" aria-label="Barrier distance"> m
           <span class="hint-inline" ng-if="settingsDistance.bad">{{ distanceRange() }}</span></span>
         <span class="hint">How far ahead barriers appear</span></label>
       <div class="setting-sep"></div>
@@ -1172,7 +1172,7 @@
                 <div class="cell width">
                   <button type="button" class="ptr dir-w" ng-mousedown="nudgeStart('width', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                           aria-label="Narrower" title="Narrower"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>
-                  <input type="text" class="num" aria-label="Width" title="Width, {{ heightUnit() }}" placeholder="{{ heightUnit() }}"
+                  <input type="text" class="num" aria-label="Width" title="Width, m" placeholder="m"
                          ng-disabled="gateFar()" ng-model="editForm.width" ng-change="editFieldChanged('width')">
                   <button type="button" class="ptr dir-e" ng-mousedown="nudgeStart('width', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar()"
                           aria-label="Wider" title="Wider"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
@@ -1180,7 +1180,7 @@
                 <div class="cell height">
                   <button type="button" class="ptr dir-n" ng-mousedown="nudgeStart('alt', 1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar() || !editHasAlt()"
                           aria-label="Higher" title="Higher"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-                  <input type="text" class="num" aria-label="Height" title="Height, {{ heightUnit() }}" placeholder="{{ heightUnit() }}"
+                  <input type="text" class="num" aria-label="Height" title="Height, m" placeholder="m"
                          ng-disabled="gateFar()" ng-model="editForm.alt" ng-change="editFieldChanged('alt')">
                   <button type="button" class="ptr dir-s" ng-mousedown="nudgeStart('alt', -1, $event)" ng-mouseleave="nudgeStop()" ng-disabled="gateFar() || !editHasAlt()"
                           aria-label="Lower" title="Lower"><svg class="shape" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15Q4 12 6.4 10.2L13.6 4.8Q16 3 18.4 4.8L25.6 10.2Q28 12 28 15V25Q28 28 25 28H7Q4 28 4 25Z"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>
@@ -1576,11 +1576,11 @@
           </svg>Advanced</button>
         <div class="advanced" ng-if="editForm.advanced">
           <label><span>Altitude</span><input type="text" class="num" ng-model="editForm.alt" ng-change="editFieldChanged('alt')"
-                 placeholder="not yet" aria-label="Altitude"> {{ heightUnit() }}</label>
+                 placeholder="not yet" aria-label="Altitude"> m</label>
           <label><span>Heading</span><input type="text" class="num" ng-model="editForm.heading" ng-change="editFieldChanged('heading')"
                  aria-label="Heading in degrees from north"> °</label>
           <label><span>Width</span><input type="text" class="num" ng-model="editForm.width" ng-change="editFieldChanged('width')"
-                 aria-label="Width (diameter)"> {{ heightUnit() }}</label>
+                 aria-label="Width (diameter)"> m</label>
           <div class="muted small">Leave the altitude empty to measure it when your vehicle comes near.</div>
           <div class="msg" ng-if="s.recorder.edit.fieldError">{{ s.recorder.edit.fieldError }}</div>
         </div>
