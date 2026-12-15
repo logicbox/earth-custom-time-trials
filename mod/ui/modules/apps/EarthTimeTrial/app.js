@@ -839,9 +839,21 @@ angular.module('beamng.apps')
         return !!sv.cpsChanged || name !== sv.name || !!scope.form.circuit !== !!sv.circuit ||
           (scope.form.cpType || 1) !== (r.savedCpType || 1)
       }
+      // Saving an edit that changes the course (its checkpoints, circuit box
+      // or kind of checkpoint: the extension's courseChanged) asks first: it
+      // clears the route's times, map and barriers
       scope.save = function () {
         if (!scope.canSave()) return
-        call('saveRoute', scope.form.name, !!scope.form.circuit, scope.form.cpType || 1)
+        var go = function () { call('saveRoute', scope.form.name, !!scope.form.circuit, scope.form.cpType || 1) }
+        var r = scope.s.recorder
+        if (!(r && r.editing && r.saved && r.saved.courseChanged)) return go()
+        scope.confirm({
+          title: 'Course changed',
+          text: 'Save the changed course?',
+          detail: "Saving will clear this route's times, splits, history, route map and barriers.",
+          okLabel: 'Save', danger: true,
+          ok: go
+        })
       }
       scope.load = function (r) { call('loadRoute', r.id) }
       // The route list's sort menu: a pill top right with the order and a

@@ -264,8 +264,10 @@ local function recorderMeasured()
   return { length = ed.traceLength, circuit = circuit, cpsChanged = st.recorder:changesCourse(ed.original, circuit) }
 end
 
--- Editing a saved route: its name and type as saved, and whether its
--- checkpoints differ from the saved ones ({ name, circuit, cpsChanged }),
+-- Editing a saved route: its name and type as saved, whether its
+-- checkpoints differ from the saved ones, and whether saving the form as it
+-- is would change its course, clearing its times, map and barriers
+-- (recorder:changesCourse; { name, circuit, cpsChanged, courseChanged }),
 -- else nil. The app compares the name and type with its form itself.
 -- While making a route: how far the car is from the last checkpoint in the
 -- list, along the ground, to the metre (Create / Edit Route shows it, for
@@ -310,11 +312,19 @@ local function insertionLeg()
   return r:insertionLeg(pose.lat, pose.lon, r.form and r.form.circuit)
 end
 
+-- A form's kind of checkpoint (routeStore.CP_TYPES), Simple or Gates: one
+-- it doesn't know is the default.
+local function formCpType(cpType)
+  return routeStore.CP_TYPES[cpType] and cpType or routeStore.DEFAULT_CP_TYPE
+end
+
 local function savedForm()
   local ed = st.recorder and st.recorder.editing
   local o = ed and ed.original
   if not o then return nil end
-  return { name = o.name or '', circuit = o.type == 'circuit', cpsChanged = st.recorder:differsFrom(o) }
+  local form = st.recorder.form
+  return { name = o.name or '', circuit = o.type == 'circuit', cpsChanged = st.recorder:differsFrom(o),
+           courseChanged = st.recorder:changesCourse(o, form and form.circuit or false, formCpType(form and form.cpType)) }
 end
 
 local function buildState()
@@ -696,10 +706,6 @@ end
 
 -- The route creation form as the player types (no state push back: the app
 -- already shows it).
--- cpType: the kind of checkpoint (routeStore.CP_TYPES), Simple or Gates.
-local function formCpType(cpType)
-  return routeStore.CP_TYPES[cpType] and cpType or routeStore.DEFAULT_CP_TYPE
-end
 
 function M.setRouteForm(name, circuit, cpType)
   if st.mode ~= 'recording' or not st.recorder then return end
