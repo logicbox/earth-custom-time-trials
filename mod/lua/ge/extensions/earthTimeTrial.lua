@@ -2908,6 +2908,8 @@ update = function(dtReal, dtSim, _dtRaw)
         if pos then
           local f = { pos = pos, width = g.width, needsAlt = g.needsAlt }
           if gates then f.gate = gateDir(g.lat, g.lon, g.alt, h) end
+          -- its arrow, the way through: a gate's; on a Simple route the start's only
+          f.arrow = f.gate or (i == 1 and gateDir(g.lat, g.lon, g.alt, g.heading)) or nil
           frames[#frames + 1] = f
         end
         byIndex[i] = (pos and frames[#frames]) or false
@@ -2929,6 +2931,8 @@ update = function(dtReal, dtSim, _dtRaw)
         if pos then
           preview = { pos = pos, width = e.point.width, start = e.index == 1 }
           if gates then preview.gate = gateDir(e.point.lat, e.point.lon, e.point.alt, e.point.heading or 0) end
+          preview.arrow = preview.gate
+            or (preview.start and gateDir(e.point.lat, e.point.lon, e.point.alt, e.point.heading)) or nil
         end
       end
       renderer.drawRecorder(frames, carPos, okDir and dir and { x = dir.x, y = dir.y } or nil,

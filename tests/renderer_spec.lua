@@ -7,7 +7,7 @@ _G.ColorI = function() return {} end
 _G.Point2F = function(a, b) return { a, b } end
 _G.String = function(s) return s end
 local function fakeDrawer()
-  drawn = { cylinders = 0, columns = {}, prisms = {}, labels = {}, markers = {} }
+  drawn = { cylinders = 0, columns = {}, prisms = {}, labels = {}, markers = {}, lines = {} }
   _G.debugDrawer = {
     drawCylinder = function(_, a, b, r, c)
       drawn.cylinders = drawn.cylinders + 1
@@ -15,6 +15,7 @@ local function fakeDrawer()
     end,
     drawSquarePrism = function(_, a, b, s1, s2, c) drawn.prisms[#drawn.prisms + 1] = { a = a, b = b, size = s1, colour = c } end,
     drawTextAdvanced = function(_, p, s) drawn.labels[#drawn.labels + 1] = s end,
+    drawLine = function(_, a, b, c) drawn.lines[#drawn.lines + 1] = { a = a, b = b, colour = c } end,
   }
 end
 
@@ -169,6 +170,29 @@ describe('making a route', function()
     renderer.drawRecorder(frames, p(0, 100), { x = 0, y = 1 }, false, { pos = p(1, 101), width = 8 })
     assert.equal('preview', drawn.markers[1].key); assert.equal('default', drawn.markers[1].mode)
     assert.equal(4, #drawn.markers); assert.equal(3, #drawn.labels)
+  end)
+end)
+
+describe('the way through, while making a route', function()
+  it('draws an arrow on a checkpoint with one, ARROW_LIFT m up, ARROW_LENGTH of its width long, pointing the way through', function()
+    fakeDrawer()
+    local frames = { { pos = p(0, 0, 50), width = 8, arrow = { x = 0, y = 1 } }, { pos = p(0, 100, 50), width = 8 } }
+    renderer.drawRecorder(frames, p(0, -20, 50), { x = 0, y = 1 }, false)
+    assert.equal(3, #drawn.lines)                                  -- the second has none: no arrow
+    local len = 8 * renderer.ARROW_LENGTH
+    local shaft = drawn.lines[1]
+    assert.near(50 + renderer.ARROW_LIFT, shaft.a.z, 1e-9)
+    assert.near(-len / 2, shaft.a.y, 1e-9); assert.near(len / 2, shaft.b.y, 1e-9)   -- tail to tip, along it
+    local head = drawn.lines[2]
+    assert.near(len / 2, head.a.y, 1e-9)                            -- from the tip...
+    assert.near(len / 2 - len * renderer.ARROW_HEAD, head.b.y, 1e-9)   -- ...back
+    assert.near(len * renderer.ARROW_SPREAD, math.abs(head.b.x), 1e-9)
+  end)
+
+  it('draws one on a draft moved from the car too', function()
+    fakeDrawer()
+    renderer.drawRecorder({}, p(0, 0), { x = 0, y = 1 }, false, { pos = p(1, 1), width = 8, start = true, arrow = { x = 1, y = 0 } })
+    assert.equal(3, #drawn.lines)
   end)
 end)
 

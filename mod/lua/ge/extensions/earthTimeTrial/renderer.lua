@@ -181,20 +181,54 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
   end
 end
 
+-- The way through a checkpoint while making a route (a gate's, or the
+-- start's heading): a flat arrow ARROW_LIFT m above its base, ARROW_LENGTH
+-- of its width long, centred on it, as the barriers' debugging arrows. frame.arrow:
+-- the way through (a unit vector, game x/y); none without one.
+M.ARROW_LIFT = 1          -- m above the checkpoint's base
+M.ARROW_LENGTH = 0.5      -- of the checkpoint's width: its length
+M.ARROW_HEAD = 0.3        -- of its length: the head's length back from the tip...
+M.ARROW_SPREAD = 0.2      -- ...and how far each side of the shaft it reaches
+M.ARROW_COLOUR = { r = 1, g = 0.9, b = 0, a = 1 }   -- yellow, as the barriers' debugging arrows
+
+function M.drawArrow(frame, carPos)
+  local d = frame and frame.arrow
+  local dd = rawget(_G, 'debugDrawer')
+  if not (d and dd) then return end
+  local p = frame.pos
+  if carPos and checkpointDetector.horizontalDistance(p, carPos) > M.MAX_DRAW_DISTANCE then return end
+  local base = (frame.needsAlt and carPos) and carPos.z or p.z
+  local z = base + M.ARROW_LIFT
+  local len = (frame.width or checkpointDetector.DEFAULT_WIDTH) * M.ARROW_LENGTH
+  local half, back, side = len / 2, len * (0.5 - M.ARROW_HEAD), len * M.ARROW_SPREAD
+  local tx, ty = p.x + d.x * half, p.y + d.y * half
+  local c = M.ARROW_COLOUR
+  pcall(function()
+    local col = ColorF(c.r, c.g, c.b, c.a)
+    local tip = v3(tx, ty, z)
+    dd:drawLine(v3(p.x - d.x * half, p.y - d.y * half, z), tip, col)
+    dd:drawLine(tip, v3(p.x + d.x * back + d.y * side, p.y + d.y * back - d.x * side, z), col)
+    dd:drawLine(tip, v3(p.x + d.x * back - d.y * side, p.y + d.y * back + d.x * side, z), col)
+  end)
+end
+
 -- Checkpoints placed so far while making a route. frames: list of game-space
 -- frames. carDir: the car's forward direction;
 -- circuit: the route is ticked as a circuit. preview: a frame (start: it's
 -- the start) for where a checkpoint being edited would move to, drawn as a
--- temporary one, unlabelled.
+-- temporary one, unlabelled. Each with an arrow (a frame's arrow: the way
+-- through) has it drawn (drawArrow).
 function M.drawRecorder(frames, carPos, carDir, circuit, preview)
   if preview then
     M.drawMarker(preview, 'preview', preview.start and 'start' or 'default', nil, carPos)
+    M.drawArrow(preview, carPos)
   end
   for i, f in ipairs(frames) do
     local label = i == 1 and 'START' or tostring(i - 1)
     -- markers: the start green, a sprint's finish blue, the rest red
     local mode = i == 1 and 'start' or ((not circuit and i == #frames) and 'final' or 'default')
     M.drawMarker(f, 'cp' .. i, mode, label, carPos)
+    M.drawArrow(f, carPos)
     minimapMarks.add(f, ({ start = 'start', final = 'final' })[mode] or 'next')
   end
 end
