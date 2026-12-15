@@ -7,6 +7,17 @@ notes on GitHub. See latest [Releases](../../releases/latest).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-15
+
+### Added
+- **Barriers** (experimental, Gate routes): concrete barriers now line the course, so it's clear which way to go and hard to take a wrong turn. Arrow barriers stand across the roads you shouldn't take at each turn, round roundabouts and on the outside of sharp bends; race barriers close off side roads along the way. A route works out where they go as it's mapped, then keeps them, so they're the same every time. They appear as you drive, within the Barrier Distance of your vehicle (300–900 m), and go when the run ends. Turn them on or off, along with Bend Barriers and Exit Barriers, under Settings, Props.
+- **Map routes as you make them**: a new route records its map (and plans its barriers) from the start you place from your vehicle, so it's ready to race as soon as it's saved. Editing, deleting or inserting a checkpoint, adding one from the GPS, a reset or a teleport cancels it, and the route's first clean run maps it instead.
+- **Reset Map**: a button on Edit Route clears a route's map and barriers, to make them again.
+
+### Changed
+- **Sprint restart button**: takes you back to the start without starting the run, so the ground can load first.
+- **Metres only**: heights, widths and distances are typed in metres.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added
