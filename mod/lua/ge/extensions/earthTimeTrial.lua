@@ -31,17 +31,24 @@ local minimapMarks = require('earthTimeTrial/minimapMarks')
 local version = require('earthTimeTrial/version')
 -- a dev build (any version but a release's X.Y.Z): the dev settings show and apply
 local DEV = settings.isDevVersion(version.mod)
--- the build a route's stored barriers must be planned by: a dev build's own
--- version (each test build plans them again), none in a release
+-- the build a route's stored barriers must be planned by while debugging
+-- them in a dev build: its own version (each test build plans them again)
 local PLAN_BUILD = DEV and tostring(version.mod) or nil
 -- The planner version and build a route's stored barriers must be planned
--- by, and new ones are stored as: this planner's and build's; or, in a dev
--- build set to plan as a release (devBarrierPlanner), that version's and
--- none, as that release would (to map routes for it before it's out).
+-- by, and new ones are stored as, and whether any build's plan by that
+-- planner will do (routeStore.routeBarriers):
+--  - a dev build set to plan as a release (devBarrierPlanner): that
+--    version's and none, as that release would (to map routes for it
+--    before it's out);
+--  - a dev build debugging the barriers (devBarrierDebug): this planner's
+--    and this build's, so each test build plans them again;
+--  - otherwise this planner's and none, as a release; a dev build also
+--    takes this planner's plan from any build, not planning again each one.
 local function planAs()
   local v = settings.devGet('devBarrierPlanner', DEV)
   if type(v) == 'number' and v >= 1 then return v, nil end
-  return barriers.PLANNER, PLAN_BUILD
+  if settings.devGet('devBarrierDebug', DEV) then return barriers.PLANNER, PLAN_BUILD end
+  return barriers.PLANNER, nil, DEV
 end
 
 -- Barriers only on a Gate route (its cpType; a route without one is

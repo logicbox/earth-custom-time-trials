@@ -147,6 +147,16 @@ describe('routes', function()
     assert.equal('planned by a release', why)
   end)
 
+  it('uses any build\'s plan by the same planner when told any build will do', function()
+    local r = route('abcd0001', 'A')
+    store.setBarriers(r, {}, 2, '1.4.0-48-gabc1234')
+    assert.truthy(store.routeBarriers(r, 2, nil, true))              -- another build's
+    store.setBarriers(r, {}, 2, nil)
+    assert.truthy(store.routeBarriers(r, 2, nil, true))              -- a release's
+    local _, why = store.routeBarriers(r, 3, nil, true)              -- a newer planner: planned again
+    assert.equal('planned by version 2', why)
+  end)
+
   -- TEMP migration (remove later)
   it('moves route maps from their own files into their route files', function()
     store.saveRoute(route('abcd0001', 'A'))

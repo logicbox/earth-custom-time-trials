@@ -67,13 +67,14 @@ local function timesPath(id) return M.ROOT .. 'times/' .. id .. '.json' end
 -- version and build; else nil and why not (for the log). build: a dev
 -- build's version (a plan made by a dev build is only used by that build,
 -- so each test build plans again without the planner version going up),
--- nil in a release (which doesn't use a dev build's plan).
-function M.routeBarriers(route, planner, build)
+-- nil in a release (which doesn't use a dev build's plan). anyBuild: any
+-- build's plan by this planner will do (a dev build not debugging them).
+function M.routeBarriers(route, planner, build, anyBuild)
   local b = type(route) == 'table' and route.barriers
   if b == nil then return nil, 'none yet' end
   if type(b) ~= 'table' or type(b.sets) ~= 'table' then return nil, 'unreadable' end
   if b.planner ~= planner then return nil, 'planned by version ' .. tostring(b.planner) end
-  if b.build ~= build then
+  if b.build ~= build and not anyBuild then
     return nil, b.build and ('planned by build ' .. tostring(b.build)) or 'planned by a release'
   end
   return b
