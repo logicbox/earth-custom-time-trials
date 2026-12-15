@@ -44,6 +44,12 @@ local function planAs()
   return barriers.PLANNER, PLAN_BUILD
 end
 
+-- Barriers only on a Gate route (its cpType; a route without one is
+-- Simple): planned, kept and stood on none other.
+local function gatesRoute(cpType)
+  return (cpType or routeStore.DEFAULT_CP_TYPE) == routeStore.CP_GATES
+end
+
 local TAG = 'earthTimeTrial'
 local UI_INTERVAL = 0.1        -- s between HUD updates while driving
 local AUTO_START_WAIT = 15     -- s a quick restart waits, once teleported, for the car to be ready in the start
@@ -399,7 +405,8 @@ local function buildState()
     -- mapped, but no plan of the barriers kept yet (or one by an older
     -- planner): this run plans them (staged: it will, once it starts)
     s.run.planningBarriers = not s.run.recordingMap and (barriers.recording()
-      or (st.session.state == 'staged' and select(2, routeStore.routeBarriers(st.route, planAs())) ~= nil)) or nil
+      or (st.session.state == 'staged' and gatesRoute(st.route.cpType)
+        and select(2, routeStore.routeBarriers(st.route, planAs())) ~= nil)) or nil
     -- once finished: whether it set a record, and the record it was up against
     -- (sprint: isPB, fastestRun = the previous fastest run; circuit: isLapPB,
     -- fastestLap = this run's fastest lap, prevFastestLap = the lap record when
@@ -2287,12 +2294,6 @@ end
 -- (nil without a map, or before the world is there). The last route's is
 -- kept (not a new function each frame).
 local lineRoute, lineFn = nil, nil
--- Barriers only on a Gates route (its cpType; a route without one is
--- Simple): planned, kept and stood on none other.
-local function gatesRoute(cpType)
-  return (cpType or routeStore.DEFAULT_CP_TYPE) == routeStore.CP_GATES
-end
-
 local function barrierLine(route)
   if route == lineRoute and lineFn then return lineFn end
   local f = function()
