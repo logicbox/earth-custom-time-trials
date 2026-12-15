@@ -59,16 +59,16 @@ describe('finish flag', function()
     assert.is_true(cells[1].black ~= cells[7].black)                 -- across
   end)
 
-  it('stands in the middle of the finish at sign height, facing the car', function()
+  it('stands in the middle of the finish at FLAG_HEIGHT, facing the car', function()
     local f = renderer.flagFrame(finish, p(0, -100), nil)
-    assert.near(0, f.x, 1e-9); assert.near(0, f.y, 1e-9); assert.near(renderer.SIGN_HEIGHT, f.z, 1e-9)
+    assert.near(0, f.x, 1e-9); assert.near(0, f.y, 1e-9); assert.near(renderer.FLAG_HEIGHT, f.z, 1e-9)
     assert.near(1, f.rx, 1e-9); assert.near(0, f.ry, 1e-9)   -- across: the driver's right (east)
     local e = renderer.flagFrame(finish, p(100, 0), nil)       -- the car to the east
     assert.near(0, e.rx, 1e-9); assert.near(1, e.ry, 1e-9)   -- turned: right is north
     local top = renderer.flagFrame(finish, p(0.1, 0), { x = 0, y = 1 })   -- right on top: the car's direction
     assert.near(1, top.rx, 1e-9)
     local lifted = renderer.flagFrame(finish, p(0, -100), nil, 2)   -- over the finish ramp
-    assert.near(renderer.SIGN_HEIGHT + 2, lifted.z, 1e-9)
+    assert.near(renderer.FLAG_HEIGHT + 2, lifted.z, 1e-9)
   end)
 
   it('draws one box per cell, across the line of sight', function()
@@ -168,32 +168,6 @@ describe('drawing a run', function()
     assert.truthy(faint < 0.5)
   end)
 
-  it('shows the start\'s sign only until the car is in it, and none in the countdown', function()
-    local fake = fakeGeo.new(43.97, 7.39)
-    local route = fakeGeo.route(fake, { { 0, 0 }, { 0, 100 }, { 0, 200 } })
-    local s = sessionMod.new(route, fake, { countdown = 3 })
-    for _ = 1, 6 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
-    local signs = 0
-    local drawTurnSign = renderer.drawTurnSign
-    renderer.drawTurnSign = function(frame, turn) if frame and turn then signs = signs + 1 end end
-    local arrows = { arrows = true }
-    fakeDrawer()
-    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 }, arrows)
-    assert.equal(0, signs)                               -- in the start: no sign in the way
-    for _ = 1, 3 do s:update({ pos = fake.carPos(0, -20, 0), speed = 0, dt = DT, dtReal = DT }) end
-    renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 })
-    assert.equal(0, signs)                               -- without the useArrows setting: none
-    renderer.drawSession(s, fake.carPos(0, -20, 0), true, { x = 0, y = 1 }, arrows)
-    assert.equal(1, signs)                               -- approaching it: the way out of the start
-    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
-    s:start()
-    signs = 0
-    renderer.drawSession(s, fake.carPos(0, 0, 0), true, { x = 0, y = 1 }, arrows)
-    assert.equal(0, signs)                               -- the countdown: no sign
-    assert.is_nil(renderer.drawWall)                     -- and no start line to draw
-    renderer.drawTurnSign = drawTurnSign
-  end)
-
   it('labels the columns n/N, or not at all with labels off', function()
     local s, fake = running('sprint')
     fakeDrawer()
@@ -247,7 +221,7 @@ describe('making a route', function()
   -- start, a checkpoint 100 m north, then one 100 m east of it: a right turn
   local frames = { { pos = p(0, 0), width = 8 }, { pos = p(0, 100), width = 8 }, { pos = p(100, 100), width = 8 } }
 
-  it('draws the start green, a sprint\'s finish blue and the rest red, as cylinder markers, no arrows', function()
+  it('draws the start green, a sprint\'s finish blue and the rest red, as cylinder markers', function()
     fakeDrawer()
     renderer.drawRecorder(frames, p(0, -50), { x = 0, y = 1 }, false)
     assert.equal(0, #drawn.prisms)
@@ -342,7 +316,7 @@ describe('drawing gates', function()
     assert.equal(mm.COLOURS.after, items[2].colour)
   end)
 
-  it('in a run: the gate to go for red, the one after it dark, no which-way sign by default', function()
+  it('in a run: the gate to go for red, the one after it dark', function()
     local s, fake = running()
     s:start()
     for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
@@ -350,24 +324,5 @@ describe('drawing gates', function()
     assert.is_nil(modes.cp1); assert.equal('default', modes.cp2)
     assert.equal('next', modes.cp3); assert.is_nil(modes.cp4)
     assert.equal(0, #d.prisms)
-  end)
-
-  it('shows the which-way sign in the gate to go for with the useArrows setting', function()
-    local s, fake = running()
-    s:start()
-    for _ = 1, 3 do s:update({ pos = fake.carPos(0, 0, 0), speed = 0, dt = DT, dtReal = DT }) end
-    gm.setFactory(function()
-      local m = {}
-      function m.setToCheckpoint() end
-      function m.setMode() end
-      function m.update() end
-      function m.clearMarkers() end
-      return m
-    end)
-    fakeDrawer()
-    gm.beginFrame()
-    renderer.drawSession(s, fake.carPos(0, 10, 0), true, { x = 0, y = 1 }, { arrows = true })
-    gm.endFrame(DT, DT)
-    assert.equal(2, #drawn.prisms)   -- the arrow's two prisms
   end)
 end)

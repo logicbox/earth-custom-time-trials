@@ -24,7 +24,6 @@ M.DEFAULTS = {
   devBarrierPlanner = 0,        -- plan barriers as a release would with this planner version (stored with no
                                 -- build, a stored plan of it stood); 0: as this build (earthTimeTrial.lua)
   showLabels = false,           -- label the checkpoints during a run (always while making a route)
-  useArrows = false,            -- the which-way sign in the next checkpoint during a run (renderer.lua)
   checkpointWidth = checkpointDetector.DEFAULT_WIDTH,   -- m: new checkpoints' width (recorder.lua)
   debugCylinders = false,       -- Simple checkpoints as the debugDrawer columns, not race markers (renderer.lua)
   barriers = true,              -- (experimental) concrete barriers across wrong turns during a run, and while making a

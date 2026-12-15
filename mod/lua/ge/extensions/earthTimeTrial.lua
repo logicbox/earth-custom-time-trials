@@ -2904,7 +2904,7 @@ update = function(dtReal, dtSim, _dtRaw)
     local okDir, dir = pcall(function() return veh:getDirectionVector() end)
     renderer.drawSession(st.session, pos, true, okDir and dir and { x = dir.x, y = dir.y } or nil,
       { noLabels = not settings.get('showLabels'), debug = settings.get('debugCylinders'),
-        arrows = settings.get('useArrows'), flagLift = rampOn() and finishRamp.height() or nil })
+        flagLift = rampOn() and finishRamp.height() or nil })
     updateFinishRamp(veh, pos)
     local cps = runFrames()
     local route = st.session.route

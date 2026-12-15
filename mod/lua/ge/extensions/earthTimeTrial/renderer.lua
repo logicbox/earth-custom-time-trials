@@ -3,9 +3,8 @@
 -- cylinder marker, declared here each frame. With the debugCylinders setting,
 -- simple checkpoints are tall translucent cylinders drawn with the GE
 -- debugDrawer instead; redrawing each frame means origin shifts and
--- streaming never leave stale objects behind. Labels, a sprint's chequered
--- flag and the which-way sign inside the next checkpoint in a run (the
--- useArrows setting) are drawn with the debugDrawer either way. The same
+-- streaming never leave stale objects behind. Labels and a sprint's
+-- chequered flag are drawn with the debugDrawer either way. The same
 -- checkpoints are marked on the game's minimap (minimapMarks.lua), whatever
 -- their distance.
 
@@ -23,7 +22,7 @@ M.HEIGHT = 100             -- m; the shortest a column is (close by, on the leve
 -- out of the valley, and one in a valley sees it over the slope up to it),
 -- never more than MAX_HEIGHT tall. The terrain between isn't known (it only streams in
 -- near the car), so this goes by the car and the distance alone.
--- Fading as the car closes in, so a column (and its which-way arrow) doesn't
+-- Fading as the car closes in, so a column doesn't
 -- fill the view: its usual opacity until NEAR_FADE_START m from its edge,
 -- down to NEAR_MIN_ALPHA at NEAR_FADE_END m and closer; never gone. A
 -- sprint's finish doesn't fade.
@@ -110,78 +109,15 @@ function M.drawCheckpoint(checkpoint, style, label, carPos, fade, noNearFade)
   end)
 end
 
--- Which way next: a sign inside the next checkpoint, about cockpit height,
--- pointing one of four ways for the turn after the checkpoint (turnHint.lua):
--- up for ahead, left, right, or down for back. It's an arrow of a cube (the
--- square) and a pyramid tapering to a point (the triangle), both
--- drawSquarePrism, the call the columns and the finish barrier use; seen
--- from the car it's a square with a triangle on it, from any angle. Its
--- "up" and "right" are as the driver sees them (the plane facing the car).
--- It goes with its checkpoint.
-M.SIGN_HEIGHT = 2.3      -- m above the checkpoint's altitude, the arrow's centre
-                         -- (its lowest point 0.8 m up, pointing up or down)
-M.SIGN_BODY = 1.4        -- m, the cube's side
-M.SIGN_HEAD_WIDTH = 2.8  -- m, the pyramid's base
-M.SIGN_HEAD_LENGTH = 1.6 -- m, the pyramid's height
-M.SIGN_COLOUR = { r = 1.0, g = 1.0, b = 1.0, a = 0.9 }   -- white
-
--- the four ways the arrow points, as a rotation from up (degrees, + right)
-local SIGN_TURN = { ahead = 0, right = 90, back = 180, left = -90 }
-
-local signFailed = false   -- log the first drawing error only
-
--- The arrow itself, centred at the sign's height in frame, pointing along
--- the unit direction (dx, dy, dz).
-local function drawArrow(frame, dx, dy, dz, carPos)
-  local dd = rawget(_G, 'debugDrawer')
-  if not dd then return end
-  local p = frame.pos
-  -- (one still waiting for its altitude: from the car's height, as its column)
-  local cz = ((frame.needsAlt and carPos.z) or p.z) + M.SIGN_HEIGHT
-  local total = M.SIGN_BODY + M.SIGN_HEAD_LENGTH
-  local function at(k) return vec3(p.x + dx * k, p.y + dy * k, cz + dz * k) end
-  local y0 = -total / 2              -- the cube's back
-  local y1 = y0 + M.SIGN_BODY        -- the cube's front, the pyramid's base
-  local y2 = total / 2               -- the tip
-  local c = M.SIGN_COLOUR
-  local ok, err = pcall(function()
-    local col = ColorF(c.r, c.g, c.b, M.nearAlpha(c.a, frame, carPos))   -- fading close up with its column
-    local body = Point2F(M.SIGN_BODY, M.SIGN_BODY)
-    dd:drawSquarePrism(at(y0), at(y1), body, body, col)
-    dd:drawSquarePrism(at(y1), at(y2), Point2F(M.SIGN_HEAD_WIDTH, M.SIGN_HEAD_WIDTH), Point2F(0.01, 0.01), col)
-  end)
-  if not ok and not signFailed then
-    signFailed = true
-    if rawget(_G, 'log') then log('W', 'earthTimeTrial', 'Could not draw a checkpoint\'s arrow: ' .. tostring(err)) end
-  end
-end
-
-function M.drawTurnSign(frame, turn, carPos, carDir)
-  if not frame or not turn or not carPos then return end
-  local rot = SIGN_TURN[turn.kind]
-  if not rot then return end   -- (the finish: its label already says so)
-  local p = frame.pos
-  -- the direction the car looks at the sign from (car -> checkpoint); right
-  -- on top of it, the car's own direction
-  local fx, fy = p.x - carPos.x, p.y - carPos.y
-  local l = math.sqrt(fx * fx + fy * fy)
-  if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
-  if l < 1e-6 then return end
-  fx, fy = fx / l, fy / l
-  local rx, ry = fy, -fx   -- the sign's right, as the driver sees it
-  local a = math.rad(rot)
-  drawArrow(frame, rx * math.sin(a), ry * math.sin(a), math.cos(a), carPos)
-end
-
--- The finish of a sprint: its column, with a chequered flag inside it in
--- place of the which-way sign, at the same height, turned to face the car as
--- the sign is.
+-- The finish of a sprint: its column, with a chequered flag inside it,
+-- FLAG_HEIGHT m up, turned to face the car.
 --
 -- debugDrawer draws immediately and has no objects to parent, so the flag is
 -- done as a parent transform by hand: its chequer of boxes is laid out once,
 -- in the flag's own frame (across, up from its centre), and each frame only
 -- the frame itself (its centre and across direction) is worked out; each box
 -- is then a couple of multiply-adds.
+M.FLAG_HEIGHT = 2.3       -- m above the finish's altitude, the flag's centre
 M.FLAG_COLS = 8           -- boxes across
 M.FLAG_ROWS = 6           -- boxes up
 M.FLAG_CELL = 0.5         -- m, each box's side: 4 x 3 m
@@ -208,7 +144,7 @@ function M.flagLayout()
   return flagCells
 end
 
--- The flag's frame: its centre at sign height in the middle of the finish,
+-- The flag's frame: its centre FLAG_HEIGHT up in the middle of the finish,
 -- across the line of sight from the car (right on top of it, square to the
 -- car's own direction). nil without a direction. lift: m higher (the finish
 -- ramp's height, over it).
@@ -217,7 +153,7 @@ function M.flagFrame(finish, carPos, carDir, lift)
   lift = lift or 0
   -- a gate's flag hangs along the gate, between its columns
   if finish.gate then
-    local z = ((finish.needsAlt and carPos) and carPos.z or p.z) + M.SIGN_HEIGHT + lift
+    local z = ((finish.needsAlt and carPos) and carPos.z or p.z) + M.FLAG_HEIGHT + lift
     return { x = p.x, y = p.y, z = z, rx = finish.gate.y, ry = -finish.gate.x }
   end
   local fx, fy = p.x - carPos.x, p.y - carPos.y
@@ -225,7 +161,7 @@ function M.flagFrame(finish, carPos, carDir, lift)
   if l < 0.5 and carDir then fx, fy, l = carDir.x, carDir.y, math.sqrt(carDir.x ^ 2 + carDir.y ^ 2) end
   if l < 1e-6 then return nil end
   fx, fy = fx / l, fy / l
-  return { x = p.x, y = p.y, z = p.z + M.SIGN_HEIGHT + lift, rx = fy, ry = -fx }   -- across: the driver's right
+  return { x = p.x, y = p.y, z = p.z + M.FLAG_HEIGHT + lift, rx = fy, ry = -fx }   -- across: the driver's right
 end
 
 function M.drawFinishFlag(finish, carPos, carDir, faint, lift)
@@ -252,23 +188,14 @@ end
 
 -- Draw the next checkpoint and a faint one for the checkpoint after (the
 -- start itself is hidden once Start is pressed). carDir: the car's forward
--- direction, for the which-way-next sign.
+-- direction, for the finish flag.
 -- opts (all optional): noLabels, draw the checkpoints without their labels
 -- (the showLabels setting); debug, simple checkpoints as debugDrawer columns
--- (the debugCylinders setting); arrows, the which-way sign (the useArrows
--- setting); flagLift, m to raise a sprint's finish flag by (the finish ramp).
+-- (the debugCylinders setting); flagLift, m to raise a sprint's finish flag
+-- by (the finish ramp).
 function M.drawSession(session, carPos, showAfter, carDir, opts)
   opts = opts or {}
   local noLabels, debug = opts.noLabels, opts.debug
-  -- which way after the next checkpoint, once it's coming up: the start's
-  -- before Start, the way out of it, until the car is in it (it would block
-  -- the view); not during the countdown. On a circuit it's back at the
-  -- start/finish each lap.
-  if opts.arrows and (session.state == 'running' or (session.state == 'approach' and not session.inStart)) then
-    local nextIdx = session:upcoming(1)[1]
-    local f = nextIdx and session:checkpointFrame(nextIdx)
-    if f then M.drawTurnSign(f, session:turnHint(carPos, carDir), carPos, carDir) end
-  end
   local n = #session.route.checkpoints
   -- the route's page (approach): every checkpoint in range, so the course
   -- can be seen before Start, labelled as in a run (n/N, FINISH) unless
@@ -341,7 +268,7 @@ function M.drawSession(session, carPos, showAfter, carDir, opts)
 end
 
 -- Checkpoints placed so far while making a route. frames: list of game-space
--- frames (no arrows in them). carDir: the car's forward direction;
+-- frames. carDir: the car's forward direction;
 -- circuit: the route is ticked as a circuit. preview: a frame (start: it's
 -- the start) for where a checkpoint being edited would move to, drawn as a
 -- temporary one, unlabelled (a column at full opacity however close).
