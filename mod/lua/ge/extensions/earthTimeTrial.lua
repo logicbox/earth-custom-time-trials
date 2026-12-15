@@ -344,6 +344,8 @@ local function buildState()
     s.recorder = { checkpoints = st.recorder.checkpoints, form = st.recorder.form,
                    editing = st.recorder.editing and true or nil,   -- Edit Route, not Create
                    editingId = st.recorder.editing and st.recorder.editing.id or nil,   -- (its Delete)
+                   mapped = st.recorder.editing and st.recorder.editing.original
+                     and (st.recorder.editing.original.trace or st.recorder.editing.original.barriers) and true or nil,   -- (its Reset Map)
                    lastCpDistance = lastCheckpointDistance(),   -- m from the car to the last checkpoint
                    insertAfter = insertionLeg(),   -- the leg the car is on, to insert a checkpoint there
                    carDistances = cpDists,   -- m from the car to each checkpoint
@@ -1174,6 +1176,33 @@ function M.cloneRoute()
   st.mode = 'idle'
   pushRoutes()
   M.editRoute(route.id)
+end
+
+-- Reset Map on Edit Route: the route as saved loses its map and barrier plan
+-- (its times kept), so its next clean run makes them again. The edit goes on,
+-- any unsaved changes still in it.
+function M.resetRouteMap()
+  local ed = st.mode == 'recording' and st.recorder and st.recorder.editing
+  local saved = ed and routeStore.loadRoute(ed.id)
+  if not saved then
+    st.message = 'The route could not be loaded'
+    pushState()
+    return
+  end
+  saved.trace, saved.barriers = nil, nil
+  local ok, err = routeStore.saveRoute(saved)
+  if not ok then
+    st.message = 'Could not save: ' .. tostring(err)
+    pushState()
+    return
+  end
+  -- (the edit's view of it: no map, so no barriers shown either)
+  ed.original, ed.traceLength = saved, nil
+  ed.barrierLine, ed.storedBarriers = nil, nil
+  barriers.resetDump(dumpKey(saved))
+  logm('I', 'Route ' .. ed.id .. ': map and barrier plan cleared')
+  notify('Route map cleared: ' .. saved.name)
+  pushState()
 end
 
 -- The files in the import folder (routeStore.IMPORT_DIR), for Import's list.

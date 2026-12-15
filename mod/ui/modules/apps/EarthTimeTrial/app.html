@@ -970,6 +970,11 @@
           <button class="pill" ng-if="!s.recorder.editing" ng-click="importRoute()" title="Import a route">
             <!-- an arrow down into a tray -->
             <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="#fff" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 15h2v4h12v-4h2v6H4z"/></svg>Import</button>
+          <!-- Reset Map (the route being edited): its map and barrier plan cleared, to be made again;
+               greyed out with none. A turn back (Material Icons "replay", Apache-2.0) -->
+          <button class="pill round" ng-if="s.recorder.editing" ng-click="askResetMap()" ng-disabled="!s.recorder.mapped"
+                  title="Reset route map" aria-label="Reset route map">
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="#fff" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg><span class="label">Reset Map</span></button>
           <!-- Clone (the route being edited): two sheets (Material Icons "content_copy", Apache-2.0) -->
           <button class="pill round" ng-if="s.recorder.editing" ng-click="askClone()" title="Clone this route" aria-label="Clone">
             <!-- (its box moved a unit right and down: the front sheet, which carries its weight, centred) -->

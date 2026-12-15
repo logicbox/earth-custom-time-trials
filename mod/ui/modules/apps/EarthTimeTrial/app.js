@@ -351,6 +351,20 @@ angular.module('beamng.apps')
       function unsavedWarning (what) {
         return scope.canSave() ? 'You have unsaved changes: ' + what : null
       }
+      // Reset Map on Edit Route: the route as saved loses its map and barrier
+      // plan, made again on its next clean run; its times and any unsaved
+      // changes stay
+      scope.askResetMap = function () {
+        var rec = scope.s.recorder
+        if (!rec || !rec.editingId || !rec.mapped) return
+        scope.confirm({
+          title: 'Reset Route Map',
+          text: 'Clear the route map and barrier plan of ' + ((rec.saved && rec.saved.name) || 'this route') + '?',
+          detail: "They're made again on its next clean run. Its times are kept.",
+          okLabel: 'Reset', danger: true,
+          ok: function () { call('resetRouteMap') }
+        })
+      }
       // Clone on Edit Route: a copy of the route as saved, then edit the copy
       scope.askClone = function () {
         var rec = scope.s.recorder
