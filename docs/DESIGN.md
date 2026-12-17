@@ -130,8 +130,9 @@ Edit before Close on the route's page. Close isn't shown from Start until
 the run ends: Abort (a sprint) or Stop (a circuit) ends it first. After a
 finished run Close goes back to the route's page rather than closing the
 route. Mid-run the right-hand buttons are icons: a sprint's quick restart
-(a replay arrow: back to the start and straight into the countdown, the
-run dropped), quiet and see-through while driving and lit orange once the
+(a replay arrow: back to the start, the run dropped, ready but not started:
+after the teleport the world can take a while to stream in, so the player
+presses Start), quiet and see-through while driving and lit orange once the
 car has stopped (a crash, say), then Abort, a power symbol; a circuit's
 Stop is the same power symbol, in orange.
 
@@ -248,6 +249,32 @@ for the checkpoint after it (section 6.5).
    checkpoint is added, a warning says GPS routes need a test drive for
    their terrain height.
 
+   **Mapped as it's made** (a new route, not an edit): once the start is
+   added from the vehicle, the route's map is recorded as the car drives
+   (section 6.9), and on a route of gates its plan of the barriers is kept
+   too (section 6.11), as a run's first clean lap would. "Recording route
+   map" shows top right meanwhile, in the yellow of the run's note, in
+   Import's place (importing would leave the route being made). Each
+   checkpoint added from the vehicle after the start is where the map may
+   end. **Save** gives the route its map: a sprint's ends at its last
+   checkpoint (what was driven after it is left out); a circuit's only once
+   the car is back within the start's width, the lap done. Anything that
+   changes the course behind the car or moves it other than by driving
+   cancels it, with a notification ("Route map cancelled: a checkpoint was
+   edited"): a checkpoint edited so it moves, deleted, inserted or added
+   from the GPS, the start moved (a circuit's flag), a reset, a teleport
+   (from a checkpoint's edit or the world map), or a jump of more than
+   `trace.JUMP`. The route's first clean run maps it then, as before.
+   Deleting every checkpoint and adding a new start begins it again.
+
+   **The way through**: a yellow arrow, flat, `renderer.ARROW_LIFT` (1 m)
+   above each gate's base, half its width long, points the way the gate is
+   driven through, so it can be checked from the third-person camera or the
+   edit's eye; on a Simple route only the start has one, along its heading
+   (the other checkpoints are passed either way). A draft moved from the car
+   shows its own (`renderer.drawArrow`, drawn with the debugDrawer as the
+   barriers' debugging arrows are).
+
    The footer's middle shows "Distance: ~4.2km" (to the last checkpoint, or
    round the lap for a circuit; hidden with no checkpoints), saved as
    `estimatedDistance`. Editing a route with a recorded map, while its
@@ -256,7 +283,7 @@ for the checkpoint after it (section 6.5).
 
    Clicking a checkpoint's row (an orange tab shows on hover) opens a
    dialog headed by the draft's position as a link (a teleport pin first)
-   to **Warp** the car there (BeamNG.Earth's teleport, then turned to its
+   to **Teleport** the car there (BeamNG.Earth's teleport, then turned to its
    heading; its question shows over the dialog, which comes back after),
    then its position (typed, or from the car or the GPS) and an
    **Advanced** section with its **Altitude** (empty: measured when the car
@@ -272,7 +299,7 @@ for the checkpoint after it (section 6.5).
    rest of the app dimmed. While it's open the panel stretches to the app's
    full height, so the edit runs from the list's top to the app's bottom at
    any app size. Its top row has the checkpoint's name, its position as the
-   warp link and how far the car is from it; at its bottom, **Update** and
+   teleport link and how far the car is from it; at its bottom, **Update** and
    **Cancel**. Between them, scrolling when the app is too short for it:
    **Update from vehicle** (the gate facing the way the car does) and **Update
    from GPS** (facing as it did), quiet see-through buttons, then a
@@ -349,9 +376,12 @@ for the checkpoint after it (section 6.5).
      saved kind, or with no checkpoints yet, it changes at once.
 
 **Import and Export.** Create Route has an **Import** pill top right, Edit
-Route three round buttons, icons only (their names kept as hidden labels):
-**Clone** (two sheets), **Export** (an arrow out of a tray) and a red
-**Delete** (a white X). Clone asks first, then copies the route as saved
+Route four round buttons, icons only (their names kept as hidden labels):
+**Reset Map** (a turn back), **Clone** (two sheets), **Export** (an arrow out
+of a tray) and a red **Delete** (a white X). Reset Map, greyed out on a route
+with neither, asks first, then clears the route's map and its plan of the
+barriers in the route's file at once (its times, and the edit, are kept),
+so its next clean run makes them again (`M.resetRouteMap`). Clone asks first, then copies the route as saved
 (with its route map, not its times) under a name no route has ("Name (2)",
 as Import names it) and opens Edit Route on the copy. Clone's and Export's
 dialogs start with a warning in yellow when there are unsaved changes,
@@ -377,9 +407,11 @@ route list.
 **Edit Route**, with a warning that changing checkpoints clears the route's
 times and map when saved. **Save** writes it back under its own id and
 opens its page. If the course changed (checkpoint positions or widths, how
-many, the start's heading, or sprint / circuit; not altitudes or the name),
-its times and route map are deleted and the message says so; otherwise both
-are kept. Nothing is written until **Save**; **Cancel** goes back to the
+many, the start's heading, a gate's heading, the kind of checkpoint, or
+sprint / circuit; not altitudes or the name: `recorder:changesCourse`),
+Save asks first (**Course changed**: saving clears the route's times, map
+and barriers), then deletes its times and route map and the message says
+so; otherwise both are kept. Nothing is written until **Save**; **Cancel** goes back to the
 route's page.
 
 Each checkpoint is 8 m wide by default (a little over two US lanes), stored
@@ -411,12 +443,13 @@ at the car's height and counts at any height.
    length ("14.9km", or "7.0km lap"), the height gained and lost ("↗ 45 m ↘
    1258 m") and the height range; then the height graph, with the
    checkpoints marked. Without a map yet, a note says it's recorded on the
-   route's first clean run. While a run records it, "Recording route map"
-   shows in place of the route's type.
+   route's first clean run (a new route is mapped as it's made: section
+   4.2). While a run records it, "Recording route map"
+   shows in place of the route's type; on a mapped Gate route, while a run
+   keeps a plan of its barriers (or before Start, when it will: section
+   6.11), "Planning barriers" does.
 3. **Drive into the start and stop.** Nothing starts on its own (after a
-   teleport the world can take a while to stream in). On the way, with the
-   **Use Arrows** setting, a sign in the start shows which way to leave it
-   (section 6.5). **Start** is enabled
+   teleport the world can take a while to stream in). **Start** is enabled
    while the car is in the start and nearly stopped. Pressing it:
    - on the route's first Start since it was loaded, with **Enable
      Cutscenes**, plays the intro first (section 6.10), the car held still
@@ -555,14 +588,16 @@ the run's `state`).
 - **Cutscenes** (section 6.10): during the intro the page shows only the
   route's name
 - **Settings** (`tab: settings`, section 7)
-  - Driving, Checkpoints and Creation sections; Save
+  - Driving, Checkpoints and Props sections (and Dev in a dev build); Save
 - **Recording** (`mode: recording`, section 4.2)
   - **Create Route** (`tab: new`): intro note, Add from vehicle / Add from
     GPS, the Gates | Simple tabs over the route name and Circuit box, the
-    checkpoint list;
+    checkpoint list; "Recording route map" top right while it's mapped as
+    it's made;
     Save / "Distance: ~n" / Cancel
   - **Edit Route** (`tab: edit`): the same, with the warning that times and
-    the map are cleared, and the measured or estimated distance
+    the map are cleared, and the measured or estimated distance; Reset Map,
+    Clone, Export and Delete top right
 - **Run** (`mode: run`, a loaded route, section 4.3)
   - **Route Record**, titled Sprint / Lap Records (from the route page's Records): the route's
     total attempts (or laps), its best time and every run, each with a
@@ -581,7 +616,8 @@ the run's `state`).
     circuit's laps); Restart / Close (back to the route page)
   - **Cancelled**: why the run was cancelled; Close
 - **Dialogs** (over any panel)
-  - **Confirm**: Delete route, Warp to a checkpoint
+  - **Confirm**: Delete route, Teleport to a checkpoint, Reset route map,
+    Save an edit that changes the course
   - **Edit checkpoint**: its position from the vehicle, the GPS or typed in;
     Advanced: altitude, heading, width
 
@@ -602,12 +638,11 @@ the run's `state`).
 │    ├── session        state machine and timing                 │
 │    ├── checkpointDetector  has the car entered a checkpoint?   │
 │    ├── heights        measures checkpoint altitudes near car   │
-│    ├── trace          records the route map on a clean run     │
+│    ├── trace          records the route map (a run, or making) │
 │    ├── barriers       blocks wrong turns with barriers (exp.)  │
 │    ├── transfer       routes as JSON: export, check an import  │
 │    ├── settings       the player's settings (JSON)             │
-│    ├── turnHint       the turn after the next checkpoint       │
-│    ├── renderer       draws checkpoints, labels and signs      │
+│    ├── renderer       draws checkpoints, labels and arrows     │
 │    ├── raceMarkers    checkpoints as the game's race markers   │
 │    ├── minimapMarks   the checkpoints on the game's minimap    │
 │    └── geo            WGS84 <-> game coordinates (adapter)     │
@@ -753,15 +788,23 @@ Route file:
   6.11), once a clean run has made one. It's only kept with the map: an edit
   that changes the course drops it with the map. `planner` is the version
   of the planner that made it (`barriers.PLANNER`); a plan by any other
-  version is ignored and made again by the next clean run. Each of `sets` is
-  one row of barriers:
+  version is ignored and made again by the next clean run. `build` is the
+  dev build that made it, if one did: a dev build with **Debug Barriers**
+  on only uses its own plans (so each test build plans again without
+  `planner` going up), and a release none of a dev build's. With it off, a
+  dev build uses the planner's plan whichever build made it, and stores new
+  plans with no `build`, as a release would. Each of `sets` is one row of barriers:
   - `cp` is the checkpoint nearest it (1 is the start), so rows can be
     found and edited by checkpoint later.
   - `type` is why it's there (`barriers.ROW_TYPES`, section 6.11), for
     filtering later.
   - `lat`, `lon` and `alt` are the row's middle, `heading` the compass
     direction its arrows point (the barriers lie along it), and `count` how
-    many barriers it has, each `barriers.LENGTH` long, end to end.
+    many barriers it has, each its model's length (`barriers.LENGTHS`, else
+    `barriers.LENGTH`), end to end.
+  - `curve`, only on a bent row (a gentle bend's `bendOutside`), is the
+    degrees each barrier turns from the one before, clockwise along its
+    arrows.
 - `format` lets us migrate old files later. A new field that's optional
   (`trace`, `barriers`) doesn't change it: a file without one reads as
   having none.
@@ -771,7 +814,7 @@ what belongs to one game only (`id`, `lastDriven`), and without `trace` and
 `barriers` unless **Include the route map** was ticked. Import takes the same (a route
 file as it is too: its `id` and `lastDriven` are dropped) and checks it as
 strictly as it would be saved, refusing anything unknown, missing or out of
-range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; `cpType` 1 (1 if missing); at
+range: `format` 1; `name` 1 to 80 characters; `type` sprint or circuit; `cpType` 1 or 2 (1 if missing); at
 least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
 90) and `lon` (-180 to 180), an `alt` (-9000 to 9000 m) or `needsAlt: true`
 (not both), and an optional `heading` (any number, wrapped into 0..360;
@@ -780,10 +823,11 @@ least two checkpoints, three for a circuit; each checkpoint's `lat` (-90 to
 with its required fields, 2 to 20,000 `[lat, lon]` points, 2 to 1,000
 heights, and no more checkpoint fractions (0 to 1) than there are
 checkpoints between its start and end; and `barriers` only with a `trace`:
-a whole `planner` from 1, an optional `madeAt` as text, and at most 2,000
-`sets`, each with a `cp` that's one of the route's checkpoints, a known
-`type`, `lat`, `lon` and `alt` in range as for a checkpoint, a `heading`
-(wrapped into 0..360) and a whole `count` from 1 to 20. An older version
+a whole `planner` from 1, an optional `madeAt` and `build` as text, and at
+most 2,000 `sets`, each with a `cp` that's one of the route's checkpoints, a
+known `type`, `lat`, `lon` and `alt` in range as for a checkpoint, a
+`heading` (wrapped into 0..360), a whole `count` from 1 to 20 and an
+optional `curve` from -90 to 90. An older version
 of the mod refuses an export with `barriers` (an unknown field); one
 without the map still imports. The route gets a new id, and a name no route has
 already (the case doesn't count): taken, it gets the next count after the
@@ -881,8 +925,7 @@ entry, and the lap record if it's faster. A finished sprint adds a
 ```
 
 - **APPROACH**: the start drawn (and the first Start of a loaded route can
-  play the intro, section 6.10, before STAGED), with the which-way sign inside it (with
-  **Use Arrows**) until the car is in the start; HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
+  play the intro, section 6.10, before STAGED); HUD shows distance and direction to it. The **Start** button is enabled while the car is inside
   the start cylinder with speed under 1 m/s.
 - **STAGED**: Start was pressed. The car is set down behind the start line
   (with **Reset Vehicle Position at Start**) and held still, the start is hidden, the first checkpoint is next, and
@@ -1010,65 +1053,27 @@ making or updating one is logged to `beamng.log`.
 
 **While making a route**, the start is green, a sprint's finish blue and
 the rest red, all labelled, and a checkpoint being moved from the car shows
-where it would go as a marker of its own (red, the start's green). No
-arrows show in the checkpoints.
-
-**Debug cylinders.** With the **Use Debug Cylinders (Simple Only)** setting (section 7), a
-Simple route's checkpoints are drawn with the GE `debugDrawer` as
-translucent cylinders instead, in a run and while making a route: `width`
-across and at least 100 m tall, so they stand out above trees and buildings
-and the road stays visible through them. The
-height follows the car, so it still shows over hills and the horizon: its
-top is at least 20 m above the car or its own base, whichever is higher,
-plus 8% of the horizontal distance (`renderer.SIGHT_ABOVE`, `SIGHT_GRADE`),
-never more than 1.5 km tall (`MAX_HEIGHT`). The terrain between isn't known,
-since it only streams in near the car, so this goes by the car and the
-distance alone. It also fades as the car closes in: its usual opacity until
-the car is 100 m from its edge, then down to 10% opaque at 10 m and closer
-(`NEAR_FADE_START`, `NEAR_FADE_END`, `NEAR_MIN_ALPHA`), never gone; its
-which-way arrow fades the same way. It starts 2 m below the ground so it
-doesn't float on a slope. In a run the one to go for is green and the one
-after it a fainter white; on the route's page and while making a route the
-start is green and the rest blue. A checkpoint being moved from the car
-shows where it would go as a temporary column, at full opacity however
-close.
+where it would go as a marker of its own (red, the start's green). Each
+gate, and a Simple route's start, has a flat yellow arrow 1 m up showing the
+way through (section 4.2, `renderer.drawArrow`).
 
 **The finish of a sprint** is drawn like any checkpoint (passed the
-same way, section 6.3), with a chequered flag inside it in place of the
-which-way sign: a chequer of 0.5 m black and white boxes, 8 across and 6
-up, the top left one black (4 x 3 m, 10 cm thick; `renderer.FLAG_COLS`,
-`FLAG_ROWS`, `FLAG_CELL`), its centre
-at the sign's height (2.3 m above the finish's altitude), turned to face the
-car as the sign is (right on top of it, square to the car's direction), and
-faint while the finish is the checkpoint after next. `debugDrawer` has no
+same way, section 6.3), with a chequered flag inside it: a chequer of 0.5 m
+black and white boxes, 8 across and 6 up, the top left one black (4 x 3 m,
+10 cm thick; `renderer.FLAG_COLS`, `FLAG_ROWS`, `FLAG_CELL`), its centre
+2.3 m above the finish's altitude (`renderer.FLAG_HEIGHT`; raised by the
+finish ramp's height when there is one, section 6.10), turned to face the
+car (square to the car's direction), and faint while the finish is the
+checkpoint after next. `debugDrawer` has no
 objects to parent, so it's a parent transform done by hand: the chequer is
 laid out once in the flag's own frame (across and up from its centre), and
 each frame only that frame (its centre and across direction) is worked out.
 Circuits keep their start/finish checkpoint.
 
-**Which way next**: with the **Use Arrows** setting (off; section 7), once
-the next checkpoint is within 250 m, a sign is drawn inside it, a Simple
-checkpoint or a gate (the start's too, before Start,
-for the way out of it, until the car is inside the start, where it would
-block the view; none during the countdown; on a circuit it's back at the
-start/finish each lap, as for any checkpoint), low enough to see from the cockpit
-(its centre 2.3 m above the checkpoint's altitude, its lowest point 0.8 m
-up): a white arrow of a 1.4 m cube and a pyramid tapering from 2.8 m to a point,
-1.6 m long (both `drawSquarePrism`,
-the call the columns and the finish flag use), so from the car it's a square with a
-triangle on it. It points one of four ways for the turn after the
-checkpoint, as the driver sees it: up for ahead, left, right, or down for
-back. The turn is measured against the line the car is approaching on, so
-the sign reads the same from any direction of approach (`turnHint.lua`). It
-goes with its checkpoint, and there's none before a sprint's finish, which
-has its chequered flag instead. The first error drawing it is logged to
-`beamng.log`.
-
 **Gates.** A route of gates uses the race markers' side column marker: a
 column either side of the gate, `width` apart, across the gate's heading,
 and a curved base between them, in the colours above. The columns thicken
-with distance by themselves. Gates are always markers, whatever the
-debug cylinders setting. A sprint's chequered flag is hung along the gate.
+with distance by themselves. A sprint's chequered flag is hung along the gate.
 Only gates within 2 km of the car are shown.
 
 **On the minimap.** The checkpoints are marked on the game's minimap too
@@ -1080,9 +1085,8 @@ line), with an arrow on the minimap's edge pointing at
 it while it's off the map; the one after is grey, as its marker, full size
 and as clear, with its own (grey) edge arrow, since it's often off the map;
 the one to go for is drawn over it. On the route's page the start is marked with
-its arrow and the rest paler (grey); while making a route every checkpoint is marked (markers in
-their colours; debug cylinders the start green and the rest blue), with no
-arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
+its arrow and the rest paler (grey); while making a route every checkpoint is marked in
+its marker's colour, with no arrows. The minimap draws itself and calls the `onDrawOnMinimap` hook each
 frame; the marks are collected each of our frames while drawing and drawn
 from there with the minimap's own helpers (`ui_apps_minimap_utils`), so a
 frame that marks nothing leaves nothing. Without the minimap nothing is
@@ -1206,14 +1210,14 @@ one.
 
 ### 6.9 The route map
 
-A route's map and height graph come from its first clean run
-(`trace.lua`, pure Lua). From GO, each frame, the car's position
+A route's map and height graph come from its first clean run, or, for a
+new route, from making it (below) (`trace.lua`, pure Lua). From GO, each frame, the car's position
 (BeamNG.Earth's `pose`: lat, lon, alt) is kept every 10 m travelled, by
 distance, not time, so the points are evenly spaced at any speed, and again
 at each checkpoint passed. It runs to the finish (a sprint) or the end of
 the first lap (a circuit). Nothing is kept if the run isn't clean: a reset
 (which otherwise lets a run carry on), a jump of more than 50 m between two
-frames (a teleport or warp), the run cancelled or aborted, Start pressed
+frames (a teleport), the run cancelled or aborted, Start pressed
 again, or a circuit stopped before its first lap is done; nor if it's under
 50 m. The next run tries again; once a route has a map, runs don't record.
 
@@ -1235,8 +1239,20 @@ measured replaces the route's `estimatedDistance`; "Route map recorded" shows. T
 and the route's checkpoints in local metres round the line's centre
 (`trace.forUi`), not during a run; the app fits them to the panel, north up.
 
+**While making a new route** (section 4.2) the same trace is kept from the
+start placed from the car, a mark at each checkpoint added from the car,
+and each of those remembered as where it may end (`trace:endHere`). On
+Save, a sprint's is cut back to its last checkpoint (`trace:cut`, what was
+driven after it dropped) and finished there; a circuit's is finished where
+the car is if that's within the start's width, else not kept. It's then
+boiled down as above and saved with the route ("Route saved: *name* (map
+recorded)"), with its plan of the barriers on a route of gates (section
+6.11). What cancels it is in section 4.2; the log says why ("New route: map
+cancelled (vehicle reset)").
+
 An edit that changes the course deletes the map (section 4.2), and the next
-clean run records it again; deleting a route deletes its map.
+clean run records it again; **Reset Map** on Edit Route clears it (and the
+barriers' plan) on purpose; deleting a route deletes its map.
 
 `beamng.log` notes each step, so a missing map can be traced: when a route
 is loaded, whether its map loaded (and how many points) or why not (none yet,
@@ -1297,12 +1313,15 @@ have neither.
 
 ### 6.11 Barriers (experimental)
 
-With **Enable Barriers** (section 7). At a turn where the way on isn't
-clear, rows of the game's concrete arrow barrier
+With **Enable Barriers** (section 7), on a Gate route only (its `cpType`; a
+Simple route, or one saved before checkpoint types, has none). At a turn
+where the way on isn't clear, rows of the game's concrete arrow barrier
 (`/art/shapes/race/s_concrete_arrow_barrier.dae`, RESEARCH.md, Props) stand
 across the roads a driver could run on into, their arrows pointing the way
-the route goes: with a route loaded (before Start too, so they're seen on
-the way to it) and while making or editing one. `barriers.lua`: the planning is pure Lua on plain
+the route goes; optionally, rows on the outside of sharp bends and across
+every road off the route too. With a route loaded (before Start too, so
+they're seen on the way to it) and while making or editing one (while the
+form's type is Gates). `barriers.lua`: the planning is pure Lua on plain
 tables (tested, `tests/barriers_spec.lua`, with real roads in
 `tests/barriersRoads.lua`), the game's parts (the road graph, the objects,
 the collision rebuild, the ground) coming in through `setGame`; its
@@ -1316,10 +1335,16 @@ A turn's junction is found on BeamNG.Earth's road graph by shape, not by its
 links (RESEARCH.md, The road graph): a node with three or more roads near
 the line, else the bend itself; the roads leaving it are where the graph's
 pieces near it cross a circle `ARM_RADIUS` (18 m) round it, grouped by
-direction, and only those joined to the road the route drives.
+direction (pieces within `ARM_JOIN`, 25°, are one road: a divided road's
+sides), and only those joined to the road the route drives. A slip road
+sharing the arm the route arrives or leaves by, but clear of the line where
+it crosses the circle (by its own half width and `ON_ROAD`, 3 m), is a road
+of its own.
 
-**What's blocked**, each row across a road's mouth, `MOUTH_GAP` past the
-widest road's edge, at most `MAX_PER_ROAD` (6) barriers, each a row
+**What's blocked at a turn**, each row across a road's mouth, `MOUTH_GAP`
+past the widest road's edge, as wide as the road it stands across (its own
+link's width, `inRadius`/`outRadius`, not the junction node's, which is as
+wide as its widest road), at most `MAX_PER_ROAD` (6) barriers, each row a
 `type` (`barriers.ROW_TYPES`):
 - `onward`: the road straight on (within `STRAIGHT_ON`, 30°).
 - `bendExit`: roads between straight on and the road taken: the outside
@@ -1337,61 +1362,147 @@ widest road's edge, at most `MAX_PER_ROAD` (6) barriers, each a row
   pointing to the track.
 - `bigJunction`: junctions of a turn within `BIG_JUNCTION` (30 m) of each
   other are one big junction, with one long row of up to `MAX_LONG` (8)
-  straight ahead past the turn instead.
+  straight ahead past the turn instead, as wide as the road surface there.
 - Roundabouts (a closed loop of one-way roads, round enough and at most
   `RING_MAX` 500 m round): `ringArm` across each road off that the route
-  passes, `ringPast` across the ring past where the route leaves it and
-  `ringBehind` behind where it joins.
+  passes, `ringPast` across the ring past where the route leaves it; and
+  where it joins, `ringIsland`, a row on the island straight ahead (an
+  island `RING_ISLAND_MIN`, 4 m, or more in radius; placed by its size,
+  small, medium from `ISLAND_MEDIUM` 10 m, big from `ISLAND_BIG` 25 m), or
+  `ringBehind` across the ring behind (a smaller one, that can be driven
+  over).
 
-Rows are left out where they'd be on the route's own line, on top of
-another row, or more than `MAX_ROWS` (3) at a turn; and a turn where another
-part of the route (more than `OTHER_GAP`, 150 m, along it) passes within
-`CROSS_NEAR` (25 m) gets none: the route crosses itself there, and
-barriers would block its other part.
+Rows are left out where a barrier end is within `LINE_CLEAR` (2.5 m) of the
+route's line, on top of another row (`ROW_OVERLAP`, 2 m), or more than
+`MAX_ROWS` (3) at a turn; and a turn where another part of the route (more
+than `OTHER_GAP`, 150 m, along it) passes within `CROSS_NEAR` (25 m) gets
+none: the route crosses itself there, and barriers would block its other
+part.
+
+**Bend barriers** (`bendOutside`, optional: **Bend Barriers**). At a turn
+of the route's map of at least `BEND_MIN` (40°), unless it's gentle for its
+turn (`BEND_GRADUAL`), a row on its outside, straight ahead of the way in,
+showing the way it turns: `BEND_COUNT` (2) barriers, or up to `BEND_MAX` (3)
+on a gentle bend (`BEND_GENTLE`, 20 m round or more), there turned round
+with the road, at most `BEND_CURVE_MAX` (20°) each from the next. Its face
+`BEND_BACK` (1 m) back from the road's edge, or at the edge where the ground
+drops `BEND_DROP` (1.5 m) or more beyond it; none where the road carries on
+more than `BEND_REACH` (40 m) ahead.
+
+**Exit barriers** (`sideExit`, optional: **Exit Barriers**). At every
+junction the route's line runs through, the game's concrete race barrier
+(`/art/shapes/race/s_concrete_race_barrier.dae`, 3.07 m long) across every
+road off it but the two the route takes, its lines pointing the way the
+route goes on: `EXIT_FEWER` (1) fewer barriers than a row straight on across
+that road would have, at least one and at most `EXIT_MAX` (3). One-way roads
+are blocked either way (a time trial needn't keep to the rules of the
+road); tracks aren't (only roads at least `EXIT_DRIVE`, 0.3, drivable). A
+road is left open:
+- joining from behind: where its row stands, the road runs back
+  `EXIT_LEAN` (5°) or more past square to both the way the route arrives
+  and the way it leaves (the row's arrows would lean that far away from the
+  route). Judged by the road, not the arrows: for a road nearly straight
+  back, which way they point is a toss-up. Both ways: at a turn, a road on
+  its far side is square to the one and well behind the other;
+- leaving on the side arrived from, within `EXIT_BACK_SIDE` (90°) of the road
+  arrived on, and further out (`EXIT_OUT_FROM` to `EXIT_OUT_TO`, 10 to 30 m
+  past `ARM_RADIUS`) running within `EXIT_ALONGSIDE` (35°) of it: a slip
+  road curving round to join from behind;
+- where its row would have a barrier end within `LINE_CLEAR` of the route's
+  line (where the line runs off its road's middle, the road it's on can be
+  taken for another);
+- where another row's barrier, not an optional one's, stands within
+  `EXIT_COVERED` (4 m): a turn's rows block it already;
+- at a junction another part of the route passes (as for a turn).
 
 **Standing them.** Barriers are `TSStatic` objects, each on the ground
-(`be:getSurfaceHeightBelow`, measured once, when it's made), tilted to
+(`be:getSurfaceHeightBelow`, from `GROUND_ABOVE`, 3 m, above where it's
+planned, down to `GROUND_REACH`, 5 m, below; measured when it's made, and
+again if its plan moves it more than `REGROUND_MOVE`, 4 m), tilted to
 follow the ground along it, or level at the lowest of its three
 measurements where the ground isn't a plain slope or is steeper than
-`TILT_MAX` (15°). A static made mid-game is only solid after
-`be:reloadCollision()`, which rebuilds the whole world's collision, so
-changes are batched into one rebuild once nothing has changed for
-`REBUILD_AFTER` (0.5 s); a new barrier where one stood before waits for it
-(RESEARCH.md, Props). Only turns within `RANGE` (900 m) of the car have
-barriers, kept until `RANGE_KEEP` (100 m) further; the graph only holds the
-roads near the car. Planned again every `PLAN_EVERY` (1 s), and at once after a rebase,
+`TILT_MAX` (15°). The log counts those with no ground found under them. A
+static made mid-game is only solid after `be:reloadCollision()`, which
+rebuilds the whole world's collision, so changes are batched into one
+rebuild once nothing has changed for `REBUILD_AFTER` (0.5 s): at once for a
+change within `REBUILD_NEAR` (200 m) of the car, else at most every
+`REBUILD_FAR_EVERY` (5 s), so barriers coming in far ahead don't hitch the
+game. A new barrier where one stood before waits for the rebuild
+(RESEARCH.md, Props).
+
+Barriers stand within the player's **Barrier Distance** of the car (300 to
+900 m, 600 m by default: `SHOW_RANGE`; never past `RANGE`, 900 m, nor the
+level's visible distance), kept until `RANGE_KEEP` (100 m) further; the
+graph only holds the roads near the car, which BeamNG.Earth drops past
+about 960 m. Exits are planned as they're driven only within `EXIT_RANGE`
+(300 m). Planned again every `PLAN_EVERY` (1 s), and at once after a rebase,
 keeping a plan made with the car nearer.
 
 **A route's stored plan.** Working the turns out each time costs time
 and depends on which roads have loaded, so a route keeps its plan, in its
 route file as `barriers` (section 5.3), made by its first clean run with
-a map. From GO on a run with barriers on and no plan by the current
-planner (`barriers.PLANNER`; raised when a change moves or adds barriers),
-each turn and roundabout is planned once, with the car within `SAVE_NEAR`
-(200 m) of it, so its roads are there; on the run recording the map
-(section 6.9), from the map so far, once `SETTLED` (100 m) of it has been
-driven past the turn. Each row is kept relative to the checkpoint nearest
-it, so a rebase moves it with the checkpoints. At the clean run's end (a
-sprint's finish, a circuit's first lap; after the map's saved) the plan is
-checked against the whole map: rows where the route crosses itself are
-left out, and if every turn of the map was planned (one needing no
-barriers counts), the rows are saved as sets, their positions and the way
-their arrows point in lat, lon and compass degrees. Otherwise nothing is
-saved, barriers are planned as they're driven, and the next clean run tries
-again. A reset, cancel or restart drops the plan being kept.
+a map, or while a new route is made (below). From GO on a Gate route's run
+with no plan by the current planner (`barriers.PLANNER`, raised when a
+release's planner moves or adds barriers; in a dev build with **Debug
+Barriers** on, by this build too: section 5.3), barriers on or
+off, each turn, roundabout and junction is planned once, with the car
+within `SAVE_NEAR` (200 m) of it, so its roads are there; on the run
+recording the map (section 6.9), from the map so far, once `SETTLED`
+(100 m) of it has been driven past the turn. Optional rows are planned and
+kept whatever their settings, so they're there when turned on. Each row is
+kept relative to the checkpoint nearest it, so a rebase moves it with the
+checkpoints; a row kept twice (within `SET_SAME`, 1 m, the same type, facing
+the same way) is kept once. At the clean run's end (a sprint's finish, a
+circuit's first lap; after the map's saved) the plan is checked against the
+whole map: rows where the route crosses itself are left out, rows kept
+before the map past them was settled are checked again, and if every turn
+of the map was planned (one needing no barriers counts), the rows are saved
+as sets, their positions and the way their arrows point in lat, lon and
+compass degrees. Otherwise nothing is saved, barriers are planned as
+they're driven, and the next clean run tries again. A reset, cancel or
+restart drops the plan being kept. "Planning barriers" shows on the run's
+panel while one's kept (section 4.3).
+
+While a new route is made and mapped as it's made (sections 4.2 and 6.9), a
+plan is kept the same way from the map so far, whatever the kind of
+checkpoint chosen; on Save it's checked against the whole map as at a
+run's end and stored with the route if it's a route of gates (`storePlan`,
+shared with a run's `keepBarriers`). Cancelling the map drops it.
 
 A route with a plan stands its sets as they are within range, planning
-nothing; editing it too, until the edit changes the course (which drops
-the plan with the map). With **Enable Barriers** off, nothing is planned,
-kept or stood, and a route's plan is left in its file, unused.
+nothing; a set only once the road graph has a road within `STORED_ROAD`
+(25 m) of it, so its ground has loaded to stand it on. Editing it too,
+until the edit changes the course (which drops the plan with the map).
+With **Enable Barriers** off, nothing is stood, and a route's plan is left
+in its file, unused; a run still keeps a plan, so it's ready when they're
+turned on. A route switched to Simple keeps its plan, unused.
 
-`beamng.log` says what happened at each turn as it changes (its turn,
-roads, rows and why), where the plan came from, and whether a run's plan
-was stored. With **Debug Barriers** (a dev setting, section 7) the same
-show on screen, each barrier's arrows and its turn's label are drawn over
-it, and the roads round each turn and checkpoint near the car are saved to
+`beamng.log` says what happened at each turn and junction as it changes
+(its turn, roads, rows and why, and roads left open), where the plan came
+from, and whether a run's plan was stored. With **Debug Barriers** (a dev
+setting, section 7) the same show on screen, each barrier's arrows and its
+turn's label are drawn over it, and the roads round each turn and
+checkpoint near the car are saved to
 `settings/earthTimeTrial/barriers_debug.json`, to replay a turn outside the
 game.
+
+### 6.12 The finish ramp (experimental)
+
+With **Enable Finish Ramp** (section 7, on by default), a sprint's finish has
+the game's Metal Ramp (`metal_ramp`, a prop spawned as a vehicle) on its
+line to jump, whether or not cutscenes are on; with them, the jump lands in
+the finish's slow motion (section 6.10). `finishRamp.lua`: it's spawned once
+the car, heading for the finish, is within `SPAWN_WITHIN` (300 m) of it (by
+then the ground there has streamed in, so it lands on the road), facing the
+way the route arrives (a gate's heading, else the finish's own, else from
+the checkpoint before), its centre `PAST_LINE` (4 m) past the line less its
+own length, `LIFT` (5 cm) above the ground; not while the finish waits for
+its altitude. Once spawned its length and height are measured; the height
+raises the finish's chequered flag (section 6.5). It's removed when the run
+ends (restart, a new run, the route closed, the level ending), and when the
+settings are saved with it off. In a dev build, **Place Ramp at Finish when
+Editing** puts it on a sprint's finish while making a route, placed as in a
+run.
 
 ## 7. Settings
 
@@ -1405,8 +1516,8 @@ at first. Those aren't settings and aren't in the dialog
 settings dialog in the app's panel, like the one for making a route:
 
 Set into the panel like the timer's screen (the same dark inset face,
-shading, rim, lip and glare), in four sections, **Driving**,
-**Checkpoints**, **Props** and **Creation** (and **Dev** in a dev build),
+shading, rim, lip and glare), in three sections, **Driving**,
+**Checkpoints** and **Props** (and **Dev** in a dev build),
 a line under each but the last, each setting's grey note
 wrapping to fit:
 
@@ -1428,34 +1539,54 @@ wrapping to fit:
   side-on shot at a sprint's finish (section 6.10).
 - Checkpoints: **Show Checkpoint Labels** (START, 1/5, FINISH in a run), with
   "Always shown when making routes" below in smaller grey (off): `showLabels`
-- Checkpoints: **Use Debug Cylinders (Simple Only)**, with "Taller columns, seen from
-  further away" below in smaller grey (off): `debugCylinders`. Simple
-  checkpoints are drawn as the `debugDrawer` columns in place of the cylinder
-  race markers, in a run and while making a route (section 6.5).
-- Checkpoints: **Use Arrows**, marked *Experimental* in yellow, with "Which
-  way to turn after the next checkpoint" below in smaller grey (off):
-  `useArrows`. The which-way sign in the next checkpoint during a run, for
-  both types of checkpoint (section 6.5). Not while making a route.
-- Checkpoints, last: **Default Checkpoint Width**, a number field rather
-  than a box, its name and field lined up with the boxes' labels, in the
-  game's units (m or ft; 8 m): `checkpointWidth`, kept in m, 3 to 60 m
+- Checkpoints: **Default Checkpoint Width**, a number field rather
+  than a box, its name and field lined up with the boxes' labels, in metres
+  (8 m; whatever the game's units, as every height, width and distance typed
+  in the app): `checkpointWidth`, 3 to 60 m
   (`settings.RANGES`; out of range the field turns red with the range beside
   it and isn't taken). Checkpoints added from then on (Add from vehicle, Add
   from GPS, on Create or Edit Route) get this width; ones already placed
   keep theirs.
-- Props: **Enable Barriers**, marked *Experimental* in yellow, with
-  "Concrete barriers across wrong turns" below in smaller grey (on):
-  `barriers`. Barriers across the roads off a route's turns (section 6.11);
-  off, none are planned or stood, and routes' stored plans are ignored.
-- Creation: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
+- Checkpoints, last: **Use Road Graph**, marked *Experimental* in yellow, with "Moves GPS
   checkpoints onto the nearest road's centre" below in smaller grey (off):
   `roadSnapGps` (section 6.8)
+- Props: **Enable Barriers**, marked *Experimental* in yellow, with
+  "Concrete barriers across wrong turns (Gate routes)" below in smaller grey
+  (on): `barriers`. Barriers across the roads off a Gate route's turns
+  (section 6.11); off, none are stood, and routes' stored plans are unused
+  (a run still keeps one).
+- Props, under it and indented (greyed out with it off): **Bend Barriers**,
+  with "Show the way round sharp bends" below (on): `bendBarriers`, the rows
+  on the outside of sharp bends; and **Exit Barriers**, with "Block every
+  road off the route" below (on): `exitBarriers`, the rows across every
+  road off the route (section 6.11). Off, those rows are still planned and
+  kept, just not stood.
+- Props: **Barrier Distance**, a number field like Default Checkpoint
+  Width, lined up with it, in metres (600 m), with "How far ahead barriers
+  appear (300-900m)" below, the range from `settings.RANGES`; greyed out
+  with barriers off: `barrierDistance`,
+  kept in whole metres, 300 to 900 m (`settings.RANGES`). Barriers stand
+  within this of the car (section 6.11).
+- Props, last: **Enable Finish Ramp**, marked *Physics Object* in yellow,
+  with "A jump ramp on a sprint's finish line" below (on): `finishRamp`. The
+  Metal Ramp on a sprint's finish, with or without cutscenes (section 6.12).
 - Dev, only in a dev build (any version but a release's plain X.Y.Z;
   `settings.DEV_KEYS`, read as off in a release): **Place Ramp at Finish
   when Editing** (off): `devRampWhenEditing`, the Metal Ramp on a sprint's
   finish while making a route; and **Debug Barriers**, with "Labels, arrows,
   on-screen notes and barriers_debug.json" below (off): `devBarrierDebug`
-  (section 6.11). `beamng.log`'s barrier lines are written either way.
+  (section 6.11), `beamng.log`'s barrier lines written either way; and
+  **Barrier Planner Version**, a number field, blank by default, with "Plan
+  and store as a release with this version would; blank: this build only"
+  below: `devBarrierPlanner` (0 when blank, 1 to 999). Set, runs use and
+  store plans as that release's planner would (no `build`), to map routes
+  for a release before it's out. Blank, a dev build plans as this build's
+  planner: with **Debug Barriers** on, plans for this build alone; off,
+  using and storing them as a release would (section 5.3).
+
+Settings the mod no longer has (**Use Arrows** and **Use Debug Cylinders**,
+removed in 1.5) are ignored when the file is read: only the keys in
+`settings.DEFAULTS` and `UI_DEFAULTS` are kept.
 
 **Save** (left) is enabled only when something differs from what's saved; it
 saves and leaves the panel open. There's no Close: it's a tab like the
@@ -1478,7 +1609,7 @@ earth-custom-time-trials/
     lua/ge/extensions/earthTimeTrial/
       geo.lua  routeStore.lua  recorder.lua
       session.lua  checkpointDetector.lua  heights.lua  renderer.lua  raceMarkers.lua  minimapMarks.lua  settings.lua
-      turnHint.lua  roadSnap.lua  trace.lua  transfer.lua  cutscene.lua  barriers.lua
+      finishRamp.lua  roadSnap.lua  trace.lua  transfer.lua  cutscene.lua  barriers.lua
       routes/                           # default routes (exported JSON), imported on the first run
     ui/modules/apps/EarthTimeTrial/
       app.html  app.js  app.json
@@ -1494,7 +1625,7 @@ earth-custom-time-trials/
     raceMarkers_spec.lua
     minimapMarks_spec.lua
     settings_spec.lua
-    turnHint_spec.lua
+    finishRamp_spec.lua
     geo_spec.lua
     trace_spec.lua
     transfer_spec.lua
